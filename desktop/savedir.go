@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -144,6 +145,28 @@ func canMakeFolderIn(dir string) bool {
 	}
 	_ = os.Remove(probe)
 	return true
+}
+
+// canMakeFileIn reports why a file cannot be made in dir, or nil, by making
+// one with os.CreateTemp and removing it at once. A file, not a folder as
+// canMakeFolderIn makes, because a receive of one file writes it straight
+// into dir, and Windows grants making a file apart from making a folder: C:\
+// takes a new folder but not a new file from an app not run as
+// administrator. CreateTemp picks a name nobody keeps, so the removal never
+// takes a file of the person's. The error is the system's reason alone, as
+// floe receive's checkOutputDir returns it, so the line never names the probe.
+func canMakeFileIn(dir string) error {
+	probe, err := os.CreateTemp(dir, ".floe-check-")
+	if err != nil {
+		var pathErr *fs.PathError
+		if errors.As(err, &pathErr) {
+			return pathErr.Err
+		}
+		return err
+	}
+	_ = probe.Close()
+	_ = os.Remove(probe.Name())
+	return nil
 }
 
 // badNameRune is a character Windows refuses in a file or folder name: one of
