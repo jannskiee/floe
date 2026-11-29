@@ -287,6 +287,9 @@ export function P2PTransfer() {
     // card's content once the banner is gone (see the error effect).
     const contentRef = useRef<HTMLDivElement>(null);
     const dismissedRef = useRef(false);
+    // The checkbox and its Learn more link go when the first file lands, and
+    // firstFileFocusRef says focus was in the card then.
+    const firstFileFocusRef = useRef(false);
     const chooseFilesInputRef = useRef<HTMLInputElement>(null);
     const addMoreInputRef = useRef<HTMLInputElement>(null);
     const pickHeldFocusRef = useRef(false);
@@ -897,6 +900,9 @@ export function P2PTransfer() {
                     // value.
                     verified: file.verified,
                 };
+                if (receivedFilesRef.current.length === 0) {
+                    firstFileFocusRef.current = !!contentRef.current?.contains(document.activeElement);
+                }
                 setReceivedFiles((prev) => {
                     const updated = [...prev, newFile];
                     receivedFilesRef.current = updated;
@@ -1177,6 +1183,15 @@ export function P2PTransfer() {
         if (document.activeElement !== document.body) return;
         contentRef.current?.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
     }, [error]);
+
+    // Hands focus to the first file's download link after the stats checkbox
+    // and Learn more go, only while the page body holds focus.
+    useEffect(() => {
+        if (receivedFiles.length === 0 || !firstFileFocusRef.current) return;
+        firstFileFocusRef.current = false;
+        if (document.activeElement !== document.body) return;
+        fileListRef.current?.querySelector<HTMLElement>('a[href]')?.focus();
+    }, [receivedFiles.length]);
 
     useEffect(() => {
         const hasFiles = files.length > 0;
