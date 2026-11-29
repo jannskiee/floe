@@ -1083,6 +1083,23 @@ function App() {
     // the dialog stays until nothing is live on any lane.
     const laneLive = linkOpen(reqUI.snap.state);
     useEffect(() => { if (!sending && !receiving && !laneLive) setCloseGuard(false); }, [sending, receiving, laneLive]);
+    // The dialog goes by itself when the send, receive or link it asks about
+    // ends before the user answers, and nothing hands focus on: it unmounts
+    // the button the keyboard is on. Focus goes where the update notice sends
+    // it: the active Files or Text tab, else the gear, never the lockup, which
+    // a held Enter meant for Keep open would press into Start over. Only when
+    // it fell to the page.
+    const closeGuardWasUp = useRef(false);
+    useEffect(() => {
+        const leaving = closeGuardWasUp.current && !closeGuard;
+        closeGuardWasUp.current = closeGuard;
+        if (!leaving) return;
+        requestAnimationFrame(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+const target = document.getElementById('floe-send-kind') ?? document.getElementById('floe-settings-trigger');
+            target?.focus();
+            });
+    }, [closeGuard]);
 
     // Leaving the history view abandons a pending Clear confirmation.
     useEffect(() => { if (mode !== 'history') setConfirmClear(false); }, [mode]);
