@@ -1095,8 +1095,8 @@ function App() {
         closeGuardWasUp.current = closeGuard;
         if (!leaving) return;
         requestAnimationFrame(() => {
-            if (document.activeElement && document.activeElement !== document.body) return;
-const target = document.getElementById('floe-send-kind') ?? document.getElementById('floe-settings-trigger');
+                        if (document.activeElement && document.activeElement !== document.body) return;
+            const target = document.getElementById('floe-send-kind') ?? document.getElementById('floe-settings-trigger');
             target?.focus();
             });
     }, [closeGuard]);
