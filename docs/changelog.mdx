@@ -45,11 +45,21 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Web"]}>
-  **The download page offers Floe Desktop 1.1.5**
+<Update label="desktop-v1.1.6" description="2026-11-30" tags={["Desktop"]}>
+  **A receive into a folder Floe cannot write in no longer uses up the code, keyboard focus shows in Windows contrast themes, and reduced motion stills the N items chevron and the Settings switches**
 
-  - The floe.one download page now offers Floe Desktop 1.1.5, with its installer, zip and checksums.
+  - Receiving by code or by link into a **Save to** folder Floe cannot make a file in, such as `C:\` or a folder under Program Files when Floe is not run as administrator, now stops at once with `Error: Can't write to the save folder`, before the code is used, so the same code or link works again with another folder. It used to connect, use up the code and fail at the first file written straight into that folder, so the sender had to start over. A sent folder is now refused there too, though it used to arrive in a new folder of its own. Contributed by [@charlie-morrison](https://github.com/charlie-morrison).
+  - In a Windows contrast theme, keyboard focus now shows a 2 px outline in the theme's color on the buttons and text fields, the Text box, Settings **Reset** and the **Server** row under Advanced, History rows with their **Show in folder** and **Remove**, **Undo** and the request link's **Link ends** picker. A contrast theme drops the focus ring these controls drew, so they used to show no focus at all, or only a change in the color of their border. Contributed by [@hskl18](https://github.com/hskl18).
+  - With reduced motion on, the chevron of the **N items** row on the Send tab now turns at once, and each switch in Settings now moves at once, as the other chevrons in Floe Desktop already do. Both used to turn or slide over 150 ms whatever the setting. Contributed by [@akadeepesh](https://github.com/akadeepesh).
+  - A send's History row now keeps its first 200 names and the real count, as a receive by code and a request link drop already do. It used to keep the name of every item sent, though History lists at most 200, so a send of very many items could fill the storage History is kept in. Contributed by [@Kerem-Kocak](https://github.com/Kerem-Kocak).
+</Update>
+
+<Update label="v1.12.9" description="2026-11-30" tags={["Web", "Self-hosting"]}>
+  **On the web app, keyboard focus moves to the first received file's Download link when the stats checkbox goes, and the download page offers Floe Desktop 1.1.5**
+
   - When the first file lands on a receiving page while keyboard focus is on **Contribute to global stats** or its **Learn more** link, focus now moves to that file's **Download** link instead of falling to the page. Contributed by [@Jatinprajapati7869](https://github.com/Jatinprajapati7869).
+  - The floe.one download page now offers Floe Desktop 1.1.5, with its installer, zip and checksums.
+  - Self-hosting: the published images are rebuilt as `1.12.9`, with the web app changes above. If you pinned `FLOE_IMAGE_TAG=1.12.8`, move to `1.12.9`.
 </Update>
 
 <Update label="desktop-v1.1.5" description="2026-11-28" tags={["Desktop"]}>
