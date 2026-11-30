@@ -533,6 +533,14 @@ func (a *App) receiveByCode(g uint64, codeOrLink string, outputDir string, hideI
 	if err := os.MkdirAll(absOutput, 0o755); err != nil {
 		return "", fmt.Errorf("cannot create output directory: %w", err)
 	}
+	// Before any server is asked: joining the room spends the sender's code,
+	// and a folder that takes no new file (C:\ or Program Files for an app not
+	// run as administrator, a read-only share) failed only at the first file,
+	// after the code was gone. Refused here, the same code can be tried again
+	// with another folder, as floe receive's checkOutputDir allows since #925.
+	if err := canMakeFileIn(absOutput); err != nil {
+		return "", fmt.Errorf("cannot create output directory: %w", err)
+	}
 
 	// One snapshot for the whole receive, for the same reason as runSend.
 	server, _ := a.endpoints()
