@@ -1198,6 +1198,24 @@ function App() {
         });
     }, [updateDismissed]);
 
+    // A receive that starts disables Code or link, Save to and Browse, and
+    // removes a finished receive's Open and Show in folder, so the control the
+    // keyboard is on stops working. Focus goes to Cancel in the slot, only as a
+    // receive starts, and only in the frame, after the key that started it has
+    // been pressed. A disabled control counts as none: inside that frame the
+    // disabled field still has focus, and the page only gets it after.
+    const wasReceiving = useRef(receiving);
+    useEffect(() => {
+        const started = !wasReceiving.current && receiving;
+        wasReceiving.current = receiving;
+        if (!started) return;
+        requestAnimationFrame(() => {
+            const el = document.activeElement;
+            if (el && el !== document.body && !el.matches(':disabled')) return;
+            document.getElementById('floe-receive-action')?.focus();
+        });
+    }, [receiving]);
+
     // The undo timer is the one thing here that outlives a render, so it needs an
     // explicit teardown. (Started in the click handler, never in an effect: this
     // app renders under StrictMode, which double-invokes effects in dev.)
@@ -2792,11 +2810,11 @@ function App() {
                                             Receive: both refuse a repeat, as the Send tab's
                                             Cancel does. A first press still works. */}
                                         {receiving ? (
-                                            <Button variant="outline" className="w-full" onKeyDown={ignoreRepeat} onClick={cancel}>
+                                            <Button id="floe-receive-action" variant="outline" className="w-full" onKeyDown={ignoreRepeat} onClick={cancel}>
                                                 <X/> Cancel
                                             </Button>
                                         ) : (
-                                            <Button className="w-full" onKeyDown={ignoreRepeat} onClick={receive} disabled={busy}>
+                                            <Button id="floe-receive-action" className="w-full" onKeyDown={ignoreRepeat} onClick={receive} disabled={busy}>
                                                 <Download/> Receive
                                             </Button>
                                         )}
