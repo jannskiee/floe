@@ -101,7 +101,11 @@ A path you type is read like this:
 - A path written without its drive is read the way earlier versions of Floe read it: `\Floe` on the current
   drive, usually `C:`, and `D:Floe` on `D:`, usually at its top level.
 
-A folder Floe cannot create stops the receive before it connects with `Error: Can't write to the save folder`.
+A folder Floe cannot create, or one it cannot make a file in, stops the receive before it connects with
+`Error: Can't write to the save folder`, so the same code still works with another folder. `C:\` and the folders
+under Program Files are such folders when Floe is not run as administrator. Floe Desktop 1.1.5 and earlier check
+only that the folder can be created: in a folder that takes no new file, the receive connects, uses up the code and
+stops at the first file.
 
 Whatever you choose here is remembered for next time. It is the same setting as
 [Save received files to](/desktop/settings#save-received-files-to) in Settings, so you can set it in either

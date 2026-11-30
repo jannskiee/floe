@@ -1554,7 +1554,7 @@ Request-link messages carry no prefix.
 | [“The connection dropped before the transfer finished”](#the-connection-dropped-before-the-transfer-finished), **Send** or **Receive** | The connection ended partway, with no closer reason. | Ask what arrived, then send the rest. |
 | [“They discarded a file that didn't match what was sent”](#they-discarded-a-file), **Send** | A file failed its SHA-256 check on their side. | Send it again. |
 | [“A file changed while sending and wasn't delivered”](#a-file-changed-while-sending), **Send** or **Receive** | A file changed on the sending computer while it was sent. | Send it again once it stops changing. |
-| [“Can't write to the save folder”](#cannot-write-to-the-save-folder), **Receive** | The folder in **Save to** cannot be made, or a write failed. | Choose another folder or free some space. |
+| [“Can't write to the save folder”](#cannot-write-to-the-save-folder), **Receive** | The folder in **Save to** cannot be made or takes no new file, or a write failed. | Choose another folder or free some space. |
 | [“A file's path is too deep or too long to save in this folder”](#a-files-path-is-too-deep-or-too-long), **Receive** | A path in the transfer is too deep or long. | Ask the sender to zip it first. |
 | [“A received file couldn't be saved, so it was kept with a .part ending”](#a-received-file-could-not-be-saved), **Receive** | Another program held the finished file. | Remove the `.part` ending from it. |
 | [“The folders you chose have no files to send”](#no-files-to-send), **Send** | Every folder you picked is empty. | Add at least one file. |
@@ -1833,10 +1833,14 @@ it again. On the **Receive** tab, ask the sender to do that.
 
 ### "Can't write to the save folder" {#cannot-write-to-the-save-folder}
 
-On the **Receive** tab. Floe could not create the folder in **Save to**, or a write into it failed
-while a file was arriving, which includes the drive running out of space.
+On the **Receive** tab. Floe could not create the folder in **Save to**, could not make a file in
+it, or a write into it failed while a file was arriving, which includes the drive running out of
+space. A folder that takes no new file, such as `C:\` or a folder under Program Files when Floe is
+not run as administrator, stops the receive before it connects, so the code still works. Floe
+Desktop 1.1.5 and earlier find that only at the first file, after the code is used up.
 
-Choose another folder in **Save to**, or free some space, then ask the sender to send again.
+Choose another folder in **Save to**, or free some space. If Floe stopped before it connected,
+receive again with the same code; otherwise ask the sender to send again.
 
 ### "A file's path is too deep or too long to save in this folder" {#a-files-path-is-too-deep-or-too-long}
 
