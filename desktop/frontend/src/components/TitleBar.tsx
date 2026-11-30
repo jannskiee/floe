@@ -35,6 +35,10 @@ export default function TitleBar({onSettings, settingsActive, onStartOver}: {
                     id="floe-lockup"
                     style={noDrag}
                     onClick={onStartOver}
+                    // Keep open, Keep going, Start over and Escape hand focus
+                    // to the lockup, so repeats of the Enter that pressed them
+                    // land on it; a first press still starts over.
+                    onKeyDown={ignoreRepeat}
                     onDoubleClick={(e) => e.stopPropagation()}
                     aria-label="Start over"
                     className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-ice"
