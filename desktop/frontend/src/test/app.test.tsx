@@ -3286,3 +3286,138 @@ describe('the completion announcement', () => {
         await waitFor(() => announced(during, 'Saved to C:\\dl'));
     });
 });
+
+/**
+ * The title bar's lockup is Start over, and the safe answer of each dialog
+ * (Close Floe?'s Keep open, Start over?'s Keep going) hands focus to it in the
+ * next frame. The Enter that pressed that answer may still be held: its
+ * repeats land on the lockup and must not press Start over, which would
+ * cancel the transfer the person just chose to keep, or clear the screen
+ * behind an open request link. A first press still does.
+ */
+describe('a held Enter on the lockup', () => {
+    const FILE = 'C:\\Users\\test\\a.txt';
+    const CODE = 'olive-tiger-castle';
+    const LINK = 'http://localhost:3000/r/Xk3p9Q0aB1c#6f1c2b9e-4a5d-4c3b-9f7e-2d1a0b9c8e7f';
+    // A few animation frames, so a focus move a dialog scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const lockup = () => document.getElementById('floe-lockup')!;
+    // The Receive tab's action slot, one button that reads Receive or Cancel.
+    const slot = () => screen.getAllByRole('button', {name: /^(Receive|Cancel)$/}).find((b) => b.className.includes('w-full'))!;
+    // Enter held as a keyboard holds it: a first keydown, then repeats, which
+    // user-event marks repeat: true, 50 ms apart, so the frame that moves
+    // focus to the lockup runs before the first repeat.
+    const holdEnter = () => userEvent.setup({delay: 50}).keyboard('{Enter>4}');
+
+    // A code receive still on Connecting...: no bytes yet, so Start over
+    // would not ask first. Returns a check that the receive still runs.
+    async function receiving() {
+        wails.go.ReceiveByCode.mockImplementation(() => new Promise<string>(() => {}));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.type(await screen.findByPlaceholderText('amber-otter-cloud'), 'amber-otter-cloud');
+        await user.click(slot());
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
+        expect(slot().textContent?.trim()).toBe('Cancel');
+        return () => {
+            expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1);
+            expect(slot().textContent?.trim()).toBe('Cancel');
+            expect(screen.getByText('Connecting...')).toBeTruthy();
+        };
+    }
+    // A send waiting for its receiver: the code is out, no bytes yet, so
+    // Start over would not ask first. Returns a check that the send still runs.
+    async function waiting() {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [FILE]); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(1));
+        act(() => { wails.emit('send:code', {code: CODE, link: 'http://localhost:3000/#room=x'}); });
+        expect(await screen.findByText(CODE)).toBeTruthy();
+        return () => {
+            expect(wails.go.StartSend).toHaveBeenCalledTimes(1);
+            expect(screen.getByText(CODE)).toBeTruthy();
+            expect(screen.getByText('Waiting for the receiver')).toBeTruthy();
+            expect(document.getElementById('floe-send-cancel')).not.toBeNull();
+        };
+    }
+    // A request link open with nothing else running, after a receive by code
+    // finished: Close Floe? asks about the link, and Start over would not ask
+    // first. Returns a check that the finished receive's row is still there.
+    async function linkOpen() {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.type(await screen.findByPlaceholderText('amber-otter-cloud'), 'amber-otter-cloud');
+        await user.click(slot());
+        expect(await screen.findByRole('button', {name: 'Show in folder'})).toBeTruthy();
+        act(() => { wails.emit('request:state', {...offSnapshot, state: 'waiting', gen: 1, seq: 1, link: LINK, expiresAt: Date.now() + 3600_000}); });
+        return () => {
+            expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1);
+            expect(screen.getByRole('button', {name: 'Show in folder'})).toBeTruthy();
+        };
+    }
+
+    it.each([
+        ['a code receive still connecting', receiving],
+        ['a send waiting for its receiver', waiting],
+        ['an open request link and a finished receive', linkOpen],
+    ] as const)('Keep open held over %s leaves it as it was', async (_, start) => {
+        const asItWas = await start();
+        act(() => { wails.emit('close:blocked'); });
+        const dialog = await screen.findByRole('dialog');
+        expect(document.activeElement).toBe(within(dialog).getByRole('button', {name: 'Keep open'}));
+        await holdEnter();
+        await frames();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(lockup());
+        expect(wails.go.CancelTransfer).not.toHaveBeenCalled();
+        asItWas();
+    });
+
+    it('Keep going held on Start over? does not raise it again', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [FILE]); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(1));
+        act(() => { wails.emit('send:progress', {fileName: 'a.txt', fileIndex: 1, fileCount: 1, fileBytes: 10, fileSize: 100, totalBytes: 10, grandTotal: 100, savedName: ''}); });
+        // Bytes are moving, so Start over asks first, with focus on Keep going.
+        await user.click(lockup());
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Starting over cancels the transfer')).toBeTruthy();
+        expect(document.activeElement).toBe(within(dialog).getByRole('button', {name: 'Keep going'}));
+        await holdEnter();
+        await frames();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(lockup());
+        expect(wails.go.CancelTransfer).not.toHaveBeenCalled();
+        expect(document.getElementById('floe-send-cancel')).not.toBeNull();
+    });
+
+    it('a first Enter on the lockup still starts over', async () => {
+        await receiving();
+        act(() => lockup().focus());
+        await userEvent.setup().keyboard('{Enter}');
+        await waitFor(() => expect(wails.go.CancelTransfer).toHaveBeenCalledTimes(1));
+        expect(slot().textContent?.trim()).toBe('Receive');
+        expect(screen.queryByText('Connecting...')).toBeNull();
+    });
+
+    it('refuses only a repeated key', async () => {
+        mount();
+        await settled();
+        expect(fireEvent.keyDown(lockup(), {key: 'Enter', repeat: true})).toBe(false);
+        expect(fireEvent.keyDown(lockup(), {key: 'Enter'})).toBe(true);
+        // Only the lockup: a repeat on another control, Minimize beside it in
+        // the title bar or the Receive tab, still goes through.
+        expect(fireEvent.keyDown(screen.getByRole('button', {name: 'Minimize'}), {key: 'Enter', repeat: true})).toBe(true);
+        expect(fireEvent.keyDown(screen.getAllByRole('button', {name: 'Receive'})[0], {key: 'Enter', repeat: true})).toBe(true);
+    });
+});
