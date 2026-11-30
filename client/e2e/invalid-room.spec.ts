@@ -55,7 +55,9 @@ test('a link nobody holds says the sender is not connected, not that it is about
     // page on a fixed id as "receiver".
     await page.goto(`/#room=${randomUUID()}`);
 
-    await expect(page.getByText('The sender is not connected')).toBeVisible({ timeout: 15_000 });
+    // The line itself, never its copy in the card's status region.
+    const line = page.getByText('The sender is not connected').and(page.locator(':not([role="status"])'));
+    await expect(line).toBeVisible({ timeout: 15_000 });
     await expect(
         page.getByText('Keep this page open if they are coming back. Otherwise ask them for a new link.'),
     ).toBeVisible();
@@ -66,4 +68,20 @@ test('a link nobody holds says the sender is not connected, not that it is about
     // Nothing is downloading, and the line above already says when to stay
     // and when to ask for a new link.
     await expect(page.getByText(/closing it interrupts the download/i)).toHaveCount(0);
+
+    // A screen reader hears the line too: the card's one status region holds
+    // its words, and no alert interrupts. In <main>: Next.js's route
+    // announcer is an alert too.
+    const region = page.getByRole('main').getByRole('status');
+    await expect(region).toHaveText('The sender is not connected');
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    // Only while the line is drawn: with this page's own connection down it
+    // is not, and the region holds nothing. Back online, both return.
+    await page.context().setOffline(true);
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(line).toHaveCount(0);
+    await expect(region).toBeEmpty();
+    await page.context().setOffline(false);
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    await expect(region).toHaveText('The sender is not connected');
 });
