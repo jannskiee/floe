@@ -175,7 +175,7 @@ export function UndoToast({label, action, onUndo, onHold, onArm}: {
                     // distinction, and Tooltip.tsx already leans on it.
                     onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onHold(); }}
                     onBlur={onArm}
-                    className="ml-1 h-8 shrink-0 rounded-md border border-white/10 bg-white/[0.06] px-3 text-[13px] font-medium leading-none text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ice/60"
+                    className="ml-1 h-8 shrink-0 rounded-md border border-white/10 bg-white/[0.06] px-3 text-[13px] font-medium leading-none text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ice/60"
                 >
                     Undo
                 </button>
