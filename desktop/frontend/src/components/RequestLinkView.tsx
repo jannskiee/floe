@@ -238,7 +238,7 @@ function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, onMake, 
                         value={lifetime}
                         onChange={(e) => { if (isLifetime(e.target.value)) setLifetime(e.target.value); edited(); }}
                         disabled={making}
-                        className="floe-select h-[38px] w-full rounded-md border border-white/10 bg-white/[0.03] px-3 pr-9 text-sm text-zinc-100 outline-none transition-[color,box-shadow] focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25 disabled:opacity-50"
+                        className="floe-select h-[38px] w-full rounded-md border border-white/10 bg-white/[0.03] px-3 pr-9 text-sm text-zinc-100 outline-none transition-[color,box-shadow] focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25 focus-visible:outline-hidden disabled:opacity-50"
                     >
                         {LIFETIMES.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
                     </select>

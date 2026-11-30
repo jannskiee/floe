@@ -106,7 +106,10 @@ export function Button({
                 // #516269 for 2.96:1 against the card and fails 1.4.11's 3:1,
                 // while /60 measures 5.23:1. Every hand-rolled focusable in the
                 // app already uses /60; this shared component was the outlier.
-                'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ice/60',
+                // outline-hidden, not outline-none: a contrast theme drops the
+                // ring's box-shadow, and the transparent outline it keeps there is
+                // what the system color shows.
+                'focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ice/60',
                 'disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
                 buttonVariants[variant],
                 className,
@@ -124,7 +127,7 @@ export function Input({className, ...props}: InputHTMLAttributes<HTMLInputElemen
             className={cn(
                 'w-full rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-zinc-100',
                 'outline-none transition-[color,box-shadow] placeholder:text-zinc-500',
-                'focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25',
+                'focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25 focus-visible:outline-hidden',
                 'disabled:opacity-50',
                 className,
             )}

@@ -2104,7 +2104,7 @@ function App() {
                                     <button
                                         id="floe-reset-trigger"
                                         onClick={() => { setResetDone(''); setResetErr(''); setConfirmDefaults(true); }}
-                                        className="rounded-md px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ice/60"
+                                        className="rounded-md px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ice/60"
                                     >
                                         Reset
                                     </button>
@@ -2260,7 +2260,7 @@ function App() {
                                             onClick={() => setAdvOpen(!advExpanded)}
                                             aria-expanded={advExpanded}
                                             aria-controls="floe-advanced-panel"
-                                            className="flex w-full items-center justify-between gap-4 px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ice/60"
+                                            className="flex w-full items-center justify-between gap-4 px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:-outline-offset-2 focus-visible:ring-ice/60"
                                         >
                                             <span className="min-w-0">
                                                 <span className={rowLabelClass}>Server</span>
@@ -2606,7 +2606,7 @@ function App() {
                                                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && sendText.trim() && !busy) send(); }}
                                                 placeholder="Type or paste text to send"
                                                 rows={4}
-                                                className="custom-scrollbar w-full resize-none rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-zinc-100 outline-none transition-[color,box-shadow] placeholder:text-zinc-500 focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25"
+                                                className="custom-scrollbar w-full resize-none rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-zinc-100 outline-none transition-[color,box-shadow] placeholder:text-zinc-500 focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25 focus-visible:outline-hidden"
                                             />
                                         )}
 
