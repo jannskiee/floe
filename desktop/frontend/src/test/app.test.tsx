@@ -480,6 +480,121 @@ describe('the close guard', () => {
             expect(document.activeElement).toBe(document.getElementById('floe-lockup'))
         );
     });
+
+    // Close Floe? also goes by itself once nothing is running: a code receive
+    // that ends, a request link that ends. Keep open has focus while it is up
+    // (autoFocus), so focus goes where the update notice sends it: the active
+    // Files or Text tab, else the gear, never the lockup, whose Start over an
+    // Enter meant for Keep open would press. Only when it fell to the page.
+    const FILE = 'C:\\Users\\test\\a.txt';
+    const LINK = 'http://localhost:3000/r/Xk3p9Q0aB1c#6f1c2b9e-4a5d-4c3b-9f7e-2d1a0b9c8e7f';
+    // A few animation frames, so a focus move the change scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const gear = () => document.getElementById('floe-settings-trigger');
+    const filesTab = () => document.getElementById('floe-send-kind');
+    // The Receive tab's action slot, one button that reads Receive or Cancel.
+    const slot = () => screen.getAllByRole('button', {name: /^(Receive|Cancel)$/}).find((b) => b.className.includes('w-full'))!;
+    // A code receive that runs until the test ends it.
+    async function receiving() {
+        let end!: {resolve: (dir: string) => void; reject: (e: Error) => void};
+        wails.go.ReceiveByCode.mockImplementation(() => new Promise<string>((resolve, reject) => { end = {resolve, reject}; }));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.type(await screen.findByPlaceholderText('amber-otter-cloud'), 'amber-otter-cloud');
+        await user.click(slot());
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
+        expect(slot().textContent?.trim()).toBe('Cancel');
+        return {
+            finish: () => act(async () => { end.resolve('C:\\dl'); }),
+            fail: () => act(async () => { end.reject(new Error('connection closed')); }),
+        };
+    }
+    // Go blocks a close: the dialog comes up with focus on Keep open.
+    const raise = async () => {
+        act(() => { wails.emit('close:blocked'); });
+        const dialog = await screen.findByRole('dialog');
+        expect(document.activeElement).toBe(within(dialog).getByRole('button', {name: 'Keep open'}));
+    };
+    const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const landsOn = (target: () => HTMLElement | null) => waitFor(() => {
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+        expect(target()).not.toBeNull();
+        expect(document.activeElement).toBe(target());
+    });
+
+    // The Receive view draws no Files or Text tab, so the gear.
+    it.each(['finishes', 'fails'] as const)('a receive that %s under it hands focus to the gear', async (how) => {
+        const receive = await receiving();
+        await raise();
+        await (how === 'finishes' ? receive.finish() : receive.fail());
+        await gone();
+        await landsOn(gear);
+        expect(document.activeElement).not.toBe(document.getElementById('floe-lockup'));
+    });
+
+    it('a request link that ends under it hands focus to the Files tab', async () => {
+        mount();
+        await settled();
+        act(() => { wails.emit('request:state', {...offSnapshot, state: 'waiting', gen: 1, seq: 1, link: LINK, expiresAt: Date.now() + 3600_000}); });
+        await raise();
+        expect(within(screen.getByRole('dialog')).getByText('Your request link stops working')).toBeTruthy();
+        act(() => { wails.emit('request:state', {...offSnapshot, state: 'ended', gen: 1, seq: 2, code: 'closed'}); });
+        await gone();
+        await landsOn(filesTab);
+        expect(document.activeElement?.textContent).toBe('Files');
+    });
+
+    it('a send that ends under it still lands on the Files tab', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [FILE]); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(1));
+        await frames();
+        await raise();
+        act(() => { wails.emit('send:done'); });
+        await gone();
+        await frames();
+        expect(document.activeElement).toBe(document.getElementById('floe-send-kind'));
+        expect(document.activeElement?.textContent).toBe('Files');
+    });
+
+    it('focus on the title bar stays there when it goes by itself', async () => {
+        const receive = await receiving();
+        await raise();
+        // Not the gear, which is where focus goes when it fell to the page.
+        const minimize = screen.getByRole('button', {name: 'Minimize'});
+        act(() => minimize.focus());
+        await receive.finish();
+        await gone();
+        await frames();
+        expect(document.activeElement).toBe(minimize);
+    });
+
+    it('a receive that ends with no dialog up moves no focus', async () => {
+        const receive = await receiving();
+        // The slot keeps its node from Receive to Cancel and back, and the
+        // click that started the receive left focus on it.
+        const button = slot();
+        expect(document.activeElement).toBe(button);
+        await receive.finish();
+        await waitFor(() => expect(slot().textContent?.trim()).toBe('Receive'));
+        await frames();
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('a receive that ends with no dialog up and focus on no control moves nothing', async () => {
+        const receive = await receiving();
+        // A click on empty space: focus on no control, as a mouse leaves it.
+        act(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+        await receive.finish();
+        await waitFor(() => expect(slot().textContent?.trim()).toBe('Receive'));
+        await frames();
+        expect(document.activeElement).toBe(document.body);
+    });
 });
 
 describe('the once-registered handlers', () => {

@@ -45,10 +45,11 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Web"]}>
+<Update label="Unreleased" tags={["Web", "Desktop"]}>
   **The download page offers Floe Desktop 1.1.6**
 
   - The floe.one download page now offers Floe Desktop 1.1.6, with its installer, zip and checksums.
+  - Desktop: when **Close Floe?** goes by itself, because the receive by code it asks about finished or failed or the request link ended, keyboard focus now moves to the title bar's **Settings** button, or to the active **Files** or **Text** tab when one is on screen. Focus used to fall to the page, where no control had it and no focus ring showed, so the next Enter or Space pressed nothing and a screen reader was left on no control. A send that ends while the dialog is up still lands on the **Files** tab, and focus another control holds stays where it is. Contributed by [@kinzlee](https://github.com/kinzlee).
 </Update>
 
 <Update label="desktop-v1.1.6" description="2026-11-30" tags={["Desktop"]}>

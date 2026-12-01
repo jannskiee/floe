@@ -1085,6 +1085,25 @@ function App() {
     const laneLive = linkOpen(reqUI.snap.state);
     useEffect(() => { if (!sending && !receiving && !laneLive) setCloseGuard(false); }, [sending, receiving, laneLive]);
 
+    // That dismissal unmounts Keep open, which has focus while the dialog is up
+    // (autoFocus), so focus would fall to the page. It goes where the update
+    // notice sends it: the active Files or Text tab, else the gear, never the
+    // lockup, whose Start over an Enter meant for Keep open would press, with
+    // nothing running by then to ask about. Keyed on the dialog going, so the
+    // first render moves nothing, and asked in the frame, only when focus fell
+    // to the page, so Keep open's and Escape's own handoff to the lockup wins.
+    const closeGuardWasUp = useRef(false);
+    useEffect(() => {
+        const leaving = closeGuardWasUp.current && !closeGuard;
+        closeGuardWasUp.current = closeGuard;
+        if (!leaving) return;
+        requestAnimationFrame(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            const target = document.getElementById('floe-send-kind') ?? document.getElementById('floe-settings-trigger');
+            target?.focus();
+        });
+    }, [closeGuard]);
+
     // Leaving the history view abandons a pending Clear confirmation.
     useEffect(() => { if (mode !== 'history') setConfirmClear(false); }, [mode]);
 
