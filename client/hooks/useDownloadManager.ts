@@ -129,8 +129,10 @@ export function useDownloadManager(
             // a ZIP without ZIP64 can say (lib/zipWriter.ts, planZip): the
             // throw lands in the catch below.
             const { archive, skipped } = await writeZip(entries, {
+                // onEntry runs before the file is read, so the count is of
+                // the files already in the archive, as Download All's is.
                 onEntry: (index, count, name) =>
-                    setDownloadProgress({ current: index, total: count, label: `Processing: ${sanitizeFileName(name)}` }),
+                    setDownloadProgress({ current: index - 1, total: count, label: `Processing: ${sanitizeFileName(name)}` }),
                 onFinish: () =>
                     setDownloadProgress({ current: entries.length, total: entries.length, label: 'Creating ZIP archive...' }),
             });
