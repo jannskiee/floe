@@ -196,3 +196,125 @@ test('shows the connection tooltip while its Learn more link has focus', async (
         await receiverCtx.close();
     }
 });
+
+// The connection tooltip covers part of the card while it shows. Escape takes
+// down a tooltip that the pointer or a click showed, without moving the
+// pointer (WCAG 2.2 SC 1.4.13, dismissible), as Floe Desktop's tooltips do,
+// and it shows again the next time the pointer comes to it. While focus is on
+// its Learn more link it stays shown: a focused link nobody can see is what
+// #720 fixed.
+async function directTooltip(senderPage: Page, receiverPage: Page) {
+    const { path: fixturePath } = createFixture(512);
+    // The receive is only here to connect: keep it out of the stats counter.
+    await receiverPage.addInitScript(() => {
+        try { localStorage.setItem('floe:report-stats', 'false'); } catch { /* ignore */ }
+    });
+    const link = await senderSetup(senderPage, fixturePath);
+    await receiverPage.goto(link);
+    await expect(senderPage.getByText('All Files Sent!').first()).toBeVisible({ timeout: 30_000 });
+    await expect(senderPage.getByText('Direct', { exact: true })).toBeVisible();
+
+    const learnMore = senderPage.getByRole('link', { name: 'Learn more' });
+    const tooltip = learnMore.locator('xpath=ancestor::div[contains(@class, "transition-opacity")][1]');
+    // Shown, and only then in the pointer's way: a box nobody can see must not
+    // take a click meant for the card under it.
+    const shown = async (yes: boolean) => {
+        await expect(tooltip).toHaveCSS('opacity', yes ? '1' : '0');
+        await expect(tooltip).toHaveCSS('pointer-events', yes ? 'auto' : 'none');
+    };
+    // The Info icon's box, which holds the tooltip.
+    return { learnMore, icon: tooltip.locator('xpath=..'), shown };
+}
+
+test('Escape hides the connection tooltip under the pointer and after a click, until the pointer comes back', async ({ browser }) => {
+    const senderCtx = await browser.newContext();
+    const receiverCtx = await browser.newContext();
+    const senderPage = await senderCtx.newPage();
+    const receiverPage = await receiverCtx.newPage();
+
+    try {
+        const { icon, shown } = await directTooltip(senderPage, receiverPage);
+        const away = () => senderPage.mouse.move(0, 0);
+
+        // An Escape while it is down shows nothing and changes nothing after.
+        await away();
+        await senderPage.keyboard.press('Escape');
+        await senderPage.waitForTimeout(300);
+        await shown(false);
+        await icon.hover();
+        await shown(true);
+        await senderPage.keyboard.press('Escape');
+        await shown(false);
+        // A move that stays on the icon keeps it down. Read past its 150 ms
+        // fade, so a box on its way back up would be seen.
+        await icon.hover({ position: { x: 1, y: 1 } });
+        await senderPage.waitForTimeout(300);
+        await shown(false);
+        // The pointer leaves and comes back: it shows again.
+        await away();
+        await icon.hover();
+        await shown(true);
+        await away();
+        await shown(false);
+
+        // A click keeps it open once the pointer leaves, until Escape, and
+        // the pointer coming back shows it again.
+        await icon.click();
+        await away();
+        await shown(true);
+        await senderPage.keyboard.press('Escape');
+        await shown(false);
+        await icon.hover();
+        await shown(true);
+        // The click no longer holds it open: it goes with the pointer.
+        await away();
+        await shown(false);
+    } finally {
+        await senderCtx.close();
+        await receiverCtx.close();
+    }
+});
+
+test('Escape leaves the connection tooltip shown while its Learn more link has focus', async ({ browser }) => {
+    const senderCtx = await browser.newContext();
+    const receiverCtx = await browser.newContext();
+    const senderPage = await senderCtx.newPage();
+    const receiverPage = await receiverCtx.newPage();
+
+    try {
+        const { learnMore, icon, shown } = await directTooltip(senderPage, receiverPage);
+
+        // Learn more reached with the keyboard.
+        await learnMore.focus();
+        await senderPage.keyboard.press('Shift+Tab');
+        await expect(learnMore).not.toBeFocused();
+        await senderPage.keyboard.press('Tab');
+        await expect(learnMore).toBeFocused();
+        await shown(true);
+
+        // Escape leaves the box shown and focus on the link, with the pointer
+        // away and with it on the icon. Read past the 150 ms fade, so a box on
+        // its way down would be seen.
+        await senderPage.keyboard.press('Escape');
+        await senderPage.waitForTimeout(300);
+        await shown(true);
+        await expect(learnMore).toBeFocused();
+        await icon.hover();
+        await senderPage.keyboard.press('Escape');
+        await senderPage.waitForTimeout(300);
+        await shown(true);
+        await expect(learnMore).toBeFocused();
+
+        // Focus leaves and comes back: it goes, then shows again.
+        await senderPage.mouse.move(0, 0);
+        await senderPage.keyboard.press('Shift+Tab');
+        await expect(learnMore).not.toBeFocused();
+        await shown(false);
+        await senderPage.keyboard.press('Tab');
+        await expect(learnMore).toBeFocused();
+        await shown(true);
+    } finally {
+        await senderCtx.close();
+        await receiverCtx.close();
+    }
+});

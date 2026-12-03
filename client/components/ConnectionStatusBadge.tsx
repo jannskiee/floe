@@ -21,9 +21,12 @@ export function ConnectionStatusBadge({
     connectionType,
 }: ConnectionStatusBadgeProps) {
     const [showInfoTooltip, setShowInfoTooltip] = useState(false);
+    // WCAG 2.2 SC 1.4.13: Escape dismisses the tooltip. The focus classes stay,
+    // so a focused Learn more link is never hidden.
+    const [dismissed, setDismissed] = useState(false);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    useEffect(() => { setShowInfoTooltip(false); }, [connectionType]);
+    useEffect(() => { setShowInfoTooltip(false); setDismissed(false); }, [connectionType]);
 
     useEffect(() => {
         if (!showInfoTooltip) return;
@@ -31,6 +34,16 @@ export function ConnectionStatusBadge({
         document.addEventListener('click', close);
         return () => document.removeEventListener('click', close);
     }, [showInfoTooltip]);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            setDismissed(true);
+            setShowInfoTooltip(false);
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     const dotColor =
         connectionType === 'direct' ? 'bg-green-500' :
@@ -66,10 +79,11 @@ export function ConnectionStatusBadge({
                 </span>
                 {(connectionType === 'direct' || connectionType === 'relay') && (
                     <div className="relative before:absolute before:-inset-y-4 before:-inset-x-3 group/info inline-flex items-center p-0.5 cursor-help"
-                        onClick={(e) => { e.stopPropagation(); setShowInfoTooltip(v => !v); }}
+                        onMouseEnter={() => setDismissed(false)}
+                        onClick={(e) => { e.stopPropagation(); setShowInfoTooltip(v => !v); setDismissed(false); }}
                     >
                         <Info className="w-2.5 h-2.5 text-zinc-600 group-hover/info:text-zinc-400 transition-colors" />
-                        <div className={`absolute z-[9999] w-52 max-w-[calc(100vw-2rem)] transition-opacity duration-150 top-full right-0 mt-2 sm:top-1/2 sm:right-full sm:left-auto sm:-translate-y-1/2 sm:mt-0 sm:mr-2 ${showInfoTooltip ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'} group-hover/info:opacity-100 group-hover/info:pointer-events-auto group-focus-within/info:opacity-100 group-focus-within/info:pointer-events-auto`}>
+                        <div className={`absolute z-[9999] w-52 max-w-[calc(100vw-2rem)] transition-opacity duration-150 top-full right-0 mt-2 sm:top-1/2 sm:right-full sm:left-auto sm:-translate-y-1/2 sm:mt-0 sm:mr-2 ${showInfoTooltip ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'} ${dismissed ? '' : 'group-hover/info:opacity-100 group-hover/info:pointer-events-auto'} group-focus-within/info:opacity-100 group-focus-within/info:pointer-events-auto`}>
                             {/* invisible bridge above to prevent hover gap */}
                             <div className="hidden sm:block absolute top-0 bottom-0 left-full w-3" />
                             <div className="relative bg-zinc-950 border border-zinc-800 rounded-xl p-3 shadow-2xl text-left">
