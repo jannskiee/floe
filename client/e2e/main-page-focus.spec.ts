@@ -367,6 +367,10 @@ test('the in-app browser card keeps keyboard focus inside it, and hands it to th
         await page.goto('/');
         const card = page.getByRole('dialog', { name: 'Open in your browser' });
         await expect(card).toBeVisible();
+        // The card is drawn one render before its effects move focus to its
+        // heading and make the page behind it inert, and a key pressed in
+        // between reaches the page: Floe home, in two CI runs.
+        await expect(card.getByRole('heading', { name: 'Open in your browser' })).toBeFocused();
 
         // What holds focus when it is on the page but not in the card, or null.
         const behindTheCard = () =>
