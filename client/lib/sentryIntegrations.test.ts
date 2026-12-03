@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,52 @@ import {
     withoutInteractionSpans,
     withoutServerSessions,
 } from './sentryIntegrations';
+
+type SdkPackage = 'nextjs' | 'node' | 'core' | 'browser' | 'vercel-edge';
+
+// Where each package resolves from the client, by walking the dependency
+// chain the client loads it through. The browser SDK ships a dev and a prod
+// build of the same source, and resolves to one of them (build/npm/cjs/dev
+// under vitest), so a walk from there stays inside that one build.
+const sdkEntry = (pkg: SdkPackage) => {
+    const nextEntry = createRequire(import.meta.url).resolve('@sentry/nextjs');
+    if (pkg === 'nextjs') return nextEntry;
+    const fromNext = createRequire(nextEntry);
+    if (pkg === 'browser') return createRequire(fromNext.resolve('@sentry/react')).resolve('@sentry/browser');
+    return fromNext.resolve(`@sentry/${pkg}`);
+};
+
+// Most reads below are of the installed SDK's own code, as text. Since 11.13
+// Sentry builds with rolldown: @sentry/node and @sentry/core ship flat
+// CommonJS bundles (getsentry/sentry-javascript#25968), so a module no longer has a file of its own, and
+// every package prints a `// src/<path>.ts` line above each module it holds.
+// A module is found by that line, in whichever file of the package holds it,
+// and read up to the next such line, so a string from another module cannot
+// satisfy a read. Exactly one match is required: a module that leaves the
+// package, splits or loses its line fails here, and the read has to be moved
+// by someone who has read the guarded code again.
+const packageFiles = new Map<string, string[]>();
+const sdkModule = (pkg: SdkPackage, src: string): string => {
+    const root = dirname(sdkEntry(pkg));
+    let files = packageFiles.get(root);
+    if (!files) {
+        files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+            .filter((rel) => rel.endsWith('.js'))
+            .map((rel) => '\n' + readFileSync(join(root, rel), 'utf8').replace(/\r\n/g, '\n'));
+        packageFiles.set(root, files);
+    }
+    const marker = `\n// ${src}\n`;
+    const found: string[] = [];
+    for (const text of files) {
+        for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
+            const start = at + marker.length;
+            const next = text.indexOf('\n// src/', start);
+            found.push(text.slice(start, next === -1 ? undefined : next));
+        }
+    }
+    expect(found, `${src} in @sentry/${pkg}`).toHaveLength(1);
+    return found[0];
+};
 
 describe('withoutBrowserSession', () => {
     const named = (...names: string[]) => names.map((name) => ({ name }));
@@ -100,39 +146,38 @@ describe('withoutServerSessions', () => {
     // changes how @sentry/nextjs builds its Http integration, these fail here
     // instead of the server quietly sending session counts again. Since 11.0
     // @sentry/node holds what @sentry/node-core held, both integrations
-    // included.
-    const sdkFile = (pkg: 'nextjs' | 'node', rel: string) => {
-        const nextEntry = createRequire(import.meta.url).resolve('@sentry/nextjs');
-        const nodeEntry = createRequire(nextEntry).resolve('@sentry/node');
-        const entry = pkg === 'nextjs' ? nextEntry : nodeEntry;
-        return readFileSync(join(dirname(entry), rel), 'utf8');
-    };
-
+    // included. The bundle gives a module-level name a numbered suffix when
+    // two of its modules declare the same one (INTEGRATION_NAME$14), so the
+    // name reads allow one.
     it('names the two integrations as the installed SDK does', () => {
-        expect(sdkFile('node', 'integrations/http/index.js')).toContain(
-            `const INTEGRATION_NAME = "${HTTP_INTEGRATION}";`
+        expect(sdkModule('node', 'src/integrations/http/index.ts')).toMatch(
+            new RegExp(`const INTEGRATION_NAME(?:\\$\\d+)? = "${HTTP_INTEGRATION}";`)
         );
-        expect(sdkFile('node', 'integrations/processSession.js')).toContain(
-            `const INTEGRATION_NAME = "${PROCESS_SESSION_INTEGRATION}";`,
+        expect(sdkModule('node', 'src/integrations/processSession.ts')).toMatch(
+            new RegExp(`const INTEGRATION_NAME(?:\\$\\d+)? = "${PROCESS_SESSION_INTEGRATION}";`)
         );
     });
 
     // The Http integration hands its options to the server half, which
-    // counts request sessions unless sessions is false.
+    // defaults sessions to true, and core records a request session unless
+    // the option it was handed is false.
     it('the installed SDK still reads the option that turns request sessions off', () => {
-        expect(sdkFile('node', 'integrations/http/index.js')).toContain(
-            'httpServerIntegration.httpServerIntegration(options);'
+        expect(sdkModule('node', 'src/integrations/http/index.ts')).toContain(
+            'const server = httpServerIntegration(options);'
         );
-        expect(
-            sdkFile('node', 'integrations/http/httpServerIntegration.js')
-        ).toContain('sessions: options.sessions ?? true,');
+        expect(sdkModule('node', 'src/integrations/http/httpServerIntegration.ts')).toContain(
+            'sessions: options.sessions ?? true,'
+        );
+        expect(sdkModule('core', 'src/integrations/http/server-subscription.ts')).toContain(
+            'if (sessions) recordRequestSession(client, {'
+        );
     });
 
     it('sentry.server.config.ts keeps the Http options @sentry/nextjs passes, and adds sessions off', () => {
         // What the SDK builds for itself, and replaces by name.
-        const server = sdkFile('nextjs', 'server/index.js');
+        const server = sdkModule('nextjs', 'src/server/index.ts');
         expect(server).toMatch(/integration\.name !== "Http"/);
-        expect(server).toMatch(/node\.httpIntegration\(\{\s*disableIncomingRequestSpans: true\s*\}\)/);
+        expect(server).toMatch(/\bhttpIntegration\)?\(\{\s*disableIncomingRequestSpans: true\s*\}\)/);
 
         const src = readFileSync(fileURLToPath(new URL('../sentry.server.config.ts', import.meta.url)), 'utf8');
         expect(src).toMatch(/import \{ withoutServerSessions \} from '\.\/lib\/sentryIntegrations';/);
@@ -154,15 +199,6 @@ describe('withoutServerSessions', () => {
 describe('client reports are off', () => {
     const config = (name: string) => readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8');
 
-    const installed = (pkg: 'core' | 'browser' | 'node' | 'vercel-edge', rel: string) => {
-        const fromNext = createRequire(createRequire(import.meta.url).resolve('@sentry/nextjs'));
-        const entry =
-            pkg === 'browser'
-                ? createRequire(fromNext.resolve('@sentry/react')).resolve('@sentry/browser')
-                : fromNext.resolve(`@sentry/${pkg}`);
-        return readFileSync(join(dirname(entry), rel), 'utf8');
-    };
-
     it.each(['sentry.client.config.ts', 'sentry.server.config.ts', 'sentry.edge.config.ts'])('%s sets the option to false', (name) => {
         expect(config(name)).toMatch(/^\s+sendClientReports: false,$/m);
     });
@@ -171,25 +207,29 @@ describe('client reports are off', () => {
     // today, the three lines above would go on passing while the counts came
     // back. Each runtime's gate is pinned to the installed SDK instead.
     it('the installed SDK still records a dropped event only when the option is set', () => {
-        expect(installed('core', 'client.js')).toContain('if (this._options.sendClientReports) {');
+        expect(sdkModule('core', 'src/client.ts')).toContain('if (this._options.sendClientReports) {');
     });
 
     it('the installed browser SDK still defaults it to true and flushes only when it is set', () => {
-        const browser = installed('browser', 'client.js');
+        const browser = sdkModule('browser', 'src/client.ts');
         expect(browser).toContain('sendClientReports: true,');
         expect(browser).toContain('const { sendClientReports } = this._options;');
-        expect(browser).toContain('if (sendClientReports) {');
+        expect(browser).toContain('if (sendClientReports) this._flushOutcomes();');
     });
 
     it('the installed Node SDK still keeps an explicit false, and starts its flush timer only when it is set', () => {
-        expect(installed('node', 'sdk/index.js')).toContain('sendClientReports: options.sendClientReports ?? true,');
-        const client = installed('node', 'sdk/client.js');
-        expect(client).toContain('if (this.getOptions().sendClientReports) {');
+        expect(sdkModule('node', 'src/sdk/index.ts')).toContain(
+            'sendClientReports: options.sendClientReports ?? true,'
+        );
+        const client = sdkModule('node', 'src/sdk/client.ts');
+        expect(client).toContain('if (this.getOptions().sendClientReports) this._flushOutcomes();');
         expect(client).toContain('if (clientOptions.sendClientReports) {');
     });
 
     it('the installed edge SDK still flushes only when it is set', () => {
-        expect(installed('vercel-edge', 'index.js')).toContain('if (this.getOptions().sendClientReports) {');
+        expect(sdkModule('vercel-edge', 'src/client.ts')).toContain(
+            'if (this.getOptions().sendClientReports) this._flushOutcomes();'
+        );
     });
 });
 
@@ -203,14 +243,6 @@ describe('client reports are off', () => {
 describe('withoutInteractionSpans', () => {
     const named = (...names: string[]) => names.map((name) => ({ name }));
     const config = () => readFileSync(fileURLToPath(new URL('../sentry.client.config.ts', import.meta.url)), 'utf8');
-    const sdk = (pkg: 'browser' | 'nextjs', rel: string) => {
-        const nextEntry = createRequire(import.meta.url).resolve('@sentry/nextjs');
-        const entry =
-            pkg === 'nextjs'
-                ? nextEntry
-                : createRequire(createRequire(nextEntry).resolve('@sentry/react')).resolve('@sentry/browser');
-        return readFileSync(join(dirname(entry), rel), 'utf8');
-    };
 
     it('puts the rebuilt tracing integration where the default one stood', () => {
         const rebuilt = { name: 'BrowserTracing' };
@@ -233,7 +265,7 @@ describe('withoutInteractionSpans', () => {
     });
 
     it('names the tracing integration as the installed SDK does', () => {
-        expect(sdk('browser', 'tracing/browserTracingIntegration.js')).toContain(
+        expect(sdkModule('browser', 'src/tracing/browserTracingIntegration.ts')).toContain(
             'const BROWSER_TRACING_INTEGRATION_ID = "' + BROWSER_TRACING_INTEGRATION + '";'
         );
     });
@@ -242,21 +274,27 @@ describe('withoutInteractionSpans', () => {
     // or stops reading it here, the config line below would go on passing while
     // the spans, and the addresses, came back. Since 11.0 the timings come from
     // a WebVitals integration that browserTracing adds, and enableInp false
-    // reaches it as "inp" in its ignore list.
+    // reaches it as "inp" in its ignore list. Since 11.14 the default sits in
+    // DEFAULT_FORWARDED_OPTIONS, spread ahead of the options a config passes,
+    // so an explicit false still wins; the spread order is read too. With "inp"
+    // ignored, neither the span nor the interaction listener is set up.
     it('the installed SDK still sends interaction spans unless enableInp is false', () => {
-        const tracing = sdk('browser', 'tracing/browserTracingIntegration.js');
+        const tracing = sdkModule('browser', 'src/tracing/browserTracingIntegration.ts');
         expect(tracing).toContain('enableInp: true,');
+        expect(tracing).toMatch(/\.\.\.DEFAULT_FORWARDED_OPTIONS,\s*\.\.\.options\s*\}/);
         expect(tracing).toContain(
             'ignore: enableInp || ignore.includes("inp") ? ignore : [...ignore, "inp"]'
         );
-        expect(sdk('browser', 'integrations/webVitals.js')).toMatch(
-            /if \(!ignored\.has\("inp"\)\) \{\s*browserUtils\.trackInpAsSpan\(/
+        const vitals = sdkModule('browser', 'src/integrations/webVitals.ts');
+        expect(vitals).toMatch(/if \(!ignored\.has\("inp"\)\) \(0, _sentry_browser_utils\.trackInpAsSpan\)\(/);
+        expect(vitals).toMatch(
+            /if \(!ignored\.has\("inp"\)\) \(0, _sentry_browser_utils\.registerInpInteractionListener\)\(/
         );
     });
 
     it('@sentry/nextjs still builds its own with no options, so it has to be replaced', () => {
-        expect(sdk('nextjs', 'client/index.js')).toContain(
-            'customDefaultIntegrations.push(browserTracingIntegration.browserTracingIntegration());'
+        expect(sdkModule('nextjs', 'src/client/index.ts')).toContain(
+            'customDefaultIntegrations.push(require_browserTracingIntegration.browserTracingIntegration());'
         );
     });
 
@@ -269,7 +307,7 @@ describe('withoutInteractionSpans', () => {
         expect(src).toContain('Sentry.browserTracingIntegration({ enableInp: false })');
         expect(src).not.toContain('_experiments');
         expect(src).toMatch(/^\s+traceLifecycle: 'static',\r?$/m);
-        const vitals = sdk('browser', 'integrations/webVitals.js');
+        const vitals = sdkModule('browser', 'src/integrations/webVitals.ts');
         expect(vitals).toContain(
             'const trackClsOnPageloadSpan = !spanStreamingEnabled && !ignored.has("cls");'
         );
@@ -277,7 +315,7 @@ describe('withoutInteractionSpans', () => {
             'const trackLcpOnPageloadSpan = !spanStreamingEnabled && !ignored.has("lcp");'
         );
         expect(vitals).toMatch(
-            /if \(spanStreamingEnabled\) \{\s*if \(!ignored\.has\("lcp"\)\) \{\s*browserUtils\.trackLcpAsSpan\([^)]*\);\s*\}\s*if \(!ignored\.has\("cls"\)\) \{\s*browserUtils\.trackClsAsSpan\(/
+            /if \(spanStreamingEnabled\) \{\s*if \(!ignored\.has\("lcp"\)\) \(0, _sentry_browser_utils\.trackLcpAsSpan\)\([^)]*\);\s*if \(!ignored\.has\("cls"\)\) \(0, _sentry_browser_utils\.trackClsAsSpan\)\(/
         );
     });
 });
