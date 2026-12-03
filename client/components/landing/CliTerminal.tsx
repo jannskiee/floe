@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { inViewNow } from '@/lib/inView';
 
 // Mirrors the real `floe send` output format: the status lines come from
 // cli/cmd/floe and the summary box from cli/engine/transfer. Keep this session
@@ -60,7 +61,7 @@ export function CliTerminal() {
         if (!el) return;
         const observer = new IntersectionObserver(
             (entries) => {
-                if (entries[0].isIntersecting) {
+                if (inViewNow(entries)) {
                     setPlayToken((t) => (t === 0 ? 1 : t));
                     observer.disconnect();
                 }
