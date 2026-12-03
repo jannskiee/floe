@@ -7,7 +7,16 @@ allowBuilds:
 # "pnpm.overrides" field is ignored once this file exists. Security pins live here.
 overrides:
   esbuild: ^0.28.1
-  ws: ^8.21.0
+  # GHSA-37g9-w4hg-h9qr: memory exhaustion through unbounded automatic pong
+  # replies, fixed in 8.23.0. ws reaches the client only as the Node transport of
+  # engine.io-client, under socket.io-client; in the browser it uses the page's
+  # own WebSocket. engine.io-client declares ~8.21.0, and the server already runs
+  # engine.io on 8.23 through its own override.
+  ws: ^8.23.0
+  # GHSA-ghv9-86vm-4v8m: command injection on Windows when spawning a batch file,
+  # fixed in 7.1.0. cross-spawn comes in through eslint, dev tooling that never
+  # ships. 7.1.x keeps the dependency set of 7.0.6. Scoped to 7.x.
+  cross-spawn@7: ^7.1.0
   postcss: ^8.5.23
   # GHSA-2v37-7h3g-55p8 (CVE-2026-67213): a custom generator loops forever when
   # size is zero. nanoid is here only as postcss ID source, and postcss 8.5.25
