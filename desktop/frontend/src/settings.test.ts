@@ -100,6 +100,19 @@ describe('webPlaceholder', () => {
         ['self-hosted on another port', 'https://floe.example.com:8443', 'https://floe.example.com:8443'],
         ['self-hosted path keeps its case', 'https://Floe.Example.com/Floe/', 'https://floe.example.com/Floe'],
         ['self-hosted with the root dot keeps it', 'https://floe.example.com.', 'https://floe.example.com.'],
+        // A fragment goes, from its first #, before the trailing slashes do,
+        // on any address, as Normalize cuts it: a link pasted into the field
+        // carries one. A query stays, and a host keeps its letters.
+        ['a link pasted as the server loses its fragment', 'https://api.floe.one/#k=AAECAwQFBgcICQoLDA0ODw&room=r', 'https://floe.one'],
+        ['a fragment behind no slash goes', 'https://api.floe.one#room=r', 'https://floe.one'],
+        ['a fragment goes from its first #', 'https://api.floe.one/#k=x#room=r', 'https://floe.one'],
+        ['an empty fragment goes, and the slash before it', 'https://floe.example.com/#', 'https://floe.example.com'],
+        ['local dev with a fragment', 'http://localhost:3001/#room=r', 'http://localhost:3000'],
+        ['a self-hosted path loses its fragment and keeps its case', 'https://Floe.Example.com/Floe/#room=r', 'https://floe.example.com/Floe'],
+        ['a fragment goes with no scheme', 'floe.example.com/#room=r', 'floe.example.com'],
+        ['a query stays', 'https://floe.example.com/?a=1', 'https://floe.example.com/?a=1'],
+        ['a query stays and its fragment goes', 'https://floe.example.com/?s=ab#room=r', 'https://floe.example.com/?s=ab'],
+        ['an international host keeps its letters', 'https://Bücher.Example', 'https://bücher.example'],
     ])('%s', (_name, server, want) => {
         expect(webPlaceholder(server)).toBe(want);
     });

@@ -45,10 +45,11 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Web"]}>
+<Update label="Unreleased" tags={["Web", "Desktop"]}>
   **The download page offers Floe Desktop 1.1.7**
 
   - The floe.one download page now offers Floe Desktop 1.1.7, with its installer, zip and checksums.
+  - Desktop: In Settings under **Advanced**, the **Share link address** placeholder now cuts everything from the first `#` off the **Server address** before working out what it shows, as the engine already cuts it when it builds the links, so an address pasted with a share link's room id and key shows the address the links really use instead of carrying the fragment. Contributed by [@mir-ashiq](https://github.com/mir-ashiq).
 </Update>
 
 <Update label="desktop-v1.1.7" description="2026-12-03" tags={["Desktop"]}>
