@@ -235,3 +235,80 @@ test('a ZIP that works takes down what the last ZIP put up, each of its three se
         await close();
     }
 });
+
+// The progress card's count and percentage are of the files a run has
+// finished. Download All counts a file once it has handed it to the browser.
+// Download ZIP counts one once it is written into the archive, so the last
+// file, often the largest, never reads 4/4 and 100% complete while it is
+// still being written. Every read waits 300 ms, so each step is on screen for
+// a while, and the page records each state the card shows: a look now and
+// then could miss one.
+const watchCard = (page: Page) =>
+    page.evaluate(() => {
+        const w = window as unknown as { cards: string[] };
+        w.cards = [];
+
+        const look = () => {
+            const percent = Array.from(document.querySelectorAll('div')).find((el) => /^\d+% complete$/.test(el.textContent ?? ''));
+            const card = percent?.parentElement;
+            if (!percent || !card) return;
+
+            const [label, count] = Array.from(card.querySelectorAll('span'), (el) => el.textContent);
+
+            const now = `${label} ${count} ${percent.textContent}`;
+            if (w.cards[w.cards.length - 1] !== now) w.cards.push(now);
+        };
+
+        new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+
+const cardsSeen = (page: Page) => page.evaluate(() => (window as unknown as { cards: string[] }).cards);
+
+test('Download ZIP counts a file once it is in the archive: 3/4 while the last one is written', async ({ browser }) => {
+    const { receiver, close } = await received(browser);
+
+    try {
+        await slowReads(receiver);
+
+        await watchCard(receiver);
+
+        await zip(receiver).click();
+
+        await expect(zip(receiver)).toHaveText('Zipping...');
+
+        await expect(zip(receiver)).toHaveText('Download ZIP', { timeout: 10_000 });
+
+        expect(await cardsSeen(receiver)).toEqual([
+            'Processing: a.txt 0/4 0% complete',
+            'Processing: b.txt 1/4 25% complete',
+            'Processing: c.txt 2/4 50% complete',
+            'Processing: d.txt 3/4 75% complete',
+            'Creating ZIP archive... 4/4 100% complete',
+        ]);
+    } finally {
+        await close();
+    }
+});
+
+test('Download All counts a file once it is handed over: 1/4 at the first one', async ({ browser }) => {
+    const { receiver, close } = await received(browser);
+
+    try {
+        await watchCard(receiver);
+
+        await all(receiver).click();
+
+        await expect(all(receiver)).toHaveText('Downloading...');
+
+        await expect(all(receiver)).toHaveText('Download All', { timeout: 10_000 });
+
+        expect(await cardsSeen(receiver)).toEqual([
+            'Downloading: a.txt 1/4 25% complete',
+            'Downloading: b.txt 2/4 50% complete',
+            'Downloading: c.txt 3/4 75% complete',
+            'Downloading: d.txt 4/4 100% complete',
+        ]);
+    } finally {
+        await close();
+    }
+});

@@ -216,6 +216,40 @@ describe('writeZip', () => {
         for (const n of parts.slice(0, -1)) expect(n).toBe(SMALL.partBytes);
     });
 
+    // Download ZIP's progress card is drawn from these two calls
+    // (hooks/useDownloadManager.ts). The writer's side stays as it is: each
+    // entry is named, with its 1-based position, before its first read.
+    it('names each entry by its 1-based position before reading it, and finishes after the last', async () => {
+        const seen: string[] = [];
+
+        const logged = (name: string) => {
+            const real = new Blob([name]);
+
+            return {
+                size: real.size,
+                slice(start?: number, end?: number) {
+                    seen.push(`read ${name}`);
+
+                    return real.slice(start, end);
+                },
+            } as unknown as Blob;
+        };
+
+        await writeZip(
+            [
+                { name: 'a.txt', blob: logged('a.txt') },
+                { name: 'b.txt', blob: logged('b.txt') },
+            ],
+            {
+                ...SMALL,
+                onEntry: (index, count, name) => seen.push(`entry ${index}/${count} ${name}`),
+                onFinish: () => seen.push('finish'),
+            }
+        );
+
+        expect(seen).toEqual(['entry 1/2 a.txt', 'read a.txt', 'entry 2/2 b.txt', 'read b.txt', 'finish']);
+    });
+
     it('reads each file a slice at a time', async () => {
         const blob = failingBlob(10_000, Infinity);
         const { archive } = await writeZip([{ name: 'big.bin', blob: blob as unknown as Blob }], SMALL);
