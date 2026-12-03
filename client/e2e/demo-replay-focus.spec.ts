@@ -113,5 +113,34 @@ for (const demo of DEMOS) {
             await expect(page.getByText(demo.lastFrame)).toBeVisible();
             expect(await look(replayButton(page, demo.name))).toMatchObject({ focused: false, ...HIDDEN });
         });
+
+        // An IntersectionObserver callback can be handed two entries for the
+        // one element when changes queue up before it runs, as on a page still
+        // busy loading: out of view, then in view. The demo is in view, so its
+        // first run starts. Here the demo's observer is handed that one batch
+        // and nothing after it; the run used to wait for the next scroll.
+        test('its first run starts when the observer is handed out of view, then in view, at once', async ({ page }) => {
+            await page.addInitScript(() => {
+                const Native = window.IntersectionObserver;
+                const nativeObserve = Native.prototype.observe;
+                window.IntersectionObserver = class extends Native {
+                    private readonly onChange: IntersectionObserverCallback;
+                    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+                        super(callback, options);
+                        this.onChange = callback;
+                    }
+                    observe(target: Element) {
+                        // Every other observer on the page watches as usual.
+                        if (!target.querySelector('button[aria-label^="Replay the"]')) return nativeObserve.call(this, target);
+                        const entries = [false, true].map((isIntersecting) => ({ isIntersecting, target }));
+                        setTimeout(() => this.onChange(entries as unknown as IntersectionObserverEntry[], this), 0);
+                    }
+                };
+            });
+            await page.goto(demo.path);
+            await expect
+                .poll(() => look(replayButton(page, demo.name)), { message: 'the first run ends', timeout: 20_000 })
+                .toMatchObject(SHOWN);
+        });
     });
 }

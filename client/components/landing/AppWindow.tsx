@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { RotateCcw } from 'lucide-react';
 import { DESKTOP_VERSION } from '@/lib/desktopRelease';
+import { inViewNow } from '@/lib/inView';
 
 /**
  * The desktop counterpart of CliTerminal: real screenshots of Floe Desktop
@@ -81,7 +82,7 @@ export function AppWindow({
         if (!el) return;
         const observer = new IntersectionObserver(
             (entries) => {
-                if (entries[0].isIntersecting) {
+                if (inViewNow(entries)) {
                     setPlayToken((t) => (t === 0 ? 1 : t));
                     observer.disconnect();
                 }
