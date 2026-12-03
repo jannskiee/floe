@@ -64,12 +64,17 @@ export function webPlaceholder(server: string): string {
     return s;
 }
 
-/** normalizeServer is engine/serverurl.Normalize: whitespace and every trailing
- *  slash trimmed, and for http or https the scheme and host in lower case and
- *  the default port (:443 on https, :80 on http) dropped. Userinfo, any other
- *  port and the path keep their case. */
+/** normalizeServer is engine/serverurl.Normalize: whitespace trimmed, a fragment
+ *  cut (everything from the first #, on any address, so a link pasted into the
+ *  server field carries no room id and key), then every trailing slash trimmed,
+ *  and for http or https the scheme and host in lower case and the default port
+ *  (:443 on https, :80 on http) dropped. Userinfo, any other port and the path
+ *  keep their case. */
 function normalizeServer(server: string): string {
-    const s = server.trim().replace(/\/+$/, '');
+    let s = server.trim();
+    const cut = s.indexOf('#');
+    if (cut >= 0) s = s.slice(0, cut);
+    s = s.replace(/\/+$/, '');
     const i = s.indexOf('://');
     if (i < 0) return s;
     const scheme = s.slice(0, i).toLowerCase();
