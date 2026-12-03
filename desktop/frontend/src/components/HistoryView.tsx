@@ -95,7 +95,9 @@ export default function HistoryView({history, setHistory, confirmClear, setConfi
                 <ul ref={listRef} className="custom-scrollbar max-h-80 divide-y divide-white/[0.04] overflow-y-auto rounded-lg border border-white/[0.06] bg-white/[0.02]">
                     {history.map((h, i) => {
                         const key = histKey(h);
-                        const multi = h.count > 1;
+                        // A row lists every name it holds: a send counts files, so an
+                        // empty folder staged beside a file is one file and two names.
+                        const multi = h.count > 1 || h.names.length > 1;
                         const expanded = expandedRow === key;
                         const panelId = `floe-hist-panel-${i}`;
                         const request = h.via === 'request';
@@ -122,7 +124,7 @@ export default function HistoryView({history, setHistory, confirmClear, setConfi
                                         {/* An unlabeled drop that saved nothing (a save-blocked
                                             one, D-128) read "0 files" (deep QA A5-14). */}
                                         <span className="block truncate text-sm text-zinc-200">
-                                            {request && h.label ? h.label : request && h.count <= 0 ? NOTHING_SAVED : h.count === 1 ? (h.names[0] || '1 file') : `${h.count} files`}
+                                            {request && h.label ? h.label : request && h.count <= 0 ? NOTHING_SAVED : h.count === 1 ? (h.names.length > 1 ? '1 file' : h.names[0] || '1 file') : `${h.count} files`}
                                         </span>
                                         <span className="flex items-center gap-2 text-xs text-zinc-500">
                                             <span>{h.kind === 'send' ? 'Sent' : 'Received'}</span>

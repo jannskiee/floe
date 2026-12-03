@@ -301,6 +301,10 @@ function App() {
     // Total bytes of the in-flight send, harvested from progress events for the
     // history entry (same once-registered-closure rule: refs only).
     const sendBytesRef = useRef(0);
+    // Files in the in-flight send, folders walked, harvested from progress
+    // events (fileCount) for the history entry, so a folder counts as the files
+    // in it, as a receive's row does (same once-registered-closure rule).
+    const sendFilesRef = useRef(0);
 
     // Receive state
     const [code, setCode] = useState('');
@@ -670,6 +674,7 @@ function App() {
         EventsOn('send:progress', (p: Prog) => {
             if (sendCancel.current) return;
             sendBytesRef.current = p.grandTotal || p.totalBytes;
+            sendFilesRef.current = p.fileCount;
             setSendProg(track(sendStart, p));
             setSendStatus('');
         });
@@ -690,8 +695,11 @@ function App() {
             // erase the record of a note that really did go out earlier.
             if (outgoingTextRef.current) setSentText(outgoingTextRef.current);
             const names = sentNamesRef.current;
-            // The first REQUEST_NAMES_CAP names, as a receive's row keeps, and the real count.
-            setHistory((prev) => [{kind: 'send' as const, names: names.slice(0, REQUEST_NAMES_CAP), count: names.length, bytes: sendBytesRef.current || undefined, at: Date.now()}, ...prev].slice(0, HISTORY_CAP));
+            // The row counts the files sent, folders walked, as a receive's row
+            // does, and lists what was staged (a folder by its own name), the
+            // first REQUEST_NAMES_CAP of them as a receive's row keeps. With no
+            // progress event the count falls back to the items staged.
+            setHistory((prev) => [{kind: 'send' as const, names: names.slice(0, REQUEST_NAMES_CAP), count: sendFilesRef.current || names.length, bytes: sendBytesRef.current || undefined, at: Date.now()}, ...prev].slice(0, HISTORY_CAP));
         });
         EventsOn('send:error', (msg: string) => {
             if (sendCancel.current) return;
@@ -1570,6 +1578,7 @@ function App() {
         setSendProg(null);
         sendStart.current = null;
         sendBytesRef.current = 0;
+        sendFilesRef.current = 0;
         setSendStatus('Setting up...');
         try {
             if (sendKind === 'text') await StartSendText(sendText, hideIP);
@@ -1696,6 +1705,7 @@ function App() {
         setExpandedRow(null);
         discardCleared();
         sendBytesRef.current = 0;
+        sendFilesRef.current = 0;
         recvBytesRef.current = 0;
 
         // Send

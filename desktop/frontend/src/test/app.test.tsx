@@ -900,6 +900,77 @@ describe('the history store', () => {
         expect(screen.getByText('300 files')).toBeTruthy();
     });
 
+    // A send's row counts the files the engine sent, folders walked, which
+    // every send:progress carries as fileCount, so a folder counts as the
+    // files in it, as the receiver's row does. Its names are still what was
+    // staged, a folder by its own name, and the done card still counts items.
+    // A folder with no file in it sends nothing, so a row can count fewer
+    // files than it has names: it still lists every name.
+    const PHOTOS = 'C:\\Users\\test\\Photos';
+    const NOTES = 'C:\\Users\\test\\notes.txt';
+    const EMPTY = 'C:\\Users\\test\\Empty';
+    it.each([
+        ['a folder and a file', [PHOTOS, NOTES], 51, 'Sent 2 items', '51 files', ['Photos', 'notes.txt']],
+        ['one folder', [PHOTOS], 50, 'Sent 1 item', '50 files', ['Photos']],
+        ['one file', [NOTES], 1, 'Sent 1 item', 'notes.txt', ['notes.txt']],
+        ['an empty folder and a file', [EMPTY, NOTES], 1, 'Sent 2 items', '1 file', ['Empty', 'notes.txt']],
+    ] as const)('a send of %s counts the files sent and lists what was staged', async (_, paths, files, card, title, names) => {
+        // A row an older build stored counted items: it stays as it was.
+        localStorage.setItem('floe:history', JSON.stringify([{kind: 'send', names: ['Old', 'old.txt'], count: 2, at: 1_700_000_000_000}]));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [...paths]); });
+        await user.click(await screen.findByRole('button', {name: card.replace('Sent', 'Send')}));
+        await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(1));
+        // The first file's first event and the last file's last, named as the
+        // engine names a file it found in a folder.
+        const first = paths[0] === PHOTOS ? 'Photos/IMG_0001.jpg' : 'notes.txt';
+        const last = paths[paths.length - 1] === NOTES ? 'notes.txt' : 'Photos/IMG_0050.jpg';
+        act(() => {
+            wails.emit('send:status', 'Sending...');
+            wails.emit('send:progress', {fileName: first, fileIndex: 1, fileCount: files, fileBytes: 0, fileSize: 100, totalBytes: 0, grandTotal: 100 * files, savedName: ''});
+            wails.emit('send:progress', {fileName: last, fileIndex: files, fileCount: files, fileBytes: 100, fileSize: 100, totalBytes: 100 * files, grandTotal: 100 * files, savedName: ''});
+        });
+        act(() => { wails.emit('send:done'); });
+        expect(await screen.findByText(card, shown)).toBeTruthy();
+        await waitFor(() => expect(JSON.parse(localStorage.getItem('floe:history') || '[]')).toHaveLength(2));
+        const [row, stored] = JSON.parse(localStorage.getItem('floe:history')!);
+        expect(row).toMatchObject({kind: 'send', names, count: files});
+        expect(stored).toEqual({kind: 'send', names: ['Old', 'old.txt'], count: 2, at: 1_700_000_000_000});
+        await user.click(screen.getByRole('button', {name: 'History'}));
+        expect(screen.getByText('2 files')).toBeTruthy();
+        const rowButton = screen.getByText(title).closest('button')!;
+        await user.click(rowButton);
+        const panel = document.getElementById(rowButton.getAttribute('aria-controls')!)!;
+        for (const name of names) expect(within(panel).getByText(name)).toBeTruthy();
+        // The names staged and nothing else: no file from inside the folder.
+        expect(panel.textContent).not.toContain('IMG_');
+    });
+
+    // A second send of the folder, after two photos left it, counts the files
+    // that went the second time: the count is the send's own, never the one
+    // an earlier send left behind.
+    it('a second send of a folder counts the files sent the second time', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [PHOTOS]); });
+        for (const [i, files] of [50, 48].entries()) {
+            await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+            await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(i + 1));
+            act(() => {
+                wails.emit('send:progress', {fileName: 'Photos/IMG_0001.jpg', fileIndex: 1, fileCount: files, fileBytes: 0, fileSize: 100, totalBytes: 0, grandTotal: 100 * files, savedName: ''});
+                wails.emit('send:progress', {fileName: `Photos/IMG_00${files}.jpg`, fileIndex: files, fileCount: files, fileBytes: 100, fileSize: 100, totalBytes: 100 * files, grandTotal: 100 * files, savedName: ''});
+            });
+            act(() => { wails.emit('send:done'); });
+            expect(await screen.findByText('Sent 1 item', shown)).toBeTruthy();
+        }
+        await waitFor(() => expect(JSON.parse(localStorage.getItem('floe:history') || '[]')).toHaveLength(2));
+        const [second, first] = JSON.parse(localStorage.getItem('floe:history')!);
+        expect([first.count, second.count]).toEqual([50, 48]);
+    });
+
     // An empty file gets no recv:progress, only its recv:file-done.
     async function codeReceive(user: ReturnType<typeof userEvent.setup>, events: () => void) {
         let finish!: (dir: string) => void;
