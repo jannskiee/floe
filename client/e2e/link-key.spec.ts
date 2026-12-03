@@ -726,7 +726,10 @@ test.describe('another link in the same tab', () => {
     // No sender in the room, so nothing holds the tab and the reload runs at once.
     const openWaiting = async (page: Page, key: string, room: string) => {
         await page.goto(`/#k=${key}&room=${room}`);
-        await expect(page.getByText('The sender is not connected')).toBeVisible({ timeout: 15_000 });
+        // The line itself, never its copy in the card's status region.
+        await expect(
+            page.getByText('The sender is not connected').and(page.locator(':not([role="status"])')),
+        ).toBeVisible({ timeout: 15_000 });
     };
     const reloads = (page: Page) => {
         let loads = 0;
@@ -758,7 +761,9 @@ test.describe('another link in the same tab', () => {
         await page.evaluate(([k, r]) => { location.hash = `room=${r}&k=${k}`; }, [SOME_KEY, room]);
         await page.waitForTimeout(1_500);
         expect(count()).toBe(0);
-        await expect(page.getByText('The sender is not connected')).toBeVisible();
+        await expect(
+            page.getByText('The sender is not connected').and(page.locator(':not([role="status"])')),
+        ).toBeVisible();
     });
 });
 
@@ -827,6 +832,15 @@ test.describe('a keyed receiving page', () => {
                 // Its own proof still went first: the sender can tell a refusal from a
                 // receiver that holds no key.
                 expect(frames[0].type).toBe('kc');
+                // Then the sender's socket goes too, which tells the page nobody
+                // holds the sending seat. The card draws no joining steps once it
+                // has refused, so neither the line nor the status region says the
+                // sender is not connected. Nothing on the card changes when that
+                // news lands, so give it a moment before reading.
+                await peer.page.close();
+                await page.waitForTimeout(2_000);
+                await expect(page.getByText('The sender is not connected')).toHaveCount(0);
+                await expect(page.getByRole('main').getByRole('status')).toBeEmpty();
             } finally {
                 await ctx.close();
                 await peer.close();

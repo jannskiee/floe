@@ -216,8 +216,28 @@ test('a receiver that joins while the sender is offline gets the files once the 
         // of an empty room, and says what it knows instead of waiting on a
         // sender that is not there.
         await receiverPage.goto(link);
-        await expect(receiverPage.getByText('The sender is not connected')).toBeVisible({ timeout: 15_000 });
+        // The line itself, never its copy in the card's status region.
+        await expect(
+            receiverPage.getByText('The sender is not connected').and(receiverPage.locator(':not([role="status"])')),
+        ).toBeVisible({ timeout: 15_000 });
         await expect(receiverPage.getByText('Waiting for the sender to start')).toHaveCount(0);
+        // The card's one status region holds the line's words for a screen
+        // reader. From here on, every text it holds is recorded in order.
+        const region = receiverPage.getByRole('main').getByRole('status');
+        await expect(region).toHaveText('The sender is not connected');
+        await region.evaluate((el) => {
+            const w = window as unknown as { regionTexts: string[] };
+            w.regionTexts = [];
+            // With it, whether the line is still drawn when the text changes.
+            const lineDrawn = () =>
+                Array.from(document.querySelectorAll('main div')).some(
+                    (d) => d.textContent?.trim() === 'The sender is not connected',
+                );
+            new MutationObserver(() => {
+                const now = `${JSON.stringify(el.textContent ?? '')}, line ${lineDrawn() ? 'drawn' : 'gone'}`;
+                if (w.regionTexts[w.regionTexts.length - 1] !== now) w.regionTexts.push(now);
+            }).observe(el, { subtree: true, childList: true, characterData: true });
+        });
 
         // Back online, the sender re-joins behind the receiver. The receiver
         // gives the first seat back, the sender is told a peer arrived, and
@@ -229,6 +249,14 @@ test('a receiver that joins while the sender is offline gets the files once the 
         const blobUrl = (await downloadLink.getAttribute('href'))!;
         expect(await sha256OfBlobUrl(receiverPage, blobUrl)).toBe(expectedHash);
         await expect(senderPage.getByText('All Files Sent!').first()).toBeVisible({ timeout: 10_000 });
+        // The words left the region when the sender's offer came, together
+        // with the line and before any file did, and it now says how the
+        // receive ended.
+        await expect(region).toHaveText('1 file received');
+        expect(await receiverPage.evaluate(() => (window as unknown as { regionTexts: string[] }).regionTexts)).toEqual([
+            '"", line gone',
+            '"1 file received", line gone',
+        ]);
     } finally {
         await senderCtx.close();
         await receiverCtx.close();

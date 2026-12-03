@@ -7,6 +7,10 @@ import { formatBytes } from '@/lib/utils';
 import type { ReceivedFile } from '@/hooks/useDownloadManager';
 import { bulkDownloadShown, joinStepsShown, type ReceiveSummary } from '@/lib/receiveSummary';
 
+// The joining line drawn while nobody is on the sending side. The card's status
+// region repeats it word for word while it is drawn.
+const SENDER_ABSENT_LINE = 'The sender is not connected';
+
 interface ReceiverPanelProps {
     receivedFiles: ReceivedFile[];
     status: string;
@@ -76,18 +80,23 @@ export function ReceiverPanel({
     // the short sentence, or the completion line once no file is arriving.
     // Empty until then, so per-file progress is never announced.
     const endLine = summary.kind === 'short' || (summary.kind === 'complete' && !busy) ? summary.text : '';
+    const joinSteps = joinStepsShown({ received: receivedFiles.length, busy, ended });
+    // The amber line is drawn, so nobody is on the sending side right now.
+    const senderAbsentShown = joinSteps && isConnected && senderAbsent;
     return (
         <div className="space-y-3 pt-2">
-            {/* The card's one status region, mounted with it and empty until
-                the receive ends: NVDA and JAWS only announce a change to a
-                region that was already on the page (WCAG 2.2 SC 4.1.3). First
-                in the card, because space-y-3 gives every child but the last
-                a bottom margin. */}
-            <span role="status" className="sr-only">{endLine}</span>
+            {/* The card's one status region, mounted with it: NVDA and JAWS
+                only announce a change to a region that was already on the page
+                (WCAG 2.2 SC 4.1.3). It repeats the sender-not-connected line
+                for exactly as long as that line is drawn, then holds how the
+                receive ended, and is empty otherwise. First in the card,
+                because space-y-3 gives every child but the last a bottom
+                margin. */}
+            <span role="status" className="sr-only">{senderAbsentShown ? SENDER_ABSENT_LINE : endLine}</span>
             {/* Handshake pipeline: what has happened and what comes next, for
                 an attempt that is under way. Not after one that ended with
                 nothing, where the banner is the whole account. */}
-            {joinStepsShown({ received: receivedFiles.length, busy, ended }) && (
+            {joinSteps && (
                     <div className="space-y-3 px-1 py-3">
                         <div className={`flex items-center gap-2.5 text-sm ${isConnected ? 'text-zinc-400' : 'text-zinc-200'}`}>
                             {isConnected ? (
@@ -97,14 +106,14 @@ export function ReceiverPanel({
                             )}
                             Secure room joined
                         </div>
-                        {isConnected && senderAbsent ? (
+                        {senderAbsentShown ? (
                             // No spinner: nothing is in progress. The second
                             // line promises nothing, because a finished link
                             // and a CLI or desktop sender never come back.
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2.5 text-sm text-amber-200">
                                     <Circle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                                    The sender is not connected
+                                    {SENDER_ABSENT_LINE}
                                 </div>
                                 <p className="text-balance pl-6 text-xs leading-relaxed text-zinc-500">
                                     Keep this page open if they are coming back. Otherwise ask them for a new link.
