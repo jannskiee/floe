@@ -56,6 +56,7 @@ For UI work (pages, components) that never receives a file, you only need to run
 
 - **Node.js 22.13 or newer.**
   - The client needs it: pnpm 11 requires at least Node.js 22.13, and CI builds and tests the client on Node 22.
+  - The desktop app's frontend render tests run in jsdom 31, whose `engines` field declares Node.js `^22.22.2 || ^24.15.0 || >=26`: 22.22.2 or newer on the 22 line, 24.15.0 or newer on the 24 line, or 26 and newer. CI runs them on Node 22.
   - CI tests the signaling server on Node 22 and on Node 24, and the published container images run both services on Node 24.
   - No `package.json` in the repository declares an `engines` range, so an older Node is not refused up front. It fails later, when something needs a newer one.
 - **pnpm 11** for the client. The repo pins `pnpm@11.1.2` through the `packageManager` field. Install it in one of two ways:

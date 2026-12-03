@@ -22,6 +22,11 @@ wails dev      # live development window with hot reload
 wails build    # production build -> build/bin/floe-desktop.exe
 ```
 
+The frontend's render tests (the test files that start with
+`// @vitest-environment jsdom`) run in jsdom 31, whose `engines` field declares
+Node.js `^22.22.2 || ^24.15.0 || >=26`: 22.22.2 or newer on the 22 line,
+24.15.0 or newer on the 24 line, or 26 and newer. CI runs them on Node 22.
+
 `wails dev` also serves the app at http://localhost:34115, where a normal
 browser can call the bound Go methods from devtools. Note that `wails build`
 can exit 0 on a silent failure; check that the executable's timestamp changed.

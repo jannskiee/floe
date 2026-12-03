@@ -45,10 +45,22 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Web"]}>
-  **The download page offers Floe Desktop 1.1.6**
+<Update label="desktop-v1.1.7" description="2026-12-03" tags={["Desktop"]}>
+  **Keyboard focus moves to Cancel when Enter in Code or link starts a receive, and no longer falls to the page when Close Floe? goes by itself**
 
+  - Pressing Enter in **Code or link** on the Receive tab, or Ctrl+Enter on **Browse** or on a finished receive's **Open** or **Show in folder**, now moves keyboard focus to **Cancel** once the receive starts. Those controls stop working while a receive runs, so focus used to fall to the page, where Enter and Space did nothing and the next Tab did not always reach **Cancel**. Contributed by [@charlie-morrison](https://github.com/charlie-morrison).
+  - When **Close Floe?** goes by itself, because the receive by code it asks about finished or failed or the request link ended, keyboard focus now moves to the title bar's **Settings** button, or to the active **Files** or **Text** tab when one is on screen. Focus used to fall to the page, where no control had it and no focus ring showed, so the next Enter or Space pressed nothing and a screen reader was left on no control. A send that ends while the dialog is up still lands on the active **Files** or **Text** tab, and focus another control holds stays where it is. Contributed by [@kinzlee](https://github.com/kinzlee).
+</Update>
+
+<Update label="v1.12.10" description="2026-12-03" tags={["Web", "Self-hosting"]}>
+  **On the web app, screen readers hear that the sender is not connected, the main page honors reduced motion, Download ZIP counts a file once it is in the archive, and the home page demos start when they come into view**
+
+  - A screen reader on a receiving page now hears **The sender is not connected** when the page shows it, so someone who opens a link while nobody is on the sending side learns why nothing is arriving. The card's status region holds those words for as long as the line is drawn, and used to stay empty until the receive ended. Contributed by [@abedinm](https://github.com/abedinm).
+  - With reduced motion on, the main page's QR code, **Download All** and **Download ZIP** buttons, and **Sending** and **Receiving** lines now show without sliding in or pulsing, and its progress bars jump to each new length instead of gliding. Spinners keep turning while a transfer or download runs. Contributed by [@Kerem-Kocak](https://github.com/Kerem-Kocak).
+  - Download ZIP's progress card now counts a file once it is written into the archive, so it reads 3/4 and 75% complete while the last file is still being written instead of 4/4 and 100% complete. Contributed by [@Zabeeh-Ullah-Dev](https://github.com/Zabeeh-Ullah-Dev).
+  - The terminal and desktop demos on the home page no longer stay at their first frame when they come into view while the page is still loading.
   - The floe.one download page now offers Floe Desktop 1.1.6, with its installer, zip and checksums.
+  - Self-hosting: the published images are rebuilt as `1.12.10`, with the web app changes above, and the server image moves engine.io to 6.6.13, past a denial-of-service advisory (GHSA-v775-f652-7rv6). If you pinned `FLOE_IMAGE_TAG=1.12.9`, move to `1.12.10`.
 </Update>
 
 <Update label="desktop-v1.1.6" description="2026-11-30" tags={["Desktop"]}>
