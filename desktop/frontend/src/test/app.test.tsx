@@ -3100,6 +3100,112 @@ describe('a held Enter on the Receive tab', () => {
         expect(wails.go.CancelTransfer).toHaveBeenCalledTimes(1);
         expect(screen.getByText('Canceled')).toBeTruthy();
     });
+
+    // Enter in the Code or link field starts a receive that disables the
+    // field, and Ctrl+Enter from Browse, or from a finished receive's Show in
+    // folder, starts one that disables or removes that button. Focus goes on
+    // to Cancel in the slot, which ignores the held key's repeats: only as a
+    // receive starts, and only from a control the keyboard can no longer use.
+    // A few animation frames, so a focus move the start scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const field = () => screen.getByPlaceholderText('amber-otter-cloud') as HTMLInputElement;
+    const onCancel = () => waitFor(() => {
+        expect(document.activeElement, 'focus is not on the slot').toBe(slot());
+        expect(slot().textContent?.trim()).toBe('Cancel');
+    });
+
+    it('Enter in the Code field lands on Cancel, which ignores a held key', async () => {
+        await ready();
+        expect(document.activeElement).toBe(field());
+        await userEvent.setup({delay: 50}).keyboard('{Enter>4}');
+        expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1);
+        expect(wails.go.CancelTransfer).not.toHaveBeenCalled();
+        expect(field().disabled, 'the field is disabled while receiving').toBe(true);
+        await onCancel();
+        expect(screen.getByText('Connecting...')).toBeTruthy();
+    });
+
+    it("Enter in the Code field lands on Cancel only after that Enter's press", async () => {
+        await ready();
+        // A browser hands the press of the Enter that started the receive to
+        // whatever has focus once its keydown, and every microtask queued
+        // during it, are done: were Cancel focused by then, that press would
+        // cancel the receive. user-event presses before any microtask runs,
+        // so the keydown is fired alone here, and focus is read before any
+        // timer or frame.
+        fireEvent.keyDown(field(), {key: 'Enter'});
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(field().disabled, 'the field is disabled while receiving').toBe(true);
+        expect(document.activeElement, 'focus moved before the key was pressed').toBe(field());
+        await onCancel();
+    });
+
+    it('a request link entered in the field keeps focus there', async () => {
+        const user = await ready();
+        await user.clear(field());
+        await user.type(field(), 'http://localhost:3000/r/Xk3p9Q0aB1c#6f1c2b9e-4a5d-4c3b-9f7e-2d1a0b9c8e7f{Enter}');
+        expect(await screen.findByRole('button', {name: 'Open in browser'})).toBeTruthy();
+        await frames();
+        expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
+        expect(field().disabled).toBe(false);
+        expect(document.activeElement).toBe(field());
+    });
+
+    it.each([
+        ['the lockup', () => document.getElementById('floe-lockup')!],
+        ['the Receive tab', () => screen.getAllByRole('button', {name: 'Receive'})[0]],
+    ] as const)('a receive started from %s leaves focus there', async (_, control) => {
+        const user = await ready();
+        const usable = control();
+        act(() => usable.focus());
+        await user.keyboard('{Control>}{Enter}{/Control}');
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
+        await frames();
+        expect(document.activeElement).toBe(usable);
+        expect(slot().textContent?.trim()).toBe('Cancel');
+        expect(wails.go.CancelTransfer).not.toHaveBeenCalled();
+    });
+
+    it('Ctrl+Enter from Browse lands on Cancel', async () => {
+        const user = await ready();
+        const browse = screen.getByRole('button', {name: 'Browse'}) as HTMLButtonElement;
+        act(() => browse.focus());
+        await user.keyboard('{Control>}{Enter}{/Control}');
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
+        expect(browse.disabled).toBe(true);
+        await onCancel();
+    });
+
+    it("Ctrl+Enter from a finished receive's Show in folder lands on Cancel", async () => {
+        const user = await ready();
+        // The first receive finishes; the next one runs until the test ends.
+        wails.go.ReceiveByCode.mockImplementationOnce(async () => 'C:\\dl');
+        await user.click(slot());
+        const show = await screen.findByRole('button', {name: 'Show in folder'});
+        act(() => show.focus());
+        await user.keyboard('{Control>}{Enter}{/Control}');
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(2));
+        expect(show.isConnected).toBe(false);
+        await onCancel();
+    });
+
+    it('a receive that ends moves nothing', async () => {
+        const user = await ready();
+        let finish!: (dir: string) => void;
+        wails.go.ReceiveByCode.mockImplementation(() => new Promise<string>((resolve) => { finish = resolve; }));
+        // Started from the slot, which keeps focus, so the start moves nothing.
+        await user.click(slot());
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
+        await frames();
+        expect(document.activeElement).toBe(slot());
+        // Focus on no control, as a click on empty space leaves it.
+        act(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+        await act(async () => { finish('C:\\dl'); });
+        await waitFor(() => expect(slot().textContent?.trim()).toBe('Receive'));
+        await frames();
+        expect(document.activeElement).toBe(document.body);
+    });
 });
 
 /**
