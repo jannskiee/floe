@@ -159,15 +159,19 @@ describe('stripDeviceHints', () => {
         const body = /\nfunction _trackNavigator\([^)]*\) \{\n([\s\S]*?)\n\}\n/.exec(source)?.[1];
         expect(body, '_trackNavigator was not found in the installed SDK').toBeTruthy();
 
-        // Since 11.0 the span-streaming names are constants of
-        // @sentry/conventions, read here through the module the function
-        // itself requires.
+        // Since 11.11 every attribute name the function sets is a constant of
+        // @sentry/conventions (before that, only some were), read here through
+        // the module the function itself requires, under the name the build
+        // binds it to: `attributes` up to 11.12, `_sentry_conventions_attributes`
+        // since the rolldown build of 11.13. The measurement name is still a
+        // quoted string.
         const conventions: Record<string, unknown> = createRequire(utilsEntry)(
             '@sentry/conventions/attributes'
         );
-        const constants = [...body!.matchAll(/\battributes\.([A-Z_]+)\b/g)].map(
-            (m) => conventions[m[1]]
-        );
+        const binding = /(?:let|const|var) ([\w$]+) = require\("@sentry\/conventions\/attributes"\);/.exec(source)?.[1];
+        expect(binding, 'the conventions import was not found in the installed SDK').toBeTruthy();
+        const constant = new RegExp(`(?<![\\w$])${binding!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.([A-Z][A-Z0-9_]*)\\b`, 'g');
+        const constants = [...body!.matchAll(constant)].map((m) => conventions[m[1]]);
         expect(constants.every((name) => typeof name === 'string')).toBe(true);
 
         // Every quoted string and every such constant in the function is an

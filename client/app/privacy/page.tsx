@@ -113,6 +113,13 @@ export const metadata: Metadata = {
 // (lib/sentryDataCollection.ts, equal to what 10.x made of sendDefaultPii
 // false), and the reports of base and head production builds, compared field
 // by field, held nothing the section does not cover (the owner kept the text).
+// Rechecked on 2026-12-03, for @sentry/nextjs 11.18.0: the same device and
+// network hints, the same session, client-report and interaction-timing gates,
+// and the same dataCollection resolution, read in the installed SDK by the
+// tests of lib/sentryIntegrations.ts, lib/deviceHints.ts and
+// lib/sentryDataCollection.ts. The LCP and INP subparts of 11.17 are numbers on
+// spans Floe does not send, and the SDK configuration report of 11.14 is in no
+// default integration list. The text is unchanged.
 // Rechecked on 2026-11-01: the tracker is the pinned copy in public/vendor
 // (lib/umamiPin.ts, components/UmamiScript.tsx), which reports to Umami's
 // collector, and umamiBeforeSend (lib/analyticsPath.ts) takes the title out of
