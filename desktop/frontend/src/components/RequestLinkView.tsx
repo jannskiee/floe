@@ -580,7 +580,14 @@ function Receiving({snap, progress, accepted, onCancelDrop, stopping}: RequestLi
                     <span className="truncate">{progress?.fileName ?? ''}</span>
                     <span className="shrink-0 text-zinc-500">{pct}%</span>
                 </div>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                    role="progressbar"
+                    aria-labelledby="floe-receiving-heading"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                    className="h-1 w-full overflow-hidden rounded-full bg-white/10"
+                >
                     <div className="h-full rounded-full bg-white transition-[width] duration-150" style={{width: `${pct}%`}}/>
                 </div>
                 {/* The numbers wait for the first progress event ("0 B of 0 B"
