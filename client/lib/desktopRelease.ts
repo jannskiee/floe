@@ -14,8 +14,8 @@
  */
 
 // Bump these two together on every desktop release.
-export const DESKTOP_VERSION = '1.1.6';
-export const DESKTOP_RELEASE_DATE = 'Nov 30, 2026';
+export const DESKTOP_VERSION = '1.1.7';
+export const DESKTOP_RELEASE_DATE = 'Dec 3, 2026';
 
 /**
  * The Microsoft Store listing: the primary Windows install path. The Store
