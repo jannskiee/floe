@@ -324,3 +324,15 @@
         animation: hiw-draw 1000ms cubic-bezier(0, 0, 0.58, 1) 150ms backwards;
     }
 }
+
+/* Holds the main page's entrances and status-line pulse still, as Floe
+   Desktop's reduced-motion block does. Sits outside any @layer for the same
+   reason the /how-it-works comment gives: unlayered rules beat layered
+   utilities regardless of source order. `animate-spin` is left out on purpose
+   so busy spinners keep turning while work is in progress. */
+@media (prefers-reduced-motion: reduce) {
+    .animate-in,
+    .animate-pulse {
+        animation: none;
+    }
+}

@@ -175,7 +175,7 @@ export function ReceiverPanel({
                     </div>
                     <div className="bg-white/20 relative h-2 w-full overflow-hidden rounded-full">
                         <div
-                            className="bg-white h-full transition-all"
+                            className="bg-white h-full transition-all motion-reduce:transition-none"
                             style={{ width: `${(downloadProgress.current / downloadProgress.total) * 100}%` }}
                         />
                     </div>
