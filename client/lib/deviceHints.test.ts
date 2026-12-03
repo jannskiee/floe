@@ -170,7 +170,7 @@ describe('stripDeviceHints', () => {
         );
         const binding = /(?:let|const|var) ([\w$]+) = require\("@sentry\/conventions\/attributes"\);/.exec(source)?.[1];
         expect(binding, 'the conventions import was not found in the installed SDK').toBeTruthy();
-        const constant = new RegExp(`(?<![\\w$])${binding!.replace(/\$/g, '\\$')}\\.([A-Z][A-Z0-9_]*)\\b`, 'g');
+        const constant = new RegExp(`(?<![\\w$])${binding!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.([A-Z][A-Z0-9_]*)\\b`, 'g');
         const constants = [...body!.matchAll(constant)].map((m) => conventions[m[1]]);
         expect(constants.every((name) => typeof name === 'string')).toBe(true);
 
