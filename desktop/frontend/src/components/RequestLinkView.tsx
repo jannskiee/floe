@@ -580,6 +580,8 @@ function Receiving({snap, progress, accepted, onCancelDrop, stopping}: RequestLi
                     <span className="truncate">{progress?.fileName ?? ''}</span>
                     <span className="shrink-0 text-zinc-500">{pct}%</span>
                 </div>
+                {/* Named by the heading above, as the /r page's bar is named by
+                    its card's heading and ProgressRow's by the label beside it. */}
                 <div
                     role="progressbar"
                     aria-labelledby="floe-receiving-heading"
