@@ -45,10 +45,22 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Web"]}>
-  **The download page offers Floe Desktop 1.1.7**
+<Update label="desktop-v1.1.8" description="2026-12-05" tags={["Desktop"]}>
+  **The Share link address placeholder no longer carries a pasted link's fragment, a send's row in History counts the files that went, and a request link drop's Receiving bar is a progress bar to screen readers**
 
+  - In Settings under **Advanced**, the **Share link address** placeholder now cuts everything from the first `#` off the **Server address** before working out what it shows, as the engine already cuts it when it builds the links, so an address pasted with a share link's room id and key shows the address the links really use instead of carrying the fragment. Contributed by [@mir-ashiq](https://github.com/mir-ashiq).
+  - A send's row in History now counts the files that went, the files inside a sent folder included, as the receiver's row does. A folder of 50 photos sent with a note used to read **2 files** on the sender's side and **51 files** on the receiver's, and a folder sent alone was titled with its name as if it were one file. The row still lists the folder by its own name, and the done card still counts what you picked (**Sent 2 items**). Contributed by [@Detoy](https://github.com/Detoy).
+  - On a request link's card, the bar under **RECEIVING** is now a progress bar to a screen reader: it is named by the heading above it, such as **RECEIVING 2 OF 12 FROM ACME FOOTAGE**, and its value is the percent the card shows. Screen readers used to pass over the bar. Contributed by [@glaucusec](https://github.com/glaucusec).
+  - The WebRTC stack moves to pion 4.2.29.
+</Update>
+
+<Update label="v1.12.11" description="2026-12-05" tags={["Web", "CLI", "Self-hosting"]}>
+  **On the web app, Escape hides the tooltip beside Direct or Relay, and the CLI's WebRTC stack moves to pion 4.2.29**
+
+  - Escape now hides the tooltip beside **Direct** or **Relay** when hovering or clicking its info icon showed it, without moving the pointer. It shows again the next time the pointer comes to the icon, or on a click. While keyboard focus is on its **Learn more** link, it stays shown. Contributed by [@Martin-e60](https://github.com/Martin-e60).
   - The floe.one download page now offers Floe Desktop 1.1.7, with its installer, zip and checksums.
+  - CLI: the WebRTC stack moves to pion 4.2.29.
+  - Self-hosting: the published images are rebuilt as `1.12.11`, with the web app changes above. If you pinned `FLOE_IMAGE_TAG=1.12.10`, move to `1.12.11`.
 </Update>
 
 <Update label="desktop-v1.1.7" description="2026-12-03" tags={["Desktop"]}>
