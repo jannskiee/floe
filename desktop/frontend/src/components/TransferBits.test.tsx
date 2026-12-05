@@ -101,6 +101,20 @@ describe('ProgressRow', () => {
         expect(screen.getByRole('progressbar', {name: 'a.txt - 0%'}).getAttribute('aria-valuenow')).toBe('0');
         expect(screen.getByRole('progressbar', {name: 'b.png - 100%'}).getAttribute('aria-valuenow')).toBe('100');
     });
+
+    // The fill glides to each new width over 150 ms. With reduced motion on
+    // (Windows: Animation effects off) it jumps there instead, as the /r
+    // page's bar does. jsdom evaluates no media query, so the classes are the
+    // assertion.
+    it('moves its fill at once under reduced motion', () => {
+        render(<ProgressRow prog={{pct: 42, label: 'a.txt - 42%'}}/>);
+        const bar = screen.getByRole('progressbar', {name: 'a.txt - 42%'});
+        const fill = bar.firstElementChild as HTMLElement;
+        expect(fill.style.width).toBe('42%');
+        expect([...fill.classList].sort()).toEqual(['h-full', 'rounded-full', 'bg-white', 'transition-[width]', 'duration-150', 'motion-reduce:transition-none'].sort());
+        // The track does not move.
+        expect(bar.className).not.toMatch(/motion-|transition/);
+    });
 });
 
 // StatusLine is the line under the send and receive cards. friendlyError

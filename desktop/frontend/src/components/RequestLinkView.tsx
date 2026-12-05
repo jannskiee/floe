@@ -590,7 +590,7 @@ function Receiving({snap, progress, accepted, onCancelDrop, stopping}: RequestLi
                     aria-valuenow={pct}
                     className="h-1 w-full overflow-hidden rounded-full bg-white/10"
                 >
-                    <div className="h-full rounded-full bg-white transition-[width] duration-150" style={{width: `${pct}%`}}/>
+                    <div className="h-full rounded-full bg-white transition-[width] duration-150 motion-reduce:transition-none" style={{width: `${pct}%`}}/>
                 </div>
                 {/* The numbers wait for the first progress event ("0 B of 0 B"
                     said nothing). */}
