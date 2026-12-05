@@ -54,6 +54,7 @@ Each entry lists the parts it changed. Filter on the right to see only the ones 
   - The round-trip readout beside the Wifi icon on the sending card now reads `--` until the first ping of a connection is answered, on every page load and after every reconnect, instead of showing `0ms` for up to 2 seconds before anything was measured. Contributed by [@YashMangal0](https://github.com/YashMangal0).
 - Desktop: the progress bars on the Send and Receive tabs and under **RECEIVING** on a request link card now jump straight to each new width instead of gliding over 150 ms when Windows' **Animation effects** setting is turned off (`prefers-reduced-motion: reduce`), matching the app's other controls while keeping the **Stopping** spinner turning. Contributed by [@etolip](https://github.com/etolip).
 - CLI: Tab completion of `--iface` now offers names after a comma, so `--iface Ethernet,wi` completes to `Ethernet,Wi-Fi`. Contributed by [@guestgituser67](https://github.com/guestgituser67).
+- Desktop: pressing Ctrl+, to open Settings now puts keyboard focus on the **Settings** heading instead of dropping it to the page, so a screen reader announces the screen that opened and the next Tab reaches **Reset**. Contributed by [@Mittalnew](https://github.com/Mittalnew).
 </Update>
 
 <Update label="desktop-v1.1.8" description="2026-12-05" tags={["Desktop"]}>
