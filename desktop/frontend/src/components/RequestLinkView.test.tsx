@@ -1588,3 +1588,56 @@ describe('Cancel drop while the drop stops', () => {
         expect(screen.queryByText('Stopping')).toBeNull();
     });
 });
+
+// The bar under RECEIVING reports how far the drop has got, as the send and
+// receive bars (ProgressRow) and the /r page's bar do: a progressbar from 0 to
+// 100, named by the heading above it, whose value is the percent shown beside
+// it. No new words: the heading is the name.
+describe('the Receiving bar', () => {
+    const heading = () => document.getElementById('floe-receiving-heading')!;
+    // Found by its name, which must be the heading's text and nothing more.
+    const bar = () => screen.getByRole('progressbar', {name: heading().textContent!});
+    const accepted = {files: 12, folder: prompt.folder};
+
+    it('is a progressbar named by the RECEIVING heading, from 0 to 100', () => {
+        // Before the first progress event the heading names the accepted count.
+        render(<RequestLinkView {...at('receiving', {accepted})}/>);
+        expect(heading().textContent).toBe('RECEIVING 1 OF 12 FROM ACME FOOTAGE');
+        expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+        // Named by reference, as ProgressRow and the /r page name theirs, so
+        // the name is always what the heading says.
+        expect(bar().getAttribute('aria-labelledby')).toBe('floe-receiving-heading');
+        expect(bar().getAttribute('aria-valuemin')).toBe('0');
+        expect(bar().getAttribute('aria-valuemax')).toBe('100');
+        expect(bar().getAttribute('aria-valuenow')).toBe('0');
+        // Read as a percent, as ProgressRow's is: no text of its own.
+        expect(bar().getAttribute('aria-valuetext')).toBeNull();
+        // Not a tab stop, as ProgressRow's is not: there is nothing on it to
+        // operate.
+        expect(bar().tabIndex).toBe(-1);
+    });
+
+    it('takes its value from the percent beside it, event by event', () => {
+        // The percent beside the bar, the fill inside it and the value agree.
+        const shows = (name: string, pct: number) => {
+            expect(heading().textContent).toBe(name);
+            expect(bar().getAttribute('aria-valuenow')).toBe(String(pct));
+            expect(screen.getByText(`${pct}%`)).toBeTruthy();
+            expect((bar().firstElementChild as HTMLElement).style.width).toBe(`${pct}%`);
+        };
+        const {rerender} = render(<RequestLinkView {...at('receiving', {accepted})}/>);
+        shows('RECEIVING 1 OF 12 FROM ACME FOOTAGE', 0);
+        // 1.2 GB of 2.5 GB.
+        rerender(<RequestLinkView {...at('receiving', {accepted, progress: progress('a.mov')})}/>);
+        shows('RECEIVING 4 OF 12 FROM ACME FOOTAGE', 48);
+        // 2 GB of 2.5 GB, five files on.
+        rerender(<RequestLinkView {...at('receiving', {accepted, progress: {...progress('b.mov'), fileIndex: 9, totalBytes: 2 * GB}})}/>);
+        shows('RECEIVING 9 OF 12 FROM ACME FOOTAGE', 80);
+        // 89.6% and then 90.4% (2.24 GB and 2.26 GB): the value is the percent
+        // as the row rounds it, not one rounded down, up or not at all.
+        rerender(<RequestLinkView {...at('receiving', {accepted, progress: {...progress('c.mov'), fileIndex: 11, totalBytes: 2.24 * GB}})}/>);
+        shows('RECEIVING 11 OF 12 FROM ACME FOOTAGE', 90);
+        rerender(<RequestLinkView {...at('receiving', {accepted, progress: {...progress('c.mov'), fileIndex: 11, totalBytes: 2.26 * GB}})}/>);
+        shows('RECEIVING 11 OF 12 FROM ACME FOOTAGE', 90);
+    });
+});
