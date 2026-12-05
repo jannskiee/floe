@@ -82,6 +82,14 @@ func TestCompletionInterfaces(t *testing.T) {
 		{"inherited", []string{"send", "--iface", "fi"}, "Wi-Fi\n:4\n"},
 		{"equals", []string{"--iface=lo"}, "lo0\n:4\n"},
 		{"repeated flag", []string{"--iface", "lo0", "--iface", "fi"}, "Wi-Fi\n:4\n"},
+		// A comma list is completed at its last name. Each name offered keeps
+		// the names before it as typed, since a shell offers only what begins
+		// with the word under the cursor, and a name already in the list is
+		// offered again, as it is for a repeated --iface.
+		{"comma list", []string{"--iface", "lo0,wi"}, "lo0,Wi-Fi\n:4\n"},
+		{"comma list, third name", []string{"--iface", "lo0,Wi-Fi,net 2"}, "lo0,Wi-Fi,Ethernet 2\n:4\n"},
+		{"comma list, names before it as typed", []string{"--iface", "ETH,wi"}, "ETH,Wi-Fi\n:4\n"},
+		{"comma list, after the comma", []string{"--iface", "lo0,"}, "lo0,lo0\nlo0,Ethernet 2\nlo0,vEthernet (WSL)\nlo0,Wi-Fi\n:4\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			out, stderr := runCompletionCLI(t, tt.args...)
