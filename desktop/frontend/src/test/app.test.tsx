@@ -506,6 +506,9 @@ describe('the close guard', () => {
         await user.click(slot());
         await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
         expect(slot().textContent?.trim()).toBe('Cancel');
+        // The start's own frame has run: it hands focus to Cancel when focus
+        // fell to the page, so a test that blurs after this is not undone by it.
+        await frames();
         return {
             finish: () => act(async () => { end.resolve('C:\\dl'); }),
             fail: () => act(async () => { end.reject(new Error('connection closed')); }),
