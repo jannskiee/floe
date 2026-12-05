@@ -1641,3 +1641,27 @@ describe('the Receiving bar', () => {
         shows('RECEIVING 11 OF 12 FROM ACME FOOTAGE', 90);
     });
 });
+
+// The bar under RECEIVING glides to each new width over 150 ms. With reduced
+// motion on (Windows: Animation effects off) it jumps there instead, as
+// ProgressRow's bar and the /r page's bar do. jsdom evaluates no media query,
+// so the classes are the assertion. The busy spinner keeps turning: it is the
+// one motion that says the app has not hung (globals.css).
+describe('the Receiving bar under reduced motion', () => {
+    it('moves its fill at once', () => {
+        const {container} = render(<RequestLinkView {...at('receiving', {progress: progress('a.mov')})}/>);
+        // 1.2 GB of 2.5 GB: the fill is the one element drawn 48% wide.
+        const fills = [...container.querySelectorAll<HTMLElement>('[style]')].filter((el) => el.style.width === '48%');
+        expect(fills).toHaveLength(1);
+        expect([...fills[0].classList].sort()).toEqual(['h-full', 'rounded-full', 'bg-white', 'transition-[width]', 'duration-150', 'motion-reduce:transition-none'].sort());
+        // The track does not move.
+        expect(fills[0].parentElement!.className).not.toMatch(/motion-|transition/);
+    });
+
+    it('keeps the Stopping spinner turning', () => {
+        render(<RequestLinkView {...at('receiving', {progress: progress('a.mov'), stopping: true})}/>);
+        const spinner = screen.getByRole('button', {name: /Stopping/}).querySelector('svg')!;
+        expect(spinner.getAttribute('class')!.split(' ')).toContain('animate-spin');
+        expect(spinner.getAttribute('class')).not.toMatch(/motion-/);
+    });
+});

@@ -44,7 +44,7 @@ export function ProgressRow({prog}: {prog: {pct: number; label: string}}) {
                 className="h-1 w-full overflow-hidden rounded-full bg-white/10"
             >
                 <div
-                    className="h-full rounded-full bg-white transition-[width] duration-150"
+                    className="h-full rounded-full bg-white transition-[width] duration-150 motion-reduce:transition-none"
                     style={{width: `${prog.pct}%`}}
                 />
             </div>
