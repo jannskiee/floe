@@ -99,3 +99,13 @@ export function receiverTabMatters(input: {
 export function bulkDownloadShown(input: { received: number; busy: boolean }): boolean {
     return input.received > 1 && !input.busy;
 }
+
+/**
+ * Whether the browser runs on an iPhone, iPad or iPod, for the iOS tip.
+ * Safari on an iPad asks for desktop sites by default, so its user agent names
+ * a Mac. A Mac reports no touch points and Chrome's touch emulation one, so a
+ * user agent that names a Mac counts only with more than one.
+ */
+export function isIosDevice(userAgent: string, maxTouchPoints: number): boolean {
+    return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
