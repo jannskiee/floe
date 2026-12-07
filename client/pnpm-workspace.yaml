@@ -29,6 +29,14 @@ overrides:
   picomatch@4: ^4.0.4
   minimatch@3: ^3.1.3
   minimatch@9: ^9.0.7
+  # GHSA-3924-r96c-gp9w (CVE-2026-141514, low): a __proto__ key in one call's
+  # options poisons minimatch's shared matcher cache, so a later call with the
+  # same pattern and no options can get the matcher built from that call's
+  # options, fixed in 11.0.10. minimatch 11 comes in through glob under Sentry's
+  # bundler plugins and through typescript-estree (lint), which declare ^11.0.5
+  # and ^11.0.1, so only the frozen lockfile was holding it back. 11.0.10 keeps
+  # the dependency set and engines of 11.0.9. Scoped to 11.x.
+  minimatch@11: ^11.0.10
   socket.io-parser: ^4.2.7
   flatted: ^3.4.2
   # GHSA advisories 2026-07 and GHSA-rgw5-rvv9-x895: DoS via pathological inputs
