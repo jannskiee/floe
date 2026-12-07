@@ -4,7 +4,7 @@ import { Wifi, Info } from 'lucide-react';
 interface ConnectionStatusBadgeProps {
     isSender: boolean;
     isConnected: boolean;
-    ping: number;
+    ping: number | null;
     connectionType: 'direct' | 'relay' | null;
 }
 
@@ -57,7 +57,7 @@ export function ConnectionStatusBadge({
                 <div className="flex items-center gap-1">
                     <Wifi className="w-3 h-3" />
                     <span>
-                        {isConnected
+                        {isConnected && ping !== null
                             ? `${ping < 1 ? ping : Math.round(ping)}ms`
                             : '--'}
                     </span>
