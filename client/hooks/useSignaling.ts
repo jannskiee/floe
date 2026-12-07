@@ -62,7 +62,8 @@ export interface UseSignalingCallbacks {
  */
 export function useSignaling(callbacks: UseSignalingCallbacks) {
     const [isConnected, setIsConnected] = useState(false);
-    const [ping, setPing] = useState(0);
+    // Round trip of the last answered ping on this connection, in ms; null until one is answered.
+    const [ping, setPing] = useState<number | null>(null);
 
     // Listeners are registered once (deps []), but always invoke the component's
     // current callbacks via this latest-ref, so no handler can go stale. The ref
@@ -107,7 +108,7 @@ export function useSignaling(callbacks: UseSignalingCallbacks) {
             });
             socket.on('disconnect', () => {
                 setIsConnected(false);
-                setPing(0);
+                setPing(null);
                 cbRef.current.onDisconnect();
             });
             socket.on('connect_error', (err) => {
