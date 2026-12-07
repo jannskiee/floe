@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { CheckCircle2, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/utils';
@@ -39,10 +39,32 @@ export function ReceivedFilesList({ receivedFiles, listRef, onSaved }: ReceivedF
         savedRef.current = onSaved;
     });
     const onRowSaved = useCallback((ids: readonly string[]) => savedRef.current(ids), []);
+
+    // WCAG 2.2 SC 1.4.13: Escape hides the name tooltips until the pointer comes
+    // back into a row, which is what shows a row's tooltip here. The state lives
+    // here and reaches the tooltips through an attribute on this box, so an
+    // Escape renders no row (see the note above).
+    const [tipsDismissed, setTipsDismissed] = useState(false);
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setTipsDismissed(true);
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, []);
+    const onMouseOver = (e: MouseEvent<HTMLDivElement>) => {
+        const row = (e.target as Element).closest('.group\\/fname');
+        if (row && e.currentTarget.contains(row) && !row.contains(e.relatedTarget as Node | null)) {
+            setTipsDismissed(false);
+        }
+    };
+
     return (
         <div
             ref={listRef}
             className={listClass}
+            data-tips={tipsDismissed ? 'dismissed' : undefined}
+            onMouseOver={onMouseOver}
         >
             {receivedFiles.map((file) => (
                 <ReceivedFileRow key={file.id} file={file} onSaved={onRowSaved} />
@@ -78,7 +100,7 @@ const ReceivedFileRow = memo(function ReceivedFileRow({
                     </span>
                     <div
                         aria-hidden="true"
-                        className="absolute top-full left-0 mt-1 opacity-0 group-hover/fname:opacity-100 z-[9999] w-max max-w-[min(240px,calc(100vw-8rem))] px-3 py-2 text-xs font-medium text-white bg-zinc-950 rounded-lg border border-zinc-800 shadow-2xl break-all pointer-events-none"
+                        className="absolute top-full left-0 mt-1 opacity-0 group-hover/fname:not-in-data-[tips=dismissed]:opacity-100 z-[9999] w-max max-w-[min(240px,calc(100vw-8rem))] px-3 py-2 text-xs font-medium text-white bg-zinc-950 rounded-lg border border-zinc-800 shadow-2xl break-all pointer-events-none"
                     >
                         {safeName}
                         <div className="absolute bottom-full left-4 h-0 w-0 border-l-[7px] border-r-[7px] border-b-[7px] border-l-transparent border-r-transparent border-b-zinc-800"></div>

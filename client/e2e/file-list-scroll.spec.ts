@@ -146,3 +146,182 @@ test('a received list too long to fit still scrolls, and follows the newest file
         await receiverCtx.close();
     }
 });
+
+/** Whether a name's tooltip is drawn, read from its computed style, which says
+ *  what the cascade made of the classes. The list hides it with opacity;
+ *  visibility hides it as well, and display is the next test's business. */
+const drawn = (tooltip: Locator) =>
+    tooltip.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility === 'visible' && style.opacity === '1';
+    });
+
+// A shown name tooltip lies over the next row's name, and under the last row
+// over what follows the list, the count line on the receiving page. Escape
+// takes it down without moving the pointer or focus (WCAG 2.2 SC 1.4.13,
+// dismissible), as the connection badge's tooltip does, and it shows again
+// the next time the pointer comes to what shows it: the name on the sending
+// page, the whole row on the receiving page. The same Escape still takes down
+// the badge's tooltip.
+test('Escape hides a file name tooltip until the pointer comes back to it', async ({ browser }) => {
+    const paths = fixtures(3);
+    const names = [1, 2, 3].map((i) => `list-scroll-3-${i}.bin`);
+
+    const senderCtx = await browser.newContext();
+    const receiverCtx = await browser.newContext();
+    const sender = await senderCtx.newPage();
+    const receiver = await receiverCtx.newPage();
+    // The receive is only here to fill the list: keep it out of the stats counter.
+    await receiver.addInitScript(() => {
+        try { localStorage.setItem('floe:report-stats', 'false'); } catch { /* ignore */ }
+    });
+
+    try {
+        const link = await senderSetup(sender, paths);
+        await receiver.goto(link);
+        await expect(receiver.locator('a[download]')).toHaveCount(3, { timeout: 30_000 });
+        await expect(sender.getByText('All Files Sent!').first()).toBeVisible({ timeout: 30_000 });
+        // The transfer is done: from here each page's timers run on a clock
+        // the test can move on (page.clock), as it does at the end.
+        await sender.clock.install();
+        await receiver.clock.install();
+
+        for (const [who, page] of [['sending', sender], ['receiving', receiver]] as const) {
+            const list = fileList(page, names[0]);
+            // The name is in each row twice: the visible line, then its tooltip.
+            const name = (i: number) => list.getByText(names[i], { exact: true }).first();
+            const tooltip = (i: number) => list.getByText(names[i], { exact: true }).nth(1);
+            // Waits for row i's tooltip to show, or with false to go.
+            const shows = (i: number, yes = true) =>
+                expect
+                    .poll(() => drawn(tooltip(i)), { message: `${who} page: row ${i + 1}'s tooltip shown`, timeout: 5_000 })
+                    .toBe(yes);
+            // Focus on a control: Copy link, or the last file's Download.
+            const control =
+                who === 'sending'
+                    ? page.getByRole('button', { name: 'Copy link' })
+                    : page.getByRole('link', { name: `Download ${names[2]}` });
+            await control.focus();
+
+            // An Escape while no tooltip shows changes nothing after it.
+            await page.mouse.move(0, 0);
+            await page.keyboard.press('Escape');
+            await name(0).hover();
+            await shows(0);
+
+            // Escape takes it down, and focus stays where it was.
+            await page.keyboard.press('Escape');
+            await shows(0, false);
+            await expect(control).toBeFocused();
+
+            // Another Escape, any other key, or focus that leaves the control
+            // and comes back, while it is down, leaves it down.
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('Shift');
+            await control.blur();
+            await control.focus();
+            await page.waitForTimeout(300);
+            expect(await drawn(tooltip(0)), `${who} page: row 1's tooltip after more keys and a move of focus`).toBe(false);
+
+            // A pointer that moves a little and then rests on the name keeps it
+            // down, and so would one that came back on a timer: read 2.5 s on.
+            await name(0).hover({ position: { x: 2, y: 2 } });
+            await page.waitForTimeout(2_500);
+            expect(await drawn(tooltip(0)), `${who} page: row 1's tooltip 2.5 s after Escape`).toBe(false);
+
+            // Off the name, onto its size line in the same row, and back. The
+            // receiving page shows the tooltip for the whole row, so there it
+            // stays down; the sending page shows it for the name alone, so the
+            // pointer coming back to the name shows it.
+            await list.getByText('2 KB').first().hover();
+            await name(0).hover();
+            if (who === 'sending') {
+                await shows(0);
+            } else {
+                await page.waitForTimeout(300);
+                expect(await drawn(tooltip(0)), `${who} page: row 1's tooltip back on its name`).toBe(false);
+            }
+
+            // Another row's name shows its own tooltip, and the first row's
+            // shows again once the pointer is back on it.
+            await name(1).hover();
+            await shows(1);
+            await name(0).hover();
+            await shows(0);
+
+            // A click on the connection badge's Info icon holds its tooltip
+            // open. One Escape takes down that one and the name's.
+            const badge = page
+                .getByRole('link', { name: 'Learn more' })
+                .locator('xpath=ancestor::div[contains(@class, "transition-opacity")][1]');
+            await badge.locator('xpath=..').click();
+            await name(0).hover();
+            await expect(badge).toHaveCSS('opacity', '1');
+            await shows(0);
+            await page.keyboard.press('Escape');
+            await expect(badge, `${who} page: the connection tooltip after Escape`).toHaveCSS('opacity', '0', { timeout: 5_000 });
+            await shows(0, false);
+        }
+
+        // On each page the pointer has rested on row 1's name since that page's
+        // last Escape. An hour on by the page's clock, which fires every timer
+        // due by then, its tooltip is still down: no timer brings it back.
+        for (const [who, page] of [['sending', sender], ['receiving', receiver]] as const) {
+            await page.clock.fastForward('01:00:00');
+            await page.waitForTimeout(500);
+            const tooltip = fileList(page, names[0]).getByText(names[0], { exact: true }).nth(1);
+            expect(await drawn(tooltip), `${who} page: row 1's tooltip an hour after Escape`).toBe(false);
+        }
+    } finally {
+        await senderCtx.close();
+        await receiverCtx.close();
+    }
+});
+
+// Escape takes the tooltip down where it lies. Taken out of the layout
+// instead (display: none), the last row's tooltip would stop counting toward
+// how far the list scrolls, and a list scrolled to its end, as the receiving
+// page keeps its own, would jump under a pointer that has not moved.
+test('Escape leaves a file list that scrolls where it was', async ({ browser }) => {
+    const paths = fixtures(6);
+    const last = 'list-scroll-6-6.bin';
+
+    const senderCtx = await browser.newContext();
+    const receiverCtx = await browser.newContext();
+    const sender = await senderCtx.newPage();
+    const receiver = await receiverCtx.newPage();
+    // The receive is only here to fill the list: keep it out of the stats counter.
+    await receiver.addInitScript(() => {
+        try { localStorage.setItem('floe:report-stats', 'false'); } catch { /* ignore */ }
+    });
+
+    try {
+        const link = await senderSetup(sender, paths);
+        await receiver.goto(link);
+        await expect(receiver.locator('a[download]')).toHaveCount(6, { timeout: 30_000 });
+
+        for (const [who, page] of [['sending', sender], ['receiving', receiver]] as const) {
+            const list = fileList(page, last);
+            const lastName = list.getByText(last, { exact: true }).first();
+            const lastTooltip = list.getByText(last, { exact: true }).nth(1);
+            // At its end: the receiving page scrolls there as each file lands.
+            if (who === 'sending') await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+            await expect
+                .poll(() => list.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop)))
+                .toBeLessThanOrEqual(1);
+            await lastName.hover();
+            await expect.poll(() => drawn(lastTooltip), { timeout: 5_000 }).toBe(true);
+            const scrolled = await list.evaluate((el) => el.scrollTop);
+            expect(scrolled, `${who} page: how far the list is scrolled`).toBeGreaterThan(0);
+
+            await page.keyboard.press('Escape');
+            await expect
+                .poll(() => drawn(lastTooltip), { message: `${who} page: the last row's tooltip after Escape`, timeout: 5_000 })
+                .toBe(false);
+            expect(await list.evaluate((el) => el.scrollTop), `${who} page: how far the list is scrolled after Escape`).toBe(scrolled);
+        }
+    } finally {
+        await senderCtx.close();
+        await receiverCtx.close();
+    }
+});

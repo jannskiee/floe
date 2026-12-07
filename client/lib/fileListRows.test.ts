@@ -41,3 +41,30 @@ describe('the receiving page\'s file list', () => {
         expect(src).toContain('const onRowSaved = useCallback((ids: readonly string[]) => savedRef.current(ids), []);');
     });
 });
+
+// Escape hides a name's full-name tooltip until the pointer comes back to it
+// (file-list-scroll.spec.ts). Whether it is hidden is the list's state, drawn
+// through an attribute on the list's box, so an Escape renders no row. A row
+// that held it, listened for the key itself, read it from a context or was
+// handed it as a prop would render again on every Escape and every return of
+// the pointer, every row at once: at 10,000 files, the cost of one render of
+// every row measured above.
+describe('the name tooltips\' Escape', () => {
+    it.each([
+        ['SelectedFilesList.tsx', 'const FileRow = memo('],
+        ['ReceivedFilesList.tsx', 'const ReceivedFileRow = memo('],
+    ])('%s: a row holds no state, reads no context and adds no listener', (file, row) => {
+        const src = read(`../components/${file}`);
+        const at = src.indexOf(row);
+        expect(at).toBeGreaterThan(-1);
+        // Any hook: React's own, React 19's use(), or one of the file's that
+        // wraps them, named use and a capital letter as React's are.
+        expect(src.slice(at)).not.toMatch(/\buse(?:[A-Z]\w*)?\(|addEventListener/);
+    });
+
+    it('SelectedFilesList.tsx: a row is handed the five props it had, and no other', () => {
+        const src = read('../components/SelectedFilesList.tsx');
+        const props = src.slice(src.indexOf('interface FileRowProps'), src.indexOf('const FileRow'));
+        expect([...props.matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1])).toEqual(['item', 'mark', 'moving', 'filesLocked', 'onDelete']);
+    });
+});
