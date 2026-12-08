@@ -1073,14 +1073,18 @@ function App() {
     // gear that opens Settings, as the Reset dialog hands it back to Reset.
     // Asked in the frame, so a control that takes focus itself (Receive's Code
     // field) and a handoff of its own (Review, Start over's dialog) win.
+    // Opening it does the same to the card, since Ctrl+, works from any field,
+    // so focus goes to the Settings heading then, as Review's prompt heading
+    // takes it. Acting here, not in the shortcut, covers a click on the gear
+    // that moves no focus too, and the heading only exists once Settings renders.
     const settingsWasOpen = useRef(false);
     useEffect(() => {
-        const leaving = settingsWasOpen.current && !settingsOpen;
+        if (settingsWasOpen.current === settingsOpen) return;
         settingsWasOpen.current = settingsOpen;
-        if (!leaving) return;
+        const target = settingsOpen ? 'floe-settings-heading' : 'floe-settings-trigger';
         requestAnimationFrame(() => {
             if (document.activeElement && document.activeElement !== document.body) return;
-            document.getElementById('floe-settings-trigger')?.focus();
+            document.getElementById(target)?.focus();
         });
     }, [settingsOpen]);
 
@@ -2134,7 +2138,7 @@ function App() {
                                         <ArrowLeft className="size-4"/>
                                     </button>
                                 </Tooltip>
-                                <h2 className="text-base font-semibold tracking-tight text-white">Settings</h2>
+                                <h2 id="floe-settings-heading" tabIndex={-1} className="text-base font-semibold tracking-tight text-white outline-none">Settings</h2>
                                 {/* Screen-scoped action: it acts on everything below it, so the
                                     header is where it belongs, and a whole card for one button was
                                     heavier than what it does.

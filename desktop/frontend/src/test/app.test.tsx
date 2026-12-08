@@ -370,6 +370,112 @@ describe('focus leaving Settings', () => {
 });
 
 /**
+ * Ctrl+, opens Settings from wherever focus is, a field included, and
+ * Settings takes the whole window, so the control that had focus unmounts
+ * with the card. Focus goes to the Settings heading, as Review's prompt
+ * heading takes it, and only when it fell to the page: the gear keeps the
+ * focus a click gave it, and the lockup keeps its own.
+ */
+describe('focus entering Settings', () => {
+    const gear = () => screen.getByRole('button', {name: 'Settings'});
+    const heading = () => screen.getByRole('heading', {level: 2, name: 'Settings'});
+    const opened = () => screen.findByRole('button', {name: 'Back'});
+    const closed = () => waitFor(() => expect(screen.queryByRole('button', {name: 'Back'})).toBeNull());
+    // A few animation frames, so a focus move the open scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    // The heading has focus. Like Review's prompt heading, it is not a Tab
+    // stop and draws no focus ring.
+    const onHeading = () => waitFor(() => {
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+        expect(document.activeElement).toBe(heading());
+        expect(heading().getAttribute('tabindex')).toBe('-1');
+        expect([...heading().classList]).toContain('outline-none');
+    });
+    // Puts focus on the control `find` returns, then presses Ctrl+,.
+    async function ctrlCommaFrom(find: (user: ReturnType<typeof userEvent.setup>) => Promise<HTMLElement>) {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        const el = await find(user);
+        act(() => el.focus());
+        expect(document.activeElement).toBe(el);
+        await user.keyboard('{Control>},{/Control}');
+        await opened();
+        return user;
+    }
+
+    it('Ctrl+, from the Files tab lands on the heading, and Ctrl+, again on the gear', async () => {
+        const user = await ctrlCommaFrom(async () => screen.getByRole('button', {name: 'Files', pressed: true}));
+        await onHeading();
+        await user.keyboard('{Control>},{/Control}');
+        await closed();
+        await waitFor(() => expect(document.activeElement).toBe(gear()));
+    });
+
+    it('Ctrl+, from the Code or link field lands on the heading, and Ctrl+, again in the field', async () => {
+        const user = await ctrlCommaFrom(async (u) => {
+            await u.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+            return screen.getByLabelText('Code or link');
+        });
+        await onHeading();
+        await user.keyboard('{Control>},{/Control}');
+        await closed();
+        await frames();
+        expect(document.activeElement).toBe(screen.getByLabelText('Code or link'));
+    });
+
+    it("Ctrl+, from History's Clear lands on the heading, and Ctrl+, again on the gear", async () => {
+        localStorage.setItem('floe:history', JSON.stringify([{kind: 'recv', names: ['a.txt'], count: 1, at: 1_700_000_000_000}]));
+        const user = await ctrlCommaFrom(async (u) => {
+            await u.click(screen.getByRole('button', {name: 'History'}));
+            return screen.findByRole('button', {name: 'Clear'});
+        });
+        await onHeading();
+        await user.keyboard('{Control>},{/Control}');
+        expect(await screen.findByRole('button', {name: 'Clear'})).toBeTruthy();
+        await waitFor(() => expect(document.activeElement).toBe(gear()));
+    });
+
+    it("a click on the gear that moves no focus, as a screen reader's can be, lands on the heading", async () => {
+        mount();
+        await settled();
+        act(() => screen.getByRole('button', {name: 'Files', pressed: true}).focus());
+        fireEvent.click(gear());
+        await opened();
+        await onHeading();
+    });
+
+    it('a click on the gear keeps focus on the gear', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(gear());
+        await opened();
+        await frames();
+        expect(document.activeElement).toBe(gear());
+    });
+
+    it('Ctrl+, from the lockup leaves focus there', async () => {
+        await ctrlCommaFrom(async () => document.getElementById('floe-lockup')!);
+        await frames();
+        expect(document.activeElement).toBe(document.getElementById('floe-lockup'));
+    });
+
+    it('a control that takes focus before the next frame keeps it', async () => {
+        mount();
+        await settled();
+        act(() => screen.getByRole('button', {name: 'Files', pressed: true}).focus());
+        // Ctrl+, and then, inside the frame the move waits for, a click on a
+        // switch.
+        fireEvent.keyDown(document.activeElement!, {key: ',', ctrlKey: true});
+        const hideIP = screen.getByRole('checkbox', {name: /^Hide my IP address/});
+        act(() => hideIP.focus());
+        await frames();
+        expect(document.activeElement).toBe(hideIP);
+    });
+});
+
+/**
  * The update notice's X, Get update and Escape inside it each close it, which
  * unmounts the button the keyboard is on. Focus goes to the active Files or
  * Text tab, else the title bar's Settings button, by the undo bar's rule:
