@@ -35,8 +35,8 @@ const slowReads = (page: Page) =>
         };
     });
 
-/** A receiving page, opted out of stats, holding NAMES, and the downloads it starts. */
-async function received(browser: Browser) {
+/** A receiving page, opted out of stats, holding `names` (NAMES unless given), and the downloads it starts. */
+async function received(browser: Browser, names: readonly string[] = NAMES) {
     const senderCtx = await browser.newContext();
     const receiverCtx = await browser.newContext();
     await receiverCtx.addInitScript(() => {
@@ -57,12 +57,12 @@ async function received(browser: Browser) {
     await sender.goto('/');
     await sender
         .getByLabel('Choose files to send')
-        .setInputFiles(NAMES.map((name) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(name) })));
+        .setInputFiles(names.map((name) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(name) })));
     await sender.getByRole('button', { name: /create secure link/i }).click();
     const link = sender.locator('code').filter({ hasText: SHARE_LINK_TEXT });
     await expect(link).toBeVisible({ timeout: 10_000 });
     await receiver.goto((await link.textContent())!.trim());
-    await expect(receiver.locator('a[download]')).toHaveCount(NAMES.length, { timeout: 60_000 });
+    await expect(receiver.locator('a[download]')).toHaveCount(names.length, { timeout: 60_000 });
     await expect(all(receiver)).toHaveText('Download All');
     const downloads: string[] = [];
     receiver.on('download', (d) => downloads.push(d.suggestedFilename()));
@@ -307,6 +307,115 @@ test('Download All counts a file once it is handed over: 1/4 at the first one', 
             'Downloading: b.txt 2/4 50% complete',
             'Downloading: c.txt 3/4 75% complete',
             'Downloading: d.txt 4/4 100% complete',
+        ]);
+    } finally {
+        await close();
+    }
+});
+
+// The card's bar is a progress bar to a screen reader too, as the transfer's
+// own bar and the /r page's are: named by the label above it, from 0 to 100,
+// its value the percent the card shows. Three files, so that value is the
+// card's own rounding at 33 and 67. The page records the bar each time the
+// card changes, as watchCard records the card.
+const THREE = NAMES.slice(0, 3);
+
+const watchBar = (page: Page) =>
+    page.evaluate(() => {
+        const w = window as unknown as { bars: string[] };
+        w.bars = [];
+
+        const look = () => {
+            const percent = Array.from(document.querySelectorAll('div')).find((el) => /^\d+% complete$/.test(el.textContent ?? ''));
+            const card = percent?.parentElement;
+            if (!percent || !card) return;
+
+            const [label, count] = Array.from(card.querySelectorAll('span'));
+            // The card itself counts too, so a role put on it is seen.
+            const bars = [card, ...Array.from(card.querySelectorAll('*'))]
+                .filter((el) => el.matches('[role="progressbar"], progress'))
+                .map((bar) => {
+                    const ids = (bar.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+                    const name = ids.length === 1 && document.getElementById(ids[0]) === label
+                        ? 'named by its label'
+                        : `named ${JSON.stringify(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '))}`;
+                    // No second copy of the name, no words of its own, no tab stop.
+                    const extras = ['aria-label', 'aria-valuetext', 'tabindex']
+                        .filter((a) => bar.hasAttribute(a))
+                        .map((a) => `, ${a} ${JSON.stringify(bar.getAttribute(a))}`);
+                    // The bar is the track the fill moves in.
+                    const fill = (bar.firstElementChild as HTMLElement | null)?.style.width ? '' : ', with no fill inside';
+                    return `progressbar ${name}, ${bar.getAttribute('aria-valuenow')} of ${bar.getAttribute('aria-valuemin')} to ${bar.getAttribute('aria-valuemax')}${extras.join('')}${fill}`;
+                });
+
+            const now = `${label?.textContent} ${count?.textContent} ${percent.textContent}: ${bars.join('; ') || 'no progressbar'}`;
+            if (w.bars[w.bars.length - 1] !== now) w.bars.push(now);
+        };
+
+        new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+
+const barsSeen = (page: Page) => page.evaluate(() => (window as unknown as { bars: string[] }).bars);
+
+test('the Download ZIP bar is a progress bar named by its label, at the percent the card shows', async ({ browser }) => {
+    const { receiver, close } = await received(browser, THREE);
+
+    try {
+        // The first file's read waits until the test lets it go, and every
+        // other read 300 ms, as in slowReads.
+        await receiver.evaluate(() => {
+            const read = Blob.prototype.arrayBuffer;
+            const w = window as unknown as { letGo: () => void };
+            let first: Promise<void> | null = new Promise<void>((done) => {
+                w.letGo = done;
+            });
+            Blob.prototype.arrayBuffer = function (this: Blob) {
+                const wait = first ?? new Promise<void>((done) => setTimeout(done, 300));
+                first = null;
+                return wait.then(() => read.call(this));
+            };
+        });
+
+        await watchBar(receiver);
+
+        await zip(receiver).click();
+
+        // Held on the first file: what Chromium's accessibility tree gives a
+        // screen reader.
+        const bar = receiver.getByRole('progressbar', { name: 'Processing: a.txt', exact: true });
+        await expect(bar).toBeVisible({ timeout: 10_000 });
+        await expect(bar).toHaveAttribute('aria-valuenow', '0');
+        await receiver.evaluate(() => (window as unknown as { letGo: () => void }).letGo());
+
+        await expect(zip(receiver)).toHaveText('Download ZIP', { timeout: 10_000 });
+
+        expect(await barsSeen(receiver)).toEqual([
+            'Processing: a.txt 0/3 0% complete: progressbar named by its label, 0 of 0 to 100',
+            'Processing: b.txt 1/3 33% complete: progressbar named by its label, 33 of 0 to 100',
+            'Processing: c.txt 2/3 67% complete: progressbar named by its label, 67 of 0 to 100',
+            'Creating ZIP archive... 3/3 100% complete: progressbar named by its label, 100 of 0 to 100',
+        ]);
+    } finally {
+        await close();
+    }
+});
+
+test('the Download All bar is a progress bar named by its label, at the percent the card shows', async ({ browser }) => {
+    const { receiver, close } = await received(browser, THREE);
+
+    try {
+        await watchBar(receiver);
+
+        await all(receiver).click();
+
+        await expect(all(receiver)).toHaveText('Downloading...');
+
+        await expect(all(receiver)).toHaveText('Download All', { timeout: 10_000 });
+
+        expect(await barsSeen(receiver)).toEqual([
+            'Downloading: a.txt 1/3 33% complete: progressbar named by its label, 33 of 0 to 100',
+            'Downloading: b.txt 2/3 67% complete: progressbar named by its label, 67 of 0 to 100',
+            'Downloading: c.txt 3/3 100% complete: progressbar named by its label, 100 of 0 to 100',
         ]);
     } finally {
         await close();
