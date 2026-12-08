@@ -325,3 +325,248 @@ test('Escape leaves a file list that scrolls where it was', async ({ browser }) 
         await receiverCtx.close();
     }
 });
+
+// Once Create has sealed the set, a row has no Remove button, so a sending
+// list long enough to scroll holds nothing that takes focus. Chromium (since
+// 132) and Firefox make such a box a keyboard stop of their own, with no name
+// and the browser's own outline. Safari does not, so there the rows past the
+// fourth cannot be scrolled into view from the keyboard (WCAG 2.1.1). The
+// list is then a stop itself, and only then: a group named by the visible
+// Files label above it, with the solid ice outline Copy link draws in the
+// same card. Chromium, the browser these tests run, reaches the box on its
+// own, so what tells main from the change is the role, the name, the
+// tabindex and the outline; the keys are checked as well.
+
+/** Presses Tab until the target holds keyboard focus, and checks that it
+ *  draws as keyboard focus, as main-page-focus.spec.ts does (a test file
+ *  cannot import another). */
+async function tabTo(target: Locator): Promise<void> {
+    for (let i = 0; i < 20 && !(await target.evaluate((el) => el === document.activeElement)); i++) {
+        await target.page().keyboard.press('Tab');
+    }
+    expect(await target.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')), 'reached with Tab').toBe(true);
+}
+
+/** The element's outline as computed: its style, its width and offset in px,
+ *  its color as sRGB with an alpha from 0 to 1, and the --color-ice token as
+ *  sRGB. getComputedStyle hands colors back as written (oklch, lab,
+ *  color-mix), so each is drawn on a 1x1 canvas and read back, as
+ *  main-page-focus.spec.ts does. */
+const outlineOf = (el: Locator) =>
+    el.evaluate((node) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('no 2d context');
+        const SENTINEL = '#010203';
+        const rgba = (css: string) => {
+            ctx.fillStyle = SENTINEL;
+            ctx.fillStyle = css;
+            if (ctx.fillStyle === SENTINEL) throw new Error(`the canvas cannot read the color ${JSON.stringify(css)}`);
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+            return { rgb: [r, g, b], alpha: a / 255 };
+        };
+        const style = getComputedStyle(node);
+        return {
+            style: style.outlineStyle,
+            width: parseFloat(style.outlineWidth),
+            offset: parseFloat(style.outlineOffset),
+            color: rgba(style.outlineColor),
+            ice: rgba(getComputedStyle(document.documentElement).getPropertyValue('--color-ice').trim()).rgb,
+        };
+    });
+
+/** Whether the element lies wholly inside the list that scrolls it. */
+const inList = (el: Locator) =>
+    el.evaluate((node) => {
+        const list = node.parentElement?.closest('.overflow-y-auto');
+        if (!list) throw new Error('not inside a list that scrolls');
+        const box = node.getBoundingClientRect();
+        const within = list.getBoundingClientRect();
+        return box.top >= within.top - 0.5 && box.bottom <= within.bottom + 0.5;
+    });
+
+/** The list's scrollTop once it has stopped moving: Chromium animates a
+ *  scroll made with the keyboard. */
+async function restingScroll(list: Locator): Promise<number> {
+    let last = -1;
+    await expect
+        .poll(
+            async () => {
+                const now = await list.evaluate((el) => el.scrollTop);
+                const still = now === last;
+                last = now;
+                return still;
+            },
+            { intervals: [100], timeout: 5_000 },
+        )
+        .toBe(true);
+    return last;
+}
+
+test('after Create, a sending list that scrolls is a keyboard stop named Files', async ({ page }) => {
+    const last = 'list-scroll-6-6.bin';
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles(fixtures(6));
+    const list = fileList(page, last);
+    const group = page.getByRole('group', { name: 'Files', exact: true });
+    expect(await maxScroll(list), 'how far a list of 6 scrolls').toBeGreaterThan(0);
+
+    // Before Create each row's Remove is a stop, and the list is not one: no
+    // tabindex, no role and no name.
+    await expect(list).not.toHaveAttribute('tabindex');
+    await expect(list).not.toHaveAttribute('role');
+    await expect(list).not.toHaveAttribute('aria-labelledby');
+    await expect(group).toHaveCount(0);
+
+    // Enter on Create hands focus on to Copy link, as it does with a list that
+    // fits: the list becomes a stop, and takes no focus of its own.
+    await page.locator('button', { hasText: /create secure link/i }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('code').filter({ hasText: SHARE_LINK_TEXT })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeFocused({ timeout: 2_000 });
+
+    // After it the list is a stop: the box that scrolls, a group.
+    await expect(group).toHaveAttribute('tabindex', '0', { timeout: 5_000 });
+    await expect(list).toHaveAttribute('role', 'group');
+    await expect(list).toHaveAttribute('tabindex', '0');
+    expect(await list.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    await expect(list.locator('[tabindex]')).toHaveCount(0);
+
+    // Named by the visible label, with no words of its own: the one element
+    // whose text is Files, drawn outside the list.
+    const label = page.getByText('Files', { exact: true });
+    await expect(label).toHaveCount(1);
+    const labelledBy = (await list.getAttribute('aria-labelledby')) ?? '';
+    expect(
+        await label.evaluate((el, id) => document.getElementById(id) === el, labelledBy),
+        `aria-labelledby ${JSON.stringify(labelledBy)} is the Files label`,
+    ).toBe(true);
+    expect(await list.evaluate((el, id) => el.contains(document.getElementById(id)), labelledBy)).toBe(false);
+    const labelBox = await label.boundingBox();
+    expect(labelBox?.width ?? 0, 'Files label width').toBeGreaterThanOrEqual(2);
+    expect(labelBox?.height ?? 0, 'Files label height').toBeGreaterThanOrEqual(2);
+    await expect(list).not.toHaveAttribute('aria-label');
+
+    // A click focuses it and draws no outline: the outline is the keyboard's.
+    await list.click();
+    expect(
+        await list.evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle === 'none'),
+        'focused by a click, with no outline',
+    ).toBe(true);
+    // The pointer resting on it changes nothing: read 300 ms on, it is still
+    // the stop.
+    await page.waitForTimeout(300);
+    await expect(group).toHaveAttribute('tabindex', '0', { timeout: 5_000 });
+
+    // Tab reaches it from Copy link, with the pointer off it, and it draws a
+    // solid ice outline at full strength, 2 px or wider, outside the box, as
+    // Copy link does.
+    await page.mouse.move(0, 0);
+    await page.getByRole('button', { name: 'Copy link' }).focus();
+    await tabTo(list);
+    const outline = await outlineOf(list);
+    expect(outline.style, 'outline style').toBe('solid');
+    expect(outline.width, 'outline width in px').toBeGreaterThanOrEqual(2);
+    expect(outline.offset, 'outline offset in px').toBeGreaterThanOrEqual(0);
+    expect(
+        outline.color.rgb.every((v, i) => Math.abs(v - outline.ice[i]) <= 8),
+        `outline ${outline.color.rgb} against ice ${outline.ice}`,
+    ).toBe(true);
+    expect(outline.color.alpha, 'outline alpha').toBeGreaterThanOrEqual(0.99);
+
+    // The keys scroll it, and the browser does the scrolling: no handler
+    // takes them on the way.
+    await page.evaluate(() => {
+        const w = window as unknown as { keys: string[] };
+        w.keys = [];
+        window.addEventListener('keydown', (e) => w.keys.push(`${e.key}${e.defaultPrevented ? ' prevented' : ''}`));
+    });
+    const scrollTop = () => list.evaluate((el) => el.scrollTop);
+    const lastName = list.getByText(last, { exact: true }).first();
+    expect(await inList(lastName), 'the last row in view before End').toBe(false);
+    await page.keyboard.press('End');
+    await expect.poll(() => inList(lastName), { message: 'the last row in view after End', timeout: 5_000 }).toBe(true);
+    // At its end it is still the stop: read 300 ms on.
+    await page.waitForTimeout(300);
+    await expect(group, 'still the stop at the end of the list').toHaveAttribute('tabindex', '0', { timeout: 5_000 });
+    await page.keyboard.press('Home');
+    await expect.poll(scrollTop, { message: 'scrollTop after Home', timeout: 5_000 }).toBe(0);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(scrollTop, { message: 'scrollTop after ArrowDown', timeout: 5_000 }).toBeGreaterThan(0);
+    const down = await restingScroll(list);
+    await page.keyboard.press('PageDown');
+    await expect.poll(scrollTop, { message: 'scrollTop after PageDown', timeout: 5_000 }).toBeGreaterThan(down);
+    expect(await page.evaluate(() => (window as unknown as { keys: string[] }).keys)).toEqual(['End', 'Home', 'ArrowDown', 'PageDown']);
+
+    // Tab goes on past it: nothing inside it is a stop.
+    await page.keyboard.press('Tab');
+    expect(await list.evaluate((el) => el.contains(document.activeElement)), 'focus in the list after Tab').toBe(false);
+});
+
+// Four rows fit, so the list scrolls from five (lib/fileListScroll.ts), and
+// is a stop from five. One page per count: a page holding a live link asks
+// before it leaves.
+for (const count of [4, 5]) {
+    test(`after Create, a sending list of ${count} files ${count === 5 ? 'is' : 'is not'} a keyboard stop`, async ({ page }) => {
+        await senderSetup(page, fixtures(count));
+        const list = fileList(page, `list-scroll-${count}-1.bin`);
+        const group = page.getByRole('group', { name: 'Files', exact: true });
+        expect((await maxScroll(list)) > 0, `whether a list of ${count} scrolls`).toBe(count === 5);
+        if (count === 5) {
+            await expect(list).toHaveAttribute('tabindex', '0', { timeout: 5_000 });
+            await expect(list).toHaveAttribute('role', 'group');
+            await expect(group).toHaveCount(1);
+        } else {
+            await expect(list).not.toHaveAttribute('tabindex');
+            await expect(list).not.toHaveAttribute('role');
+            await expect(list).not.toHaveAttribute('aria-labelledby');
+            await expect(group).toHaveCount(0);
+        }
+    });
+}
+
+// It stays a stop after the send, when each row shows its check mark, and
+// the last row's mark scrolls into view. The receiving list, whose rows each
+// hold a Download link, is not made a stop.
+test('after the send, the sending list is still a keyboard stop, and End shows the last check mark', async ({ browser }) => {
+    const paths = fixtures(6);
+    const last = 'list-scroll-6-6.bin';
+
+    const senderCtx = await browser.newContext();
+    const receiverCtx = await browser.newContext();
+    const sender = await senderCtx.newPage();
+    const receiver = await receiverCtx.newPage();
+    // The receive is only here to finish the send: keep it out of the stats counter.
+    await receiver.addInitScript(() => {
+        try { localStorage.setItem('floe:report-stats', 'false'); } catch { /* ignore */ }
+    });
+
+    try {
+        const link = await senderSetup(sender, paths);
+        await receiver.goto(link);
+        await expect(receiver.locator('a[download]')).toHaveCount(6, { timeout: 30_000 });
+        await expect(sender.getByText('All Files Sent!').first()).toBeVisible({ timeout: 30_000 });
+
+        const list = fileList(sender, last);
+        await expect(sender.getByRole('group', { name: 'Files', exact: true })).toHaveAttribute('tabindex', '0', { timeout: 5_000 });
+        await expect(list).toHaveAttribute('role', 'group');
+        await expect(fileList(receiver, last)).not.toHaveAttribute('tabindex');
+
+        // The last row's check mark, below the bottom of the list.
+        const lastMark = list.locator(':scope > div').last().locator('svg.text-green-500');
+        await expect(lastMark).toHaveCount(1);
+        expect(await inList(lastMark), 'the last check mark in view before End').toBe(false);
+
+        await sender.getByRole('button', { name: 'Copy link' }).focus();
+        await tabTo(list);
+        await sender.keyboard.press('End');
+        await expect.poll(() => inList(lastMark), { message: 'the last check mark in view after End', timeout: 5_000 }).toBe(true);
+    } finally {
+        await senderCtx.close();
+        await receiverCtx.close();
+    }
+});
