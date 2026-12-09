@@ -7,7 +7,7 @@ if (typeof window !== 'undefined') {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
 import SimplePeer, { Instance as PeerInstance } from 'simple-peer';
 
 // simple-peer extends a readable-stream Duplex and forwards its whole
@@ -275,6 +275,9 @@ export function P2PTransfer() {
     const transferCompleteRef = useRef(false);
     const progressRef = useRef(0);
     const fileListRef = useRef<HTMLDivElement>(null);
+    // Names the sending list after the visible Files label once it is a
+    // keyboard stop (see SelectedFilesList).
+    const filesLabelId = useId();
     // Create secure link goes away when it is pressed, and the link panel
     // mounts above the place it held. focusCopyRef says Create held focus at
     // the press, so focus moves to Copy once the link shows instead of
@@ -2047,7 +2050,7 @@ export function P2PTransfer() {
                                             outgrow a 320px card; wrapping drops it whole under the label */}
                                         {files.length > 0 && (
                                             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 px-0.5">
-                                                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">
+                                                <span id={filesLabelId} className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">
                                                     Files
                                                 </span>
                                                 <span className={`text-right font-mono text-[10px] uppercase tracking-[0.2em] ${showRelayLimitNotice ? 'text-amber-500' : 'text-zinc-600'
@@ -2065,6 +2068,7 @@ export function P2PTransfer() {
                                             sendEnd={sendEnd}
                                             onDeleteFile={handleDeleteFile}
                                             listRef={fileListRef}
+                                            labelId={filesLabelId}
                                         />
 
                                         {files.length > 0 && !filesLocked && (
