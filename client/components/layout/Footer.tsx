@@ -59,7 +59,7 @@ export function Footer() {
             <div className="grid gap-12 lg:grid-cols-12">
                 <div className="lg:col-span-4">
                     <p className="text-lg font-extrabold tracking-tighter text-white">Floe</p>
-                    <p className="mt-3 max-w-xs text-sm leading-relaxed text-zinc-500">
+                    <p className="mt-3 max-w-xs text-sm leading-relaxed text-zinc-400">
                         Open-source, peer-to-peer file transfer. <span className="whitespace-nowrap">MIT licensed.</span>
                     </p>
                     <div className="mt-6 flex items-center gap-6">
@@ -97,7 +97,7 @@ export function Footer() {
                 <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:col-span-8">
                     {columns.map((column) => (
                         <div key={column.label}>
-                            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-600">
+                            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
                                 {column.label}
                             </p>
                             <ul className="mt-4 space-y-2.5">
@@ -134,7 +134,7 @@ export function Footer() {
             </div>
             {/* The Legal column above owns Privacy/Terms now, so the bar keeps
                 only the copyright line. */}
-            <div className="mt-12 border-t border-white/[0.06] pt-6 text-center text-xs text-zinc-600 sm:text-left">
+            <div className="mt-12 border-t border-white/[0.06] pt-6 text-center text-xs text-zinc-400 sm:text-left">
                 <p>&copy; {new Date().getFullYear()} Floe. Built on WebRTC.</p>
             </div>
         </footer>
