@@ -24,28 +24,28 @@ const ELLIPSIS = '...';
 // A drive ("D:\"), a network share ("\\server\share\") or a POSIX root.
 const ROOT = /^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+[\\/]|\/)/;
 
-/** shortPath fits a path, or a single folder name, into `max` characters by
- *  cutting its middle: the drive root and the last folders stay
- *  ("D:\...\Acme footage 2026-09-14 1405"), and when even the last folder is
- *  too long, the start and the end of the whole string do. Cutting the end
+/** shortPath fits a path, or a single folder name, into `max` display columns
+ *  (displayCols) by cutting its middle: the drive root and the last folders
+ *  stay ("D:\...\Acme footage 2026-09-14 1405"), and when even the last folder
+ *  is too long, the start and the end of the whole string do. Cutting the end
  *  instead would hide exactly the part that tells two drops apart, the
- *  timestamp in the folder name. A path that fits comes back unchanged, so a caller knows
- *  it was shortened when the result differs; the full path then belongs in a
- *  native title beside it. Display only. */
+ *  timestamp in the folder name. It cuts between whole characters (middleCut),
+ *  so a wide CJK name is measured as it is drawn and no emoji, flag or letter
+ *  with its marks is split. A path that fits comes back unchanged, so a caller
+ *  knows it was shortened when the result differs; the full path then belongs
+ *  in a native title beside it. Display only. */
 export function shortPath(p: string, max: number): string {
-    if (p.length <= max) return p;
+    if (displayCols(p) <= max) return p;
     const root = ROOT.exec(p)?.[0] ?? '';
     const sep = p.includes('\\') ? '\\' : '/';
     const parts = p.slice(root.length).split(/[\\/]+/).filter(Boolean);
     if (root) {
         for (let k = parts.length - 1; k >= 1; k--) {
             const s = `${root}${ELLIPSIS}${sep}${parts.slice(-k).join(sep)}`;
-            if (s.length <= max) return s;
+            if (displayCols(s) <= max) return s;
         }
     }
-    const room = Math.max(2, max - ELLIPSIS.length);
-    const head = Math.floor(room / 2);
-    return `${p.slice(0, head)}${ELLIPSIS}${p.slice(p.length - (room - head))}`;
+    return middleCut(p, max, Math.floor);
 }
 
 // Display columns (R5-11). In the Done row's 12 px mono a CJK, Hangul or
@@ -129,8 +129,10 @@ export function displayCols(s: string): number {
  *  (clustersOf), never UTF-16 units, so no surrogate pair, flag, emoji
  *  sequence or letter with its marks is split, and the end part never starts
  *  with a mark or a joiner cut off from its base. A cluster takes the cells of
- *  its code points added up, so the total is displayCols(s). */
-function middleCut(s: string, max: number): string {
+ *  its code points added up, so the total is displayCols(s). `half` rounds the
+ *  start's half of the room: Math.ceil, the default, gives the start the larger
+ *  half, and shortPath passes Math.floor so the end keeps the larger one. */
+function middleCut(s: string, max: number, half: (n: number) => number = Math.ceil): string {
     const cps = Array.from(s);
     const cpCells = cps.map((c, i) => cellsOf(c, cps[i + 1]));
     const parts = clustersOf(s);
@@ -144,7 +146,7 @@ function middleCut(s: string, max: number): string {
     const room = Math.max(2, max - ELLIPSIS.length);
     let head = 0;
     let used = 0;
-    while (head < parts.length && used + cells[head] <= Math.ceil(room / 2)) used += cells[head++];
+    while (head < parts.length && used + cells[head] <= half(room / 2)) used += cells[head++];
     let tail = parts.length;
     let tailUsed = 0;
     while (tail > head && tailUsed + cells[tail - 1] <= room - used) tailUsed += cells[--tail];
