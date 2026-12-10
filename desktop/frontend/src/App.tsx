@@ -1180,6 +1180,27 @@ function App() {
         });
     }, [barUp]);
 
+    // Ctrl+H (Cmd+Y on a Mac) and the History button swap the card's body for
+    // History and back, so the control that had focus unmounts with it and
+    // focus falls to the page. It goes to the History button, which stays in
+    // the header both ways and says by its pressed state which one is showing.
+    // Asked right after the commit, so the focus a click gave the button and
+    // the Code field's own are left alone, and again in the frame, so the
+    // gear's handoff and the undo bar's, whose frames run first, and a control
+    // that takes focus meanwhile win. Only toggleHistory arms it: Ctrl+O and
+    // files that arrive change the mode too, and where their focus goes is
+    // not decided here.
+    const historyToggled = useRef(false);
+    useEffect(() => {
+        if (!historyToggled.current) return;
+        historyToggled.current = false;
+        if (document.activeElement && document.activeElement !== document.body) return;
+        requestAnimationFrame(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            document.getElementById('floe-history-trigger')?.focus();
+        });
+    }, [mode]);
+
     // The same rule for the Send tab's action slot, which swaps Send for Cancel
     // and back, so the button the keyboard pressed unmounts as a send starts
     // and again as it ends. Focus goes to Cancel, then to the active Files or
@@ -1906,6 +1927,7 @@ function App() {
     // The header clock toggles the history view; leaving returns to the tab it
     // covered. The ref never holds 'history' (only set when entering from a tab).
     function toggleHistory() {
+        historyToggled.current = true;
         if (mode === 'history') {
             setMode(prevModeRef.current);
         } else {
@@ -2599,6 +2621,7 @@ function App() {
                                     </Tooltip>
                                     <Tooltip label="History" keys={isMac ? '⌘Y' : 'Ctrl+H'} align="end">
                                         <button
+                                            id="floe-history-trigger"
                                             onClick={toggleHistory}
                                             aria-label="History"
                                             aria-pressed={mode === 'history'}

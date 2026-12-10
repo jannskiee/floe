@@ -476,6 +476,230 @@ describe('focus entering Settings', () => {
 });
 
 /**
+ * Ctrl+H (Cmd+Y on a Mac) and a click on History swap the card's body for
+ * History and back, so the control that had focus unmounts with it. Focus
+ * goes to the History button, which stays in the header both ways and says by
+ * its pressed state which one is showing, and only when it fell to the page:
+ * the button keeps the focus a click gave it, the Code field takes it itself,
+ * and the lockup keeps its own.
+ */
+describe('focus across History', () => {
+    const history = () => screen.getByRole('button', {name: 'History'});
+    const ROW = JSON.stringify([{kind: 'recv', names: ['a.txt'], count: 1, at: 1_700_000_000_000}]);
+    // A few animation frames, so a focus move the toggle scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const onHistory = () => waitFor(() => {
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+        expect(document.activeElement).toBe(history());
+    });
+    // Puts focus on the control `find` returns, then presses Ctrl+H.
+    async function ctrlHFrom(find: (user: ReturnType<typeof userEvent.setup>) => Promise<HTMLElement>) {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        const el = await find(user);
+        act(() => el.focus());
+        expect(document.activeElement).toBe(el);
+        await user.keyboard('{Control>}h{/Control}');
+        return user;
+    }
+
+    it('Ctrl+H from the Files tab lands on History', async () => {
+        await ctrlHFrom(async () => screen.getByRole('button', {name: 'Files', pressed: true}));
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await onHistory();
+        expect(history().getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it("Ctrl+H from History's Clear lands on History", async () => {
+        localStorage.setItem('floe:history', ROW);
+        await ctrlHFrom(async (u) => {
+            await u.click(history());
+            return screen.findByRole('button', {name: 'Clear'});
+        });
+        expect(await screen.findByRole('button', {name: 'Files', pressed: true})).toBeTruthy();
+        await onHistory();
+        expect(history().getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it("Ctrl+H from Receive's Browse lands on History", async () => {
+        await ctrlHFrom(async (u) => {
+            await u.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+            return screen.getByRole('button', {name: 'Browse'});
+        });
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await onHistory();
+    });
+
+    it("a click on History that moves no focus, as a screen reader's can be, lands on History", async () => {
+        mount();
+        await settled();
+        act(() => screen.getByRole('button', {name: 'Files', pressed: true}).focus());
+        fireEvent.click(history());
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await onHistory();
+    });
+
+    it('a click on History keeps focus on it', async () => {
+        localStorage.setItem('floe:history', ROW);
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(history());
+        expect(await screen.findByRole('button', {name: 'Clear'})).toBeTruthy();
+        await frames();
+        expect(document.activeElement).toBe(history());
+    });
+
+    it('a click on History and then on empty space moves nothing', async () => {
+        mount();
+        await settled();
+        // The mouse press puts focus on the button and its click shows
+        // History. A click on empty space then leaves focus on no control,
+        // before the next frame.
+        act(() => history().focus());
+        fireEvent.click(history());
+        act(() => history().blur());
+        expect(document.activeElement).toBe(document.body);
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await frames();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it("Ctrl+H from History's Clear back to Receive and then a click on empty space moves nothing", async () => {
+        localStorage.setItem('floe:history', ROW);
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.click(history());
+        const clear = await screen.findByRole('button', {name: 'Clear'});
+        act(() => clear.focus());
+        // Clear goes, and the Code or link field takes focus as it mounts. A
+        // click on empty space then leaves focus on no control, before the
+        // next frame.
+        fireEvent.keyDown(clear, {key: 'h', ctrlKey: true});
+        const field = screen.getByLabelText('Code or link');
+        expect(document.activeElement).toBe(field);
+        act(() => field.blur());
+        expect(document.activeElement).toBe(document.body);
+        await frames();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('Ctrl+H from the lockup leaves focus there', async () => {
+        await ctrlHFrom(async () => document.getElementById('floe-lockup')!);
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await frames();
+        expect(document.activeElement).toBe(document.getElementById('floe-lockup'));
+    });
+
+    it('Ctrl+H back to Receive leaves focus in the Code or link field, which takes it itself', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.click(history());
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        expect(document.activeElement).toBe(history());
+        await user.keyboard('{Control>}h{/Control}');
+        await frames();
+        expect(document.activeElement).toBe(screen.getByLabelText('Code or link'));
+    });
+
+    it('a control that takes focus before the next frame keeps it', async () => {
+        mount();
+        await settled();
+        act(() => screen.getByRole('button', {name: 'Files', pressed: true}).focus());
+        // Ctrl+H and then, inside the frame the move waits for, a click on
+        // the lockup.
+        fireEvent.keyDown(document.activeElement!, {key: 'h', ctrlKey: true});
+        expect(screen.getByText('No transfers yet')).toBeTruthy();
+        const lockup = document.getElementById('floe-lockup')!;
+        act(() => lockup.focus());
+        await frames();
+        expect(document.activeElement).toBe(lockup);
+    });
+
+    // Leaving Settings by Ctrl+H hands focus to the gear in the frame, and
+    // the move to History has to wait for that frame and come after it. The
+    // frames are held here, so a move made sooner shows.
+    it('Ctrl+H from a Settings switch moves nothing before the frame, then lands on the gear', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getByRole('button', {name: 'Settings'}));
+        const hideIP = await screen.findByRole('checkbox', {name: /^Hide my IP address/});
+        act(() => hideIP.focus());
+        const held: FrameRequestCallback[] = [];
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+        await user.keyboard('{Control>}h{/Control}');
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+        expect(document.activeElement, 'focus moved before the frame').toBe(document.body);
+        act(() => { for (const frame of held.splice(0)) frame(performance.now()); });
+        expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Settings'}));
+    });
+
+    // A clear puts focus on Undo, and Ctrl+H takes the bar away with it. The
+    // bar's own move sends focus to the lockup in its frame, whatever has
+    // focus by then, so the move to History has to come after that frame or
+    // focus stops on History on the way. The frames run one at a time here.
+    it('Ctrl+H from Undo lands on the lockup and never stops on History', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        await user.click(await screen.findByRole('button', {name: 'Clear 1 item'}));
+        const undo = await screen.findByRole('button', {name: 'Undo clearing 1 item'});
+        await waitFor(() => expect(document.activeElement).toBe(undo));
+        const held: FrameRequestCallback[] = [];
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+        await user.keyboard('{Control>}h{/Control}');
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        for (const frame of held.splice(0)) {
+            act(() => frame(performance.now()));
+            expect(document.activeElement, 'focus stopped on History').not.toBe(history());
+        }
+        expect(document.activeElement).toBe(document.getElementById('floe-lockup'));
+    });
+
+    // Ctrl+O drops focus to the page too, and that route is not this one's:
+    // nothing here may send it to History, even after a visit there.
+    it("Ctrl+O from Receive's Browse, after a visit to History, does not send focus to History", async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(history());
+        await user.click(history());
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        const browse = screen.getByRole('button', {name: 'Browse'});
+        act(() => browse.focus());
+        await user.keyboard('{Control>}o{/Control}');
+        await waitFor(() => expect(wails.go.SelectFiles).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('button', {name: 'Files', pressed: true})).toBeTruthy();
+        await frames();
+        expect(document.activeElement).not.toBe(history());
+    });
+
+    // So do files that arrive while History has focus (a drop, or files
+    // handed to a second launch): they send nothing to History either.
+    it("files that arrive while History's Clear has focus do not send it to History", async () => {
+        localStorage.setItem('floe:history', ROW);
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(history());
+        const clear = await screen.findByRole('button', {name: 'Clear'});
+        act(() => clear.focus());
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        expect(await screen.findByRole('button', {name: 'Send 1 item'})).toBeTruthy();
+        await frames();
+        expect(document.activeElement).not.toBe(history());
+    });
+});
+
+/**
  * The update notice's X, Get update and Escape inside it each close it, which
  * unmounts the button the keyboard is on. Focus goes to the active Files or
  * Text tab, else the title bar's Settings button, by the undo bar's rule:
