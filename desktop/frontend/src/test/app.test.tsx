@@ -1626,7 +1626,7 @@ describe('a request link pasted into CODE', () => {
 
     it('request link pasted into CODE shows the sentence and never calls ReceiveByCode', async () => {
         await paste(link);
-        expect(await screen.findByText(cp2)).toBeTruthy();
+        expect(await screen.findByText(cp2, shown)).toBeTruthy();
         expect(screen.getByRole('button', {name: 'Open in browser'})).toBeTruthy();
         expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
         // Nothing was started, so there is nothing to cancel.
@@ -1635,7 +1635,7 @@ describe('a request link pasted into CODE', () => {
 
     it('a floe.one request link and a drop link show the same sentence, and editing clears it', async () => {
         await paste(`https://floe.one/r/Xk3p9Q0aB1c#${room}`);
-        expect(await screen.findByText(cp2)).toBeTruthy();
+        expect(await screen.findByText(cp2, shown)).toBeTruthy();
         expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
 
         // A drop link too, and Enter in the field takes the same path.
@@ -1643,7 +1643,7 @@ describe('a request link pasted into CODE', () => {
         await userEvent.clear(field);
         expect(screen.queryByText(cp2)).toBeNull(); // editing clears it
         await userEvent.type(field, 'https://floe.one/drop/aBcD1234{Enter}');
-        expect(await screen.findByText(cp2)).toBeTruthy();
+        expect(await screen.findByText(cp2, shown)).toBeTruthy();
         expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
     });
 
@@ -1689,6 +1689,90 @@ describe('a request link pasted into CODE', () => {
         await paste('amber-otter-cloud');
         await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledWith('amber-otter-cloud', '', false, true));
         expect(screen.queryByText(cp2)).toBeNull();
+    });
+
+    // A screen reader hears the sentence. Focus stays in the field (#1055), so
+    // the words have to come from a live region, and a region speaks only a
+    // change: one waits in the DOM, empty, takes the words as they show and
+    // lets them go when the field is edited. A status region, polite, as the
+    // app's others are: nothing went wrong.
+    const regions = () => new Map(
+        [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map((e) => [e, (e.textContent || '').trim()])
+    );
+    function announced(before: Map<Element, string>) {
+        const hit = [...regions()].filter(([, text]) => text === cp2).map(([e]) => e);
+        expect(hit, `one live region says "${cp2}"`).toHaveLength(1);
+        expect(before.has(hit[0]), 'it was in the DOM before Enter').toBe(true);
+        expect(before.get(hit[0]), 'it was empty before Enter').toBe('');
+        expect(hit[0].getAttribute('role')).toBe('status');
+        expect(hit[0].getAttribute('aria-live')).toBe('polite');
+        return hit[0];
+    }
+    // A few animation frames, so a focus move the Enter scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+
+    it('a screen reader hears the sentence, each time, from a live region that waited for it', async () => {
+        // An update is waiting and a send has finished, so their spans hold
+        // their own sentences the whole time.
+        wails.go.GetVersion.mockImplementation(async () => 'desktop-v0.3.0');
+        wails.go.CheckForUpdate.mockImplementation(async () => ({version: 'desktop-v0.3.1'}));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        act(() => { wails.emit('send:done'); });
+        await user.click(receiveTab());
+        expect([...regions().values()]).toEqual(expect.arrayContaining(['Update available: Floe 0.3.1. See Settings.', 'Sent 1 item']));
+        const field = screen.getByPlaceholderText('amber-otter-cloud');
+        // Twice, each time with a different edit after it: one character
+        // deleted, then the whole field cleared.
+        for (const edit of ['{Backspace}', 'clear']) {
+            await user.clear(field);
+            await user.type(field, link);
+            const before = regions();
+            await user.keyboard('{Enter}');
+            expect(await screen.findByRole('button', {name: 'Open in browser'})).toBeTruthy();
+            const region = announced(before);
+            await frames();
+            expect(document.activeElement, 'focus stays in the field').toBe(field);
+            // An edit takes the sentence away, from the region too.
+            if (edit === 'clear') await user.clear(field);
+            else await user.keyboard(edit);
+            expect(screen.queryByText(cp2, shown)).toBeNull();
+            expect(region.textContent, `emptied by ${edit}`).toBe('');
+        }
+        expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
+    });
+
+    it('the sentence has a live region of its own, and the others keep their words', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        // An undo offer stands: a file staged, then cleared.
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        await user.click(await screen.findByRole('button', {name: 'Clear 1 item'}));
+        await user.click(receiveTab());
+        // A request link has started waiting: the owner pastes their own.
+        const lane = {...offSnapshot, gen: 1, link, expiresAt: Date.now() + 3600_000};
+        act(() => { wails.emit('request:state', {...lane, seq: 1, state: 'making'}); });
+        act(() => { wails.emit('request:state', {...lane, seq: 2, state: 'waiting'}); });
+        // A receive by code has finished.
+        const field = screen.getByPlaceholderText('amber-otter-cloud');
+        await user.type(field, 'amber-otter-cloud{Enter}');
+        expect(await screen.findByText('Saved to C:\\Users\\test\\Downloads', shown)).toBeTruthy();
+        await user.clear(field);
+        await user.type(field, link);
+        const before = regions();
+        expect([...before.values()]).toEqual(expect.arrayContaining(['Cleared 1 item. Press Control Z to undo.', 'Waiting for files', 'Saved to C:\\Users\\test\\Downloads']));
+        // Enter on Receive this time, not in the field: it says the same.
+        act(() => receiveAction().focus());
+        await user.keyboard('{Enter}');
+        expect(await screen.findByRole('button', {name: 'Open in browser'})).toBeTruthy();
+        const region = announced(before);
+        for (const [e, text] of before) {
+            if (e !== region) expect(regions().get(e), 'another region kept its words').toBe(text);
+        }
     });
 });
 

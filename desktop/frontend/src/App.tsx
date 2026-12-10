@@ -2102,6 +2102,12 @@ function App() {
             <span className="sr-only" role="status" aria-live="polite">
                 {recvDone && !receiving ? savedLine : ''}
             </span>
+            {/* Request links pasted into Code or link show a status sentence
+                while focus stays in the field: a persistent empty span
+                announces it when it arrives and clears on edit. */}
+            <span className="sr-only" role="status" aria-live="polite">
+                {pastedRequestLink && !receiving ? CODE_PASTE_LINE : ''}
+            </span>
             {/* The bar, which is not the offer: it comes down on its own after a
                 few seconds while the undo behind it stays good, and it steps
                 aside entirely for a dialog rather than sitting dimmed under the
