@@ -3,8 +3,12 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
+
+	"github.com/wailsapp/wails/v2/pkg/options"
 )
 
 // TestFilterFileArgs verifies command-line arg filtering keeps only existing
@@ -146,6 +150,96 @@ func TestGetPendingFilesDrains(t *testing.T) {
 	}
 	if got := a.GetPendingFiles(); got != nil {
 		t.Fatalf("second pull = %v, want nil", got)
+	}
+}
+
+// TestSecondInstanceReadsRelativeArgsInItsOwnFolder: a second launch hands
+// over its arguments as typed, with the folder it was started in. A relative
+// one was read in the running Floe's own folder, so a file only the
+// launcher's folder holds was dropped, and a file of the same name in the
+// running Floe's folder was staged in its place. The launcher's folder now
+// goes in front of each relative one, with a separator and nothing cleaned:
+// filepath.Join would turn ".." into the folder above, sent under that
+// folder's own name, where a first launch keeps ".." and names each file by
+// its place inside it (#968). An empty argument and a flag are still
+// dropped, a path that names its own place is kept as typed, and the running
+// Floe's working folder stays where it was, since Send reads a first
+// launch's relative arguments in it.
+func TestSecondInstanceReadsRelativeArgsInItsOwnFolder(t *testing.T) {
+	running, launched, elsewhere := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Chdir(running)
+
+	write := func(dir, name, text string) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	write(launched, "only.txt", "launched")
+	write(launched, "both.txt", "launched")
+	write(running, "both.txt", "running")
+	// A file named like the flag, so a flag read as a path would be staged.
+	write(launched, "--flag", "launched")
+	abs := write(elsewhere, "abs.txt", "elsewhere")
+	// The same file from the root of its drive: \Users\...\abs.txt on
+	// Windows, and the absolute path again on every other OS.
+	rooted := abs[len(filepath.VolumeName(abs)):]
+
+	in := func(name string) string {
+		return launched + string(filepath.Separator) + name
+	}
+
+	// The messages name the folders, whose paths change every run. An earlier
+	// pair wins, so the last two only name what none of the others does.
+	show := strings.NewReplacer(
+		launched, "<launched>",
+		running, "<running>",
+		elsewhere, "<elsewhere>",
+		elsewhere[len(filepath.VolumeName(elsewhere)):], "<elsewhere without its drive>",
+		filepath.Dir(launched), "<above>",
+	)
+	shown := func(paths []string) []string {
+		out := make([]string, len(paths))
+		for i, p := range paths {
+			out[i] = show.Replace(p)
+		}
+		return out
+	}
+
+	for _, c := range []struct {
+		name       string
+		args, want []string
+	}{
+		// Each of these is read in the running Floe's folder on main.
+		{"a file only the launcher's folder holds", []string{"only.txt"}, []string{in("only.txt")}},
+		{"a file both folders hold", []string{"both.txt"}, []string{in("both.txt")}},
+		{"the folder above, as ..", []string{".."}, []string{in("..")}},
+		{"the launcher's own folder, as .", []string{"."}, []string{in(".")}},
+		// Each of these is handled this way on main already.
+		{"an empty argument and a flag", []string{"", "--flag"}, nil},
+		{"an absolute path", []string{abs}, []string{abs}},
+		{"a path from the root of the drive", []string{rooted}, []string{rooted}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := &App{} // no Wails context, so the launch is staged for the frontend's pull
+			a.onSecondInstanceLaunch(options.SecondInstanceData{Args: c.args, WorkingDirectory: launched})
+			if got := a.GetPendingFiles(); !slices.Equal(got, c.want) {
+				t.Errorf("a second launch of %#q from <launched> staged %#q, want %#q",
+					shown(c.args), shown(got), shown(c.want))
+			}
+		})
+	}
+
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, _ := os.Stat(wd)
+	was, _ := os.Stat(running)
+	if !os.SameFile(now, was) {
+		t.Errorf("the running Floe's working folder moved to %s", show.Replace(wd))
 	}
 }
 
