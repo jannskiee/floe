@@ -3994,4 +3994,13 @@ describe('the completion announcement', () => {
         await act(async () => { finish('C:\\dl'); });
         await waitFor(() => announced(during, 'Saved to C:\\dl'));
     });
+
+    it('lockup ignores a repeated Enter and accepts a first press', async () => {
+        mount();
+        await settled();
+        const lockup = document.getElementById('floe-lockup')!;
+        act(() => lockup.focus());
+        expect(fireEvent.keyDown(lockup, {key: 'Enter', repeat: true})).toBe(false);
+        expect(fireEvent.keyDown(lockup, {key: 'Enter'})).toBe(true);
+    });
 });

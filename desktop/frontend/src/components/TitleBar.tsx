@@ -32,8 +32,11 @@ export default function TitleBar({onSettings, settingsActive, onStartOver}: {
                     // what makes it the app's fallback when focus would otherwise
                     // be orphaned. App.tsx looks it up by this id; do not remove
                     // it without giving that lookup somewhere else to land.
+                    // ignoreRepeat keeps a held Enter on Keep open or Keep going
+                    // from pressing Start over when focus returns here.
                     id="floe-lockup"
                     style={noDrag}
+                    onKeyDown={ignoreRepeat}
                     onClick={onStartOver}
                     onDoubleClick={(e) => e.stopPropagation()}
                     aria-label="Start over"
