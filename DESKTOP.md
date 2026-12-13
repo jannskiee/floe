@@ -324,11 +324,12 @@ receiver, which is deliberate (share a link and wait) and cancelable.
 
 ## Release history
 
-Current release: `desktop-v1.1.8`, tagged 2026-12-05: a GitHub pre-release at
+Current release: `desktop-v1.1.9`, tagged 2026-12-13: a GitHub pre-release at
 once, and the Microsoft Store build (9NBQ8ZQ1065L) once it passes certification.
-Cut from the same commit as CLI `v1.12.11`: the WebRTC stack both build on moved
-to pion 4.2.29 (#1065), so both version lines carry it. The other user-visible
-changes are in `desktop/frontend` (#1082, #1083, #1085).
+Cut from the same commit as CLI `v1.12.12`, but not paired by need: every
+user-visible change since the previous desktop release is in `desktop/` (#1091,
+#1104, #1108, #1109, #1110, #1117, #1118, #1121, #1123), and `cli/engine` did
+not change.
 
 The list below is the verified order the first public release (0.1.0 Beta)
 actually followed. Steps 1-3 shipped the GitHub Beta; the plan then pivoted

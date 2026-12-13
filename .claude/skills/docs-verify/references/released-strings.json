@@ -1,7 +1,7 @@
 {
     "refs": {
-        "cli": "v1.12.11",
-        "desktop": "desktop-v1.1.8"
+        "cli": "9221727dc468c7eb6544d2c8de717fd1199067d0",
+        "desktop": "9221727dc468c7eb6544d2c8de717fd1199067d0"
     },
     "cli": {
         "cli/cmd/floe/interrupt.go": [
