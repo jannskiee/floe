@@ -198,6 +198,10 @@ func requireRelay(hideIP, hasRelay, degraded bool) error {
 	return errNoRelay
 }
 
+// summarizeFn is transfer.Summarize, the walk StartSend makes before it sends
+// anything; a test replaces it to hold a send inside that walk.
+var summarizeFn = transfer.Summarize
+
 // StartSend validates the given paths and launches the send flow in the
 // background. Progress is reported to the UI via Wails events:
 //   - "send:code"      {code, link}                    once the room code is registered
@@ -209,24 +213,42 @@ func (a *App) StartSend(paths []string, hideIP bool) error {
 	if len(paths) == 0 {
 		return fmt.Errorf("no files selected")
 	}
+	// Claim the generation before the paths are read, so a Cancel at any moment
+	// after the click finds this attempt: a large folder, or one on a slow
+	// drive, takes seconds to walk, and a claim made after the walk would undo
+	// a Cancel made during it. Never hold a.mu across the walk: CancelTransfer
+	// takes it, and so does closeBlocked, on the window's own thread. A refused
+	// send now supersedes whatever ran before it, which the window never allows:
+	// it offers no Send while a transfer runs.
+	g := a.beginTransfer()
+	err := checkSendPaths(paths)
+	if !a.transferActive(g) {
+		// Canceled during the walk, or superseded since. The window has moved
+		// on, so nothing starts and a refusal goes unsaid.
+		a.clearTransfer(g)
+		return nil
+	}
+	if err != nil {
+		a.clearTransfer(g)
+		return err
+	}
+	go a.runSend(g, paths, hideIP)
+	return nil
+}
+
+// checkSendPaths walks the paths as floe send does before it connects: a path
+// that cannot be read, a file the walk cannot send (a link to a folder, a link
+// that points nowhere) or a selection with no file in it is refused at the
+// click, before a code is registered, instead of after a receiver has joined
+// (the send walks them again when it starts, from the same paths).
+func checkSendPaths(paths []string) error {
 	for _, p := range paths {
 		if _, err := os.Stat(p); err != nil {
 			return fmt.Errorf("cannot read %s: %w", p, err)
 		}
 	}
-	// Walk the folders now, as floe send does before it connects: a file the
-	// walk cannot send (a link to a folder, a link that points nowhere) or a
-	// selection with no file in it is refused at the click, before a code is
-	// registered, instead of after a receiver has joined (the send walks them
-	// again when it starts, from the same paths).
-	if _, err := transfer.Summarize(paths); err != nil {
-		return err
-	}
-	// Claim the generation synchronously so a cancel arriving right after the
-	// click targets this attempt, not the previous one.
-	g := a.beginTransfer()
-	go a.runSend(g, paths, hideIP)
-	return nil
+	_, err := summarizeFn(paths)
+	return err
 }
 
 // writeTextTemp writes text to <tempdir>/message.txt and returns the file path
