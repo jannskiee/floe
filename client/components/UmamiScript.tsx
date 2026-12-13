@@ -79,7 +79,7 @@ export function UmamiScript({ websiteId }: Props) {
             // Honor the browser's Do Not Track signal: with this set the
             // tracker sends nothing at all for that visitor. The pinned copy
             // reads data-do-not-track and checks navigator.doNotTrack,
-            // msDoNotTrack and window.doNotTrack (read 2026-11-01); the
+            // msDoNotTrack and window.doNotTrack (read 2026-12-13); the
             // privacy page states this.
             data-do-not-track="true"
             // Every payload passes umamiBeforeSend first, which drops any
