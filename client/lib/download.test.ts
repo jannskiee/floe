@@ -117,6 +117,24 @@ describe('sanitizeFileName', () => {
         expect(got.endsWith('.txt')).toBe(true);
     });
 
+    it('trims a dot or space the length cap leaves at the end', () => {
+        // The cap cuts at 200, right after the dot or space at position 200.
+        // Left there, Windows would drop it while resolving, so this name
+        // would collide with the plain 199 a's in a ZIP extracted there.
+        for (const sep of ['.', ' ']) {
+            const got = sanitizeFileName('a'.repeat(199) + sep + 'b'.repeat(50));
+            expect(got).toBe('a'.repeat(199));
+        }
+        const entries = buildZipEntries([
+            { fileName: 'a'.repeat(199) + '.' + 'b'.repeat(50), blob: new Blob([]) },
+            { fileName: 'a'.repeat(199), blob: new Blob([]) },
+        ]);
+        expect(entries.map((e) => e.name)).toEqual([
+            'a'.repeat(199),
+            'a'.repeat(199) + ' (1)',
+        ]);
+    });
+
     it('does not split a surrogate pair when capping', () => {
         const got = sanitizeFileName('\u{1F600}'.repeat(300));
         expect(got.length).toBeLessThanOrEqual(200);

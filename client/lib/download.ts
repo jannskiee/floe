@@ -141,6 +141,12 @@ function sanitizeSegment(segment: string): string {
         let stem = out.slice(0, MAX_SEGMENT - ext.length);
         if (/[\uD800-\uDBFF]$/.test(stem)) stem = stem.slice(0, -1);
         out = stem + ext;
+        // The cut can land right after a dot or space, recreating the
+        // trailing dot or space trimmed above. Windows drops it while
+        // resolving, so two ZIP entries that look distinct here, one ending
+        // in a dot and one without, would collide when extracted there.
+        // Trim again so the de-duplication sees the name Windows will.
+        out = out.replace(/[. ]+$/, '');
     }
     return out;
 }
