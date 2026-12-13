@@ -207,14 +207,14 @@ export function ReceiverPanel({
 
             {receivedFiles.length > 0 && (
                 <div className="pt-1 pb-0.5 px-0.5">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
                         {receivedFiles.length} {receivedFiles.length === 1 ? 'file' : 'files'} ({formatBytes(receivedFiles.reduce((s, f) => s + f.fileSize, 0))})
                     </span>
                 </div>
             )}
 
             {typeof navigator !== 'undefined' && isIosDevice(navigator.userAgent, navigator.maxTouchPoints) && showBulk && (
-                <p className="text-[10px] text-zinc-600 text-center mt-1">Tip: Use &quot;Download ZIP&quot; for the best experience on iOS.</p>
+                <p className="text-[10px] text-zinc-400 text-center mt-1">Tip: Use &quot;Download ZIP&quot; for the best experience on iOS.</p>
             )}
 
             {/* An early end comes first: it is a latched fact, and it must not

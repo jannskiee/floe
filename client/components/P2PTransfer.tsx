@@ -2050,10 +2050,10 @@ export function P2PTransfer() {
                                             outgrow a 320px card; wrapping drops it whole under the label */}
                                         {files.length > 0 && (
                                             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 px-0.5">
-                                                <span id={filesLabelId} className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">
+                                                <span id={filesLabelId} className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
                                                     Files
                                                 </span>
-                                                <span className={`text-right font-mono text-[10px] uppercase tracking-[0.2em] ${showRelayLimitNotice ? 'text-amber-500' : 'text-zinc-600'
+                                                <span className={`text-right font-mono text-[10px] uppercase tracking-[0.2em] ${showRelayLimitNotice ? 'text-amber-500' : 'text-zinc-400'
                                                     }`}>
                                                     {files.length} · {formatBytes(totalBytes)}{connectionType === 'relay' || relayBlocked ? ` / ${formatBytes(RELAY_SIZE_LIMIT)}` : ''}
                                                 </span>
