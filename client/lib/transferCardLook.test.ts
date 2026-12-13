@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 // The transfer card's small lines, read as TEXT, like
 // lib/request/requestLook.test.ts: vitest runs in node and cannot mount a
-// component. e2e/request-look.spec.ts measures the rendered contrast on /r;
-// these four lines sit on the main page, on the sending and receiving cards.
+// component. e2e/main-page-look.spec.ts measures these four lines as drawn,
+// on the main page's sending and receiving cards.
 // On the card zinc-600 measures 2.43:1, under the 4.5:1 WCAG asks of 10 px
 // text; zinc-400 measures 7.16:1 (issue #1114).
 
