@@ -72,7 +72,8 @@ type App struct {
 	curConn   closer
 
 	// busy is true from beginTransfer until the owning goroutine's deferred
-	// clearTransfer; together with !cancelled it is the close guard's
+	// clearTransfer, or StartSend's own when its walk of the paths was refused
+	// or canceled; together with !cancelled it is the close guard's
 	// predicate. allowClose is the one-way "Close anyway" latch: once set,
 	// onBeforeClose can never again prevent quitting, no matter what any
 	// later transfer does.

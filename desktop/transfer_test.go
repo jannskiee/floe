@@ -2434,8 +2434,226 @@ func TestStartSendWalksTheFolderBeforeAnythingStarts(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "cannot read") {
 		t.Fatalf("StartSend = %v, want the walk's refusal before the send starts", err)
 	}
-	if a.gen != 0 {
+	if slotOf(a).busy {
 		t.Fatal("a transfer was started")
+	}
+}
+
+// heldWalk is a send kept inside StartSend's walk of its paths, as a large folder or a
+// slow drive keeps one there.
+type heldWalk struct {
+	letGo  func()       // ends the walk; a second call does nothing
+	answer <-chan error // what StartSend returned
+}
+
+// startHeldSend starts a's Send of one file and returns once its walk is under way. The
+// walk ends at letGo, with refusal when that is not nil; every later walk is the real one.
+func startHeldSend(t *testing.T, a *App, refusal error) heldWalk {
+	t.Helper()
+	walk := summarizeFn
+	entered, release := make(chan struct{}), make(chan struct{})
+	var held, freed sync.Once
+	summarizeFn = func(paths []string) (transfer.Summary, error) {
+		first := false
+		held.Do(func() { first = true })
+		if first {
+			close(entered)
+			<-release
+			if refusal != nil {
+				return transfer.Summary{}, refusal
+			}
+		}
+		return walk(paths)
+	}
+	letGo := func() { freed.Do(func() { close(release) }) }
+	paths := writeFiles(t, t.TempDir(), map[string][]byte{"canceled.bin": []byte("the canceled send's file")})
+	answer := make(chan error, 1)
+	returned := make(chan struct{})
+	go func() {
+		answer <- a.StartSend(paths, false)
+		close(returned)
+	}()
+	t.Cleanup(func() {
+		letGo()
+		<-returned
+		summarizeFn = walk
+	})
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("StartSend never walked its paths")
+	}
+	return heldWalk{letGo: letGo, answer: answer}
+}
+
+// duringWalk runs fn, which takes a.mu, and fails when it does not return: CancelTransfer
+// and closeBlocked must never wait for the walk, and the window's own thread makes the
+// second of the two calls.
+func duringWalk(t *testing.T, what string, fn func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		fn()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s waits for the walk", what)
+	}
+}
+
+// TestCancelDuringTheWalkStartsNothing: a Cancel pressed while Send is still reading a
+// folder ends that send. StartSend claimed the slot only after the walk, and the claim
+// undid the Cancel: the window said Canceled, and the send took a code and waited for a
+// receiver that nobody knew about.
+func TestCancelDuringTheWalkStartsNothing(t *testing.T) {
+	f := roomFake(t)
+	a, sent := transferApp(t, f)
+	walk := startHeldSend(t, a, nil)
+	duringWalk(t, "CancelTransfer", a.CancelTransfer)
+	walk.letGo()
+	if err := <-walk.answer; err != nil {
+		t.Fatalf("StartSend = %v after a Cancel, want nothing", err)
+	}
+	if slotOf(a).busy {
+		t.Fatal("the canceled send went on")
+	}
+	f.mu.Lock()
+	hits := f.turnHits
+	f.mu.Unlock()
+	if hits != 0 || f.count("join-room") != 0 || len(sent.of("send:code")) != 0 {
+		t.Fatalf("the canceled send reached the server: %d TURN requests, %d joins, %d codes", hits, f.count("join-room"), len(sent.of("send:code")))
+	}
+}
+
+// TestCanceledWalkNeverTakesTheNextSendsPlace: Cancel during a long walk, then Send of
+// something else. When the first walk ends, the second send keeps its code, its link and
+// its receiver. The first used to take the slot, and its code replaced the one on screen.
+func TestCanceledWalkNeverTakesTheNextSendsPlace(t *testing.T) {
+	f := roomFake(t)
+	a, sent := transferApp(t, f)
+	walk := startHeldSend(t, a, nil)
+	duringWalk(t, "CancelTransfer", a.CancelTransfer)
+	data, link, _ := startSend(t, a, sent)
+	before := slotOf(a)
+
+	walk.letGo()
+	if err := <-walk.answer; err != nil {
+		t.Fatalf("the canceled StartSend = %v, want nothing", err)
+	}
+	if now := slotOf(a); now.gen != before.gen || !now.busy {
+		t.Fatalf("the canceled send took the next one's place: generation %d, then %d, busy %v", before.gen, now.gen, now.busy)
+	}
+
+	receiver, _ := transferApp(t, f)
+	dir, err := receiver.ReceiveByCode(link, t.TempDir(), false, false)
+	if err != nil {
+		t.Fatalf("the receive of the second send's link: %v", err)
+	}
+	sent.wait(t, 15*time.Second, "send:done")
+	if got, err := os.ReadFile(filepath.Join(dir, "a.bin")); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("the second send's file did not arrive intact: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "canceled.bin")); err == nil {
+		t.Fatal("the canceled send's file arrived")
+	}
+	if n := len(sent.of("send:code")); n != 1 {
+		t.Fatalf("the window was given %d codes, want the second send's alone", n)
+	}
+	f.mu.Lock()
+	hits := f.turnHits
+	f.mu.Unlock()
+	if joins := f.count("join-room"); hits != 2 || joins != 2 {
+		t.Fatalf("the server saw %d TURN requests and %d joins, want the second send's and its receiver's", hits, joins)
+	}
+}
+
+// TestWalkRefusedAfterCancelSaysNothing: the window says Canceled by then, or shows the
+// next send, and either would give way to an error about the send that was canceled.
+func TestWalkRefusedAfterCancelSaysNothing(t *testing.T) {
+	for _, next := range []bool{false, true} {
+		t.Run(fmt.Sprintf("next send waiting %v", next), func(t *testing.T) {
+			a, sent := transferApp(t, roomFake(t))
+			walk := startHeldSend(t, a, errors.New("cannot read album"))
+			duringWalk(t, "CancelTransfer", a.CancelTransfer)
+			if next {
+				startSend(t, a, sent)
+			}
+			walk.letGo()
+			if err := <-walk.answer; err != nil {
+				t.Fatalf("StartSend = %v after a Cancel, want nothing", err)
+			}
+			if slotOf(a).busy != next {
+				t.Fatalf("the slot is busy %v, want %v", !next, next)
+			}
+		})
+	}
+}
+
+// TestCloseAsksDuringTheWalk: the window reads Setting up... while the folder is read, so
+// closing it asks first, as it does for the rest of the send, and not after a Cancel.
+func TestCloseAsksDuringTheWalk(t *testing.T) {
+	a, _ := transferApp(t, roomFake(t))
+	walk := startHeldSend(t, a, nil)
+	var asks bool
+	duringWalk(t, "closeBlocked", func() { asks = a.closeBlocked() })
+	if !asks {
+		t.Error("closing the window during the walk asks nothing")
+	}
+	duringWalk(t, "CancelTransfer", a.CancelTransfer)
+	duringWalk(t, "closeBlocked", func() { asks = a.closeBlocked() })
+	if asks {
+		t.Error("closing the window after a Cancel still asks")
+	}
+	walk.letGo()
+	<-walk.answer
+	if a.closeBlocked() {
+		t.Error("closing the window once the canceled walk has ended asks again")
+	}
+}
+
+// TestRefusedWalkLeavesNothingRunning: a refusal nobody canceled is returned for the
+// window to show, and it gives the slot back, or closing Floe would ask for ever.
+func TestRefusedWalkLeavesNothingRunning(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	for _, c := range []struct {
+		what  string
+		paths []string
+		want  string
+	}{
+		{"a path that is gone", []string{gone}, "cannot read " + gone},
+		{"a folder with no file in it", []string{t.TempDir()}, "no files"},
+	} {
+		a := &App{}
+		err := a.StartSend(c.paths, false)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: StartSend = %v, want %q", c.what, err, c.want)
+		}
+		if slotOf(a).busy || a.closeBlocked() {
+			t.Errorf("%s: the refused send still holds the slot", c.what)
+		}
+		if slotOf(a).gen == 0 {
+			t.Errorf("%s: the paths were read before the send was claimed, so a Cancel meanwhile is lost", c.what)
+		}
+	}
+}
+
+// TestAnEmptySelectionHoldsNothing: a send of nothing is refused and holds no slot.
+func TestAnEmptySelectionHoldsNothing(t *testing.T) {
+	a := &App{}
+	if err := a.StartSend(nil, false); err == nil || a.closeBlocked() {
+		t.Fatalf("StartSend of nothing = %v, and a close asks %v", err, a.closeBlocked())
+	}
+}
+
+// TestCancelWithNothingRunningLeavesTheNextSendAlone: Start over calls CancelTransfer
+// with nothing running too, and the send after it is a new one.
+func TestCancelWithNothingRunningLeavesTheNextSendAlone(t *testing.T) {
+	a, sent := transferApp(t, roomFake(t))
+	a.CancelTransfer()
+	if _, _, phrase := startSend(t, a, sent); phrase != fakeCode {
+		t.Fatalf("the send after a Cancel shared code %q", phrase)
 	}
 }
 
