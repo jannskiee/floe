@@ -33,17 +33,20 @@ export function loadsUmami(pathname: string | null | undefined): boolean {
 //
 // loadsUmami keeps the tracker off /r, but it only decides whether the script
 // renders. Once a page loads the tracker it wraps history.pushState and
-// replaceState and reports every URL the document moves to, so a document that
-// later reaches /r (the CP-QA F3-02 path: /r, a soft navigation to /privacy,
-// Back) reports /r/<linkId> as a pageview and then as the next referrer. The
-// /r footer no longer navigates softly, which closes that path at its root;
-// this closes it for any path nobody has found yet.
+// replaceState, listens for popstate (Back and Forward) and reports every URL
+// the document moves to, so a document that later reaches /r (the CP-QA F3-02
+// path: /r, a soft navigation to /privacy, Back) reports /r/<linkId> as a
+// pageview and then as the next referrer. The /r footer no longer navigates
+// softly, which closes that path at its root; this closes it for any path
+// nobody has found yet.
 //
 // The pinned tracker reads data-before-send as the NAME of a window function,
 // calls it with (type, payload) before every send, and sends only what it
-// returns when that is truthy (read 2026-11-01 in the 8,575-byte copy, sha256
-// prefix 8104cfafda3cc828, public/vendor/umami-8104cfaf.js). It looks the name
-// up at send time, and sends everything when no function is there.
+// returns when that is truthy (read 2026-12-13 in the 9,490-byte copy, sha256
+// prefix 417a0b92f86899cb, public/vendor/umami-417a0b92.js). It looks the name
+// up at send time, and sends everything when no function is there. The hook
+// answers at once and never with a promise: for a promise the tracker holds a
+// click on a tagged link until it settles, then follows the link itself.
 //
 // It also copies document.title into every payload. Floe's titles are its own
 // words today, so nothing leaks yet, and the title has no use in a count of
