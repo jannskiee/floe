@@ -248,6 +248,107 @@ describe('the settings screen', () => {
 });
 
 /**
+ * Use default server clears a custom server, and its row goes with the
+ * address, so the button the keyboard pressed unmounts; when the server was
+ * what held Advanced open, Advanced closes too. Focus goes to the Server
+ * disclosure, which stays on screen and now names Floe's server, and only when
+ * it fell to the page.
+ */
+describe('focus after Use default server', () => {
+    const SERVER = 'http://localhost:3001';
+    const gear = () => screen.getByRole('button', {name: 'Settings'});
+    // The disclosure is named by its label and the summary under it.
+    const disclosure = () => screen.getByRole('button', {name: /^Server/});
+    const gone = () => waitFor(() => expect(screen.queryByRole('button', {name: 'Use default server'})).toBeNull());
+    // A few animation frames, so a focus move the click scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const onDisclosure = () => waitFor(() => {
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+        expect(document.activeElement).toBe(disclosure());
+    });
+    // Opens Settings with the gear and a custom server in effect: one saved
+    // before Floe started, which opens Advanced by itself, or one typed after
+    // opening Advanced by hand.
+    async function withServer(how: 'saved' | 'typed') {
+        if (how === 'saved') {
+            wails.go.GetSettings.mockImplementation(async () => ({
+                server: SERVER, web: '', hideIP: false, reportStats: true, noUpdateCheck: false, noToasts: false, silentToasts: false, migrated: true,
+            }));
+        }
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(gear());
+        if (how === 'typed') {
+            await user.click(disclosure());
+            await user.type(screen.getByLabelText('Server address'), SERVER);
+        }
+        const button = await screen.findByRole('button', {name: 'Use default server'});
+        expect(disclosure().getAttribute('aria-expanded')).toBe('true');
+        return {user, button};
+    }
+
+    it('Enter on Use default server with a saved server lands on the disclosure, which closes', async () => {
+        const {user, button} = await withServer('saved');
+        // Go has not answered the save yet: the move does not wait for it.
+        wails.go.SetSettings.mockImplementation(() => new Promise(() => {}));
+        act(() => button.focus());
+        await user.keyboard('{Enter}');
+        await gone();
+        await onDisclosure();
+        expect(disclosure().getAttribute('aria-expanded')).toBe('false');
+        expect(disclosure().textContent).toContain("Uses Floe's server unless you set your own");
+    });
+
+    it('a mouse click on Use default server with Advanced opened by hand lands on the disclosure, which stays open', async () => {
+        const {user, button} = await withServer('typed');
+        await user.click(button);
+        await gone();
+        await onDisclosure();
+        expect(disclosure().getAttribute('aria-expanded')).toBe('true');
+        expect(disclosure().textContent).toContain("Uses Floe's server unless you set your own");
+    });
+
+    it('a save Go refuses still leaves focus on a control, not on the page', async () => {
+        const {user, button} = await withServer('saved');
+        wails.go.SetSettings.mockRejectedValueOnce(new Error('disk full'));
+        act(() => button.focus());
+        await user.keyboard('{Enter}');
+        expect(await screen.findByText('Error: could not save settings. Error: disk full')).toBeTruthy();
+        await frames();
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+    });
+
+    it('a click on the gear keeps focus on the gear', async () => {
+        await withServer('saved');
+        await frames();
+        expect(document.activeElement).toBe(gear());
+    });
+
+    it("a click on Use default server that moves no focus, as a screen reader's can be, leaves focus in Server address", async () => {
+        const {button} = await withServer('typed');
+        const field = screen.getByLabelText('Server address');
+        expect(document.activeElement).toBe(field);
+        fireEvent.click(button);
+        await gone();
+        await frames();
+        expect(document.activeElement).toBe(field);
+    });
+
+    it('a control that takes focus before the next frame keeps it', async () => {
+        const {button} = await withServer('saved');
+        act(() => button.focus());
+        // Use default server and then, inside the frame the move waits for, a
+        // click on a switch.
+        fireEvent.click(button);
+        const hideIP = screen.getByRole('checkbox', {name: /^Hide my IP address/});
+        act(() => hideIP.focus());
+        await frames();
+        expect(document.activeElement).toBe(hideIP);
+    });
+});
+
+/**
  * Settings takes the whole window, so every way out of it (Back, Escape,
  * Ctrl+, again, Ctrl+H, files arriving) unmounts the control that had focus.
  * Focus goes back to the gear that opens Settings, as the Reset dialog hands
