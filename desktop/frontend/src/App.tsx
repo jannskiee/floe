@@ -564,12 +564,17 @@ function App() {
 
     // Clears both addresses and persists immediately. It cannot rely on the blur
     // path, because no input was focused when the button was pressed.
+    // If its row removes the button, restore focus when it falls to the page.
     async function useFloeServer() {
         setServerAddr('');
         setWebAddr('');
         setTestStatus('');
         serverAddrRef.current = '';
         webAddrRef.current = '';
+        requestAnimationFrame(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            document.getElementById('floe-advanced-trigger')?.focus();
+        });
         await saveSettings();
     }
 
@@ -2340,6 +2345,7 @@ function App() {
                                             onClick={() => setAdvOpen(!advExpanded)}
                                             aria-expanded={advExpanded}
                                             aria-controls="floe-advanced-panel"
+                                            id="floe-advanced-trigger"
                                             className="flex w-full items-center justify-between gap-4 px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:-outline-offset-2 focus-visible:ring-ice/60"
                                         >
                                             <span className="min-w-0">
