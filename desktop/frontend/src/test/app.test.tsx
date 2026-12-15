@@ -3741,6 +3741,253 @@ describe('focus across the first pick', () => {
 });
 
 /**
+ * Ctrl+O, files that arrive (a drop, a paste, a second launch), Ctrl+Z once
+ * the undo bar has gone, and a Start over that asks nothing each change the
+ * card with no tab pressed. The control the keyboard is on can go with the old
+ * card, or be disabled, as Send is with nothing left to send. Focus then goes
+ * where the undo bar sends it, the active Files or Text tab, else the lockup.
+ * Focus that still has its control, or had none, stays as it is.
+ */
+describe('focus when the card changes', () => {
+    const FILE = 'C:\\Users\\test\\a.txt';
+    type User = ReturnType<typeof userEvent.setup>;
+    const button = (name: string) => screen.findByRole('button', {name});
+    const filesTab = () => screen.getByRole('button', {name: 'Files', pressed: true});
+    const lockup = () => document.getElementById('floe-lockup')!;
+    const gear = () => screen.getByRole('button', {name: 'Settings'});
+    const arrive = () => act(() => { wails.emit('files:open', [FILE]); });
+    const leaveFocus = () => act(() => (document.activeElement as HTMLElement).blur());
+    // The control the keyboard is on, or null for none. A disabled one is
+    // none: a browser takes focus off it, and jsdom does not.
+    const focused = () => {
+        const el = document.activeElement;
+        return !el || el === document.body || el.matches(':disabled') ? null : el;
+    };
+    const landsOn = (el: () => HTMLElement) => waitFor(() => expect(focused(), 'the control with focus').toBe(el()));
+    // A few animation frames, so a focus move the change scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    // A change that takes nothing: Start over in a fresh window, with focus on
+    // the lockup, which keeps it. What comes after it has to work like a first
+    // change.
+    const earlier = () => { act(() => lockup().focus()); fireEvent.click(lockup()); };
+
+    // Each brings a screen to the card and finds a control on it.
+    const controls: Record<string, (user: User) => Promise<HTMLElement>> = {
+        'the lockup': async () => lockup(),
+        'the Text tab': () => button('Text'),
+        "the drop zone's Files": async () => within(screen.getByText('Select files to send').parentElement!).getByRole('button', {name: 'Files'}),
+        'Send 1 item': async () => { arrive(); return button('Send 1 item'); },
+        'the note box': async (user) => {
+            earlier();
+            await user.click(await button('Text'));
+            return screen.getByPlaceholderText('Type or paste text to send');
+        },
+        'Send text': async (user) => {
+            await user.type(await controls['the note box'](user), 'a note');
+            return button('Send text');
+        },
+        'the Code or link field': async (user) => {
+            earlier();
+            await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+            return screen.getByLabelText('Code or link');
+        },
+        "Receive's Browse": async (user) => { await controls['the Code or link field'](user); return button('Browse'); },
+        "a finished receive's Show in folder": async (user) => {
+            await user.type(await controls['the Code or link field'](user), 'amber-otter-cloud{Enter}');
+            return button('Show in folder');
+        },
+        "History's Clear": async (user) => { await user.click(await button('History')); return button('Clear'); },
+        'a Settings switch': async (user) => {
+            await user.click(gear());
+            return screen.findByRole('checkbox', {name: /^Hide my IP address/});
+        },
+    };
+    const changes: Record<string, (user: User) => unknown> = {
+        'Ctrl+O': (user) => user.keyboard('{Control>}o{/Control}'),
+        'Ctrl+V': (user) => {
+            wails.go.PasteFiles.mockImplementation(async () => [FILE]);
+            return user.keyboard('{Control>}v{/Control}');
+        },
+        'Ctrl+Z': (user) => user.keyboard('{Control>}z{/Control}'),
+        'Ctrl+R': (user) => user.keyboard('{Control>}r{/Control}'),
+        // Start over too, and it need not move focus to the lockup.
+        "a screen reader's click on the lockup": () => fireEvent.click(lockup()),
+        'a drop': () => act(() => { wails.drop?.(0, 0, [FILE]); }),
+        'a second launch': arrive,
+    };
+    // A file cleared, and the undo bar gone: its 10 s run once focus leaves it.
+    async function clearAndWait(user: User) {
+        arrive();
+        await user.click(await button('Clear 1 item'));
+        const undo = await button('Undo clearing 1 item');
+        await landsOn(() => undo);
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+        try {
+            act(() => lockup().focus());
+            act(() => { vi.advanceTimersByTime(10_000); });
+        } finally {
+            vi.useRealTimers();
+        }
+        expect(undo.isConnected).toBe(false);
+    }
+    // Puts focus on the control, ready for the change.
+    async function focusOn(control: string, change: string) {
+        localStorage.setItem('floe:history', JSON.stringify([{kind: 'recv', names: ['a.txt'], count: 1, at: 1_700_000_000_000}]));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        if (change === 'Ctrl+Z') await clearAndWait(user);
+        const el = await controls[control](user);
+        act(() => el.focus());
+        expect(focused()).toBe(el);
+        return user;
+    }
+
+    it.each([
+        ['Ctrl+O', "History's Clear"],
+        ['Ctrl+O', 'Send text'],
+        ['Ctrl+V', "Receive's Browse"],
+        ['a drop', 'the note box'],
+        ['a second launch', 'the Code or link field'],
+        ['a second launch', "the drop zone's Files"],
+        ['Ctrl+Z', "the drop zone's Files"],
+        ["a screen reader's click on the lockup", "History's Clear"],
+        ['Ctrl+R', 'Send 1 item'],
+    ])('%s with focus on %s lands on the Files tab', async (change, control) => {
+        // The file picker stays open, so the move cannot wait for it.
+        wails.go.SelectFiles.mockImplementation(() => new Promise(() => {}));
+        await changes[change](await focusOn(control, change));
+        await landsOn(filesTab);
+    });
+
+    it("Ctrl+R with focus on a finished receive's Show in folder lands on the lockup", async () => {
+        await changes['Ctrl+R'](await focusOn("a finished receive's Show in folder", 'Ctrl+R'));
+        await landsOn(lockup);
+    });
+
+    // Nothing on the card changes until the pick comes back from Go. Here
+    // every frame runs at once, so a move asked for before React has drawn
+    // the pick comes too early.
+    it("Ctrl+O with focus on the drop zone's Files waits for the pick, then lands on the Files tab", async () => {
+        let pick: (paths: string[]) => void = () => {};
+        wails.go.SelectFiles.mockImplementation(() => new Promise<string[]>((resolve) => { pick = resolve; }));
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+            queueMicrotask(() => cb(performance.now()));
+            return 0;
+        });
+        const user = await focusOn("the drop zone's Files", 'Ctrl+O');
+        const files = focused();
+        await changes['Ctrl+O'](user);
+        await waitFor(() => expect(wails.go.SelectFiles).toHaveBeenCalledTimes(1));
+        await frames();
+        expect(focused()).toBe(files);
+        await act(async () => { pick([FILE]); });
+        expect(await button('Send 1 item')).toBeTruthy();
+        await landsOn(filesTab);
+    });
+
+    // The move is made in the frame the change asks for, not a frame or a
+    // timer later. The frames are held here, and only the ones asked for by
+    // then are run.
+    it('a second launch with focus on the Code or link field lands on the Files tab in the next frame', async () => {
+        await focusOn('the Code or link field', 'a second launch');
+        const held: FrameRequestCallback[] = [];
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+        arrive();
+        act(() => { for (const frame of held.splice(0)) frame(performance.now()); });
+        expect(focused(), 'the control with focus').toBe(filesTab());
+    });
+
+    it.each([
+        ['Ctrl+O', 'Send 1 item'],
+        ['a second launch', 'Send 1 item'],
+        ['Ctrl+Z', 'the Text tab'],
+        ['Ctrl+R', 'the lockup'],
+    ])('%s with focus on %s, which stays, leaves it there', async (change, control) => {
+        const user = await focusOn(control, change);
+        const el = focused();
+        await changes[change](user);
+        await frames();
+        expect(focused()).toBe(el);
+    });
+
+    it.each([
+        ['Ctrl+O', "Receive's Browse"],
+        ['a second launch', 'the note box'],
+        ['Ctrl+Z', "the drop zone's Files"],
+        ['Ctrl+R', "History's Clear"],
+    ])('%s with focus on no control moves nothing', async (change, control) => {
+        const user = await focusOn(control, change);
+        // A click on empty space: focus on no control, as a mouse leaves it.
+        leaveFocus();
+        await changes[change](user);
+        expect(filesTab()).toBeTruthy();
+        await frames();
+        expect(focused()).toBeNull();
+    });
+
+    // Leaving Settings hands focus to the gear in a frame, whatever the way
+    // out. The frames are held here, so a move made sooner shows.
+    it.each(['Ctrl+O', 'Ctrl+R'])('%s with focus on a Settings switch still lands on the gear', async (change) => {
+        const user = await focusOn('a Settings switch', change);
+        const held: FrameRequestCallback[] = [];
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+        await changes[change](user);
+        await frames();
+        expect(focused(), 'focus before the frame').toBeNull();
+        act(() => { for (const frame of held.splice(0)) frame(performance.now()); });
+        expect(focused()).toBe(gear());
+    });
+
+    it('a control that takes focus before the next frame keeps it', async () => {
+        await focusOn("Receive's Browse", 'Ctrl+O');
+        // Ctrl+O, and then, inside the frame the move waits for, a click on
+        // the lockup.
+        fireEvent.keyDown(document.activeElement!, {key: 'o', ctrlKey: true});
+        act(() => lockup().focus());
+        await frames();
+        expect(focused()).toBe(lockup());
+    });
+
+    it('a click on empty space before the next frame moves nothing', async () => {
+        // Start over goes back to Receive, the tab before History, and its
+        // Code or link field takes focus as it mounts.
+        localStorage.setItem('floe:mode', 'receive');
+        await focusOn("History's Clear", 'Ctrl+R');
+        fireEvent.keyDown(document.activeElement!, {key: 'r', ctrlKey: true});
+        expect(focused()).toBe(screen.getByLabelText('Code or link'));
+        leaveFocus();
+        await frames();
+        expect(focused()).toBeNull();
+    });
+
+    it('a canceled pick leaves nothing behind for files that come later', async () => {
+        // SelectFiles answers [] unless a test says otherwise.
+        await changes['Ctrl+O'](await focusOn("the drop zone's Files", 'Ctrl+O'));
+        await waitFor(() => expect(wails.go.SelectFiles).toHaveBeenCalledTimes(1));
+        await frames();
+        leaveFocus();
+        arrive();
+        expect(await button('Send 1 item')).toBeTruthy();
+        await frames();
+        expect(focused()).toBeNull();
+    });
+
+    // Start over? asks about the note. Once the note has gone out, Ctrl+R
+    // behind the dialog starts over, and has a handoff of its own.
+    it('Ctrl+R behind Start over?, once the note is sent, still lands on the lockup', async () => {
+        const user = await focusOn('Send text', 'Ctrl+R');
+        await user.keyboard('{Enter}');
+        await changes['Ctrl+R'](user);
+        await landsOn(() => screen.getByRole('button', {name: 'Keep going'}));
+        act(() => { wails.emit('send:done'); });
+        await changes['Ctrl+R'](user);
+        await frames();
+        expect(focused()).toBe(lockup());
+    });
+});
+
+/**
  * The Receive tab's action slot is one button in both states, Receive and
  * Cancel while receiving, so the key that pressed it is still on it after it
  * changes. The repeats of a held Enter must not press it again; a first

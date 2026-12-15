@@ -415,6 +415,24 @@ function App() {
         try { return localStorage.getItem('floe:requestSaveDir') || ''; } catch { return ''; }
     });
 
+    // Ctrl+O, files that arrive, Ctrl+Z and a Start over that asks nothing
+    // change the card with no tab pressed, so the control the keyboard is on
+    // can go with the old card, or be disabled, as Send is with nothing left
+    // to send. Each calls cardChanging before it makes its change, and the
+    // effect after the History one hands focus on. Counted only while a
+    // control has focus: after a click on empty space focus is on nothing,
+    // and a drop or Ctrl+O must not move it. A count rather than a flag, set
+    // with a functional update, because the once-registered listeners reach
+    // this through stageFiles and hold the first render's values, and a
+    // canceled pick, which draws nothing, must leave nothing behind for the
+    // files that come later.
+    const [cardChanges, setCardChanges] = useState(0);
+    function cardChanging() {
+        const el = document.activeElement;
+        if (!el || el === document.body) return;
+        setCardChanges((n) => n + 1);
+    }
+
     // addFiles merges incoming paths into the send selection. Shared by OS
     // drops, second-instance launches, and cold-start args; safe to call from
     // once-registered closures (functional updates + stable setters only).
@@ -435,6 +453,7 @@ function App() {
     // only, so the once-registered closures that reach it through addFiles see
     // nothing stale.
     function stageFiles(paths: string[]) {
+        cardChanging();
         supersede('files');
         setFiles((prev) => mergePaths(prev, paths, isWindows));
         setSendDone(false);
@@ -1193,8 +1212,8 @@ function App() {
     // the Code field's own are left alone, and again in the frame, so the
     // gear's handoff and the undo bar's, whose frames run first, and a control
     // that takes focus meanwhile win. Only toggleHistory arms it: Ctrl+O and
-    // files that arrive change the mode too, and where their focus goes is
-    // not decided here.
+    // files that arrive change the mode too, and the effect below hands their
+    // focus on.
     const historyToggled = useRef(false);
     useEffect(() => {
         if (!historyToggled.current) return;
@@ -1205,6 +1224,30 @@ function App() {
             document.getElementById('floe-history-trigger')?.focus();
         });
     }, [mode]);
+
+    // The handoff for the changes cardChanging counts (Ctrl+O, files that
+    // arrive, Ctrl+Z, a Start over that asks nothing). Focus that was lost (no
+    // element, the page, or a disabled control, as for the receive below) goes
+    // where the undo bar sends it: the pressed Files or Text tab, which says
+    // where the card now is and does nothing for a key still held, else the
+    // lockup, which is on every screen. Asked right after the commit, so the
+    // Code or link field that takes focus as Receive mounts is left alone,
+    // and again in the frame, so the gear's handoff and the drop zone's, whose
+    // frames run first, and a control that takes focus meanwhile win.
+    // Declared after the Settings and History effects for that frame order.
+    useEffect(() => {
+        if (!cardChanges) return;
+        const lost = () => {
+            const el = document.activeElement;
+            return !el || el === document.body || el.matches(':disabled');
+        };
+        if (!lost()) return;
+        requestAnimationFrame(() => {
+            if (!lost()) return;
+            const target = document.getElementById('floe-send-kind') ?? document.getElementById('floe-lockup');
+            target?.focus();
+        });
+    }, [cardChanges]);
 
     // The same rule for the Send tab's action slot, which swaps Send for Cancel
     // and back, so the button the keyboard pressed unmounts as a send starts
@@ -1555,6 +1598,9 @@ function App() {
         // there should do nothing at all rather than quietly spend it somewhere
         // the user cannot see the result.
         if (!cleared || !canUndo) return false;
+        // The undo bar's own handoff covers an undo made while it is up. Once
+        // it has gone, the restored files can take the control with focus.
+        cardChanging();
         const snap = cleared;
         discardCleared();
         if (snap.kind === 'files') setFiles(snap.files);
@@ -1809,8 +1855,12 @@ function App() {
         //
         // The handoff is here rather than inside doReset because doReset also
         // runs from Ctrl+R and the lockup with no dialog in the way, where
-        // moving focus would be an unasked-for jump.
+        // moving focus that still has its control would be an unasked-for
+        // jump. There the reset can still remove or disable the control with
+        // focus (Send, or a finished receive's Show in folder), so it counts
+        // as a card change, and cardChanging's effect hands focus on only then.
         const dismissing = confirmReset;
+        cardChanging();
         doReset();
         if (dismissing) focusLockup();
     }
@@ -1954,6 +2004,9 @@ function App() {
     // hole by destroying the thing the hole endangered.
     function openPicker() {
         if (busy || modalOpen) return;
+        // Counted before anything is picked: the card changes now, and again
+        // through stageFiles when a pick comes back.
+        cardChanging();
         setSettingsOpen(false);
         setMode('send');
         setSendKind('files');
