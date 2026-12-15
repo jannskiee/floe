@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Circle, Download, FileArchive, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatsContributionToggle } from '@/components/StatsContributionToggle';
@@ -83,6 +83,7 @@ export function ReceiverPanel({
     const joinSteps = joinStepsShown({ received: receivedFiles.length, busy, ended });
     // The amber line is drawn, so nobody is on the sending side right now.
     const senderAbsentShown = joinSteps && isConnected && senderAbsent;
+    const downloadLabelId = useId();
     return (
         <div className="space-y-3 pt-2">
             {/* The card's one status region, mounted with it: NVDA and JAWS
@@ -175,14 +176,23 @@ export function ReceiverPanel({
             {(isZipping || isDownloading) && downloadProgress.total > 0 && (
                 <div className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                        <span className="text-zinc-400 truncate max-w-[120px] sm:max-w-[180px]">
+                        <span id={downloadLabelId} className="text-zinc-400 truncate max-w-[120px] sm:max-w-[180px]">
                             {downloadProgress.label}
                         </span>
                         <span className="text-white font-mono">
                             {downloadProgress.current}/{downloadProgress.total}
                         </span>
                     </div>
-                    <div className="bg-white/20 relative h-2 w-full overflow-hidden rounded-full">
+                    {/* A progress bar to a screen reader too, named by the label
+                        above it, as the transfer's bar and the /r page's are. */}
+                    <div
+                        role="progressbar"
+                        aria-labelledby={downloadLabelId}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round((downloadProgress.current / downloadProgress.total) * 100)}
+                        className="bg-white/20 relative h-2 w-full overflow-hidden rounded-full"
+                    >
                         <div
                             className="bg-white h-full transition-all motion-reduce:transition-none"
                             style={{ width: `${(downloadProgress.current / downloadProgress.total) * 100}%` }}
@@ -197,14 +207,14 @@ export function ReceiverPanel({
 
             {receivedFiles.length > 0 && (
                 <div className="pt-1 pb-0.5 px-0.5">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
                         {receivedFiles.length} {receivedFiles.length === 1 ? 'file' : 'files'} ({formatBytes(receivedFiles.reduce((s, f) => s + f.fileSize, 0))})
                     </span>
                 </div>
             )}
 
             {typeof navigator !== 'undefined' && isIosDevice(navigator.userAgent, navigator.maxTouchPoints) && showBulk && (
-                <p className="text-[10px] text-zinc-600 text-center mt-1">Tip: Use &quot;Download ZIP&quot; for the best experience on iOS.</p>
+                <p className="text-[10px] text-zinc-400 text-center mt-1">Tip: Use &quot;Download ZIP&quot; for the best experience on iOS.</p>
             )}
 
             {/* An early end comes first: it is a latched fact, and it must not

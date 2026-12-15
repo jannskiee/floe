@@ -120,10 +120,12 @@ export const metadata: Metadata = {
 // lib/sentryDataCollection.ts. The LCP and INP subparts of 11.17 are numbers on
 // spans Floe does not send, and the SDK configuration report of 11.14 is in no
 // default integration list. The text is unchanged.
-// Rechecked on 2026-11-01: the tracker is the pinned copy in public/vendor
-// (lib/umamiPin.ts, components/UmamiScript.tsx), which reports to Umami's
-// collector, and umamiBeforeSend (lib/analyticsPath.ts) takes the title out of
-// every payload. A click breadcrumb holds no aria-label, title or alt
+// Rechecked on 2026-12-13 for the tracker: the pinned copy in public/vendor
+// (lib/umamiPin.ts, components/UmamiScript.tsx) reports to Umami's collector,
+// keeps nothing on the device, and counts Back and Forward as page views in the
+// same words as any other; umamiBeforeSend (lib/analyticsPath.ts) takes the
+// title out of every payload.
+// Rechecked on 2026-11-01: a click breadcrumb holds no aria-label, title or alt
 // (lib/scrubUrl.ts dropSelectorWords, which also covers the page load's
 // lcp.element and cls.source attributes). The worker (public/sw.js, floe-cache-v7)
 // answers from its store only when fetch rejects, for documents and build files alike.

@@ -23,7 +23,7 @@ const BYTES = readFileSync(`${VENDOR_DIR}${FILE_NAME}`);
 const TRACKER = BYTES.toString('utf8');
 
 /** The reviewed copy's size. It moves only with a new review. */
-const REVIEWED_LENGTH = 8575;
+const REVIEWED_LENGTH = 9490;
 
 describe('the pinned file', () => {
     it('is served from /vendor under a name made of its own hash', () => {
@@ -174,6 +174,24 @@ function runTracker(href: string, options: RunOptions = {}) {
     return { sent, fakeWindow, history };
 }
 
+interface Listening {
+    addEventListener: ReturnType<typeof vi.fn>;
+}
+
+/** The one listener the tracker put on a target for an event. */
+function listenerOf(target: Listening, type: string) {
+    const added = target.addEventListener.mock.calls.filter(([name]) => name === type);
+    expect(added, type).toHaveLength(1);
+    return added[0][1] as (event: unknown) => void;
+}
+
+/** Back or Forward to an entry of the same document: the address moves first,
+ *  then popstate fires. */
+function goBack(fakeWindow: Record<string, unknown>, href: string) {
+    (fakeWindow.location as URL).href = href;
+    listenerOf(fakeWindow as unknown as Listening, 'popstate')({ type: 'popstate' });
+}
+
 /** The tracker's sends are a few awaits behind its calls. */
 const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -225,6 +243,68 @@ describe('the pinned bytes, running', () => {
         const everything = JSON.stringify(sent);
         expect(everything.includes(KEY)).toBe(false);
         expect(everything.includes(ROOM)).toBe(false);
+    });
+
+    it('reports Back once, stripped like every other page view', async () => {
+        const { sent, fakeWindow, history } = runTracker('https://www.floe.one/');
+        await settle();
+        history.pushState(null, '', '/privacy');
+        await settle(350);
+        goBack(fakeWindow, `https://www.floe.one/?s=n0nce#k=${KEY}&room=${ROOM}`);
+        // The App Router then puts the address it restored on the entry again.
+        history.replaceState(null, '', `/?s=n0nce#k=${KEY}&room=${ROOM}`);
+        await settle(350);
+        expect(sent.map(({ payload }) => [payload.url, payload.referrer])).toEqual([
+            ['https://www.floe.one/', ''],
+            ['https://www.floe.one/privacy', '/'],
+            ['https://www.floe.one/', '/privacy'],
+        ]);
+        const everything = JSON.stringify(sent);
+        for (const secret of [KEY, ROOM, 'n0nce', TITLE]) {
+            expect(everything.includes(secret), secret).toBe(false);
+        }
+    });
+
+    it('reports nothing for a Back that only changes the fragment', async () => {
+        const { sent, fakeWindow } = runTracker('https://www.floe.one/');
+        await settle();
+        goBack(fakeWindow, `https://www.floe.one/#k=${KEY}&room=${ROOM}`);
+        await settle(350);
+        expect(sent).toHaveLength(1);
+    });
+
+    it('sends nothing for a Back to a request link, nor the link as the next page\'s referrer', async () => {
+        const { sent, fakeWindow, history } = runTracker('https://www.floe.one/privacy');
+        await settle();
+        goBack(fakeWindow, `https://www.floe.one/r/${LINK_ID}#${ROOM}.${KEY}`);
+        await settle(350);
+        history.pushState(null, '', '/terms');
+        await settle(350);
+        expect(sent).toHaveLength(1);
+        expect(sent[0].payload.url).toBe('https://www.floe.one/privacy');
+    });
+
+    it('reports a click on a tagged link and leaves the link to the browser', async () => {
+        const { sent, fakeWindow } = runTracker('https://www.floe.one/');
+        await settle();
+        const attributes: Record<string, string> = { href: '/download', 'data-umami-event': 'nav-download', 'data-umami-event-file': 'store' };
+        const link = {
+            tagName: 'A',
+            href: 'https://www.floe.one/download',
+            target: '',
+            getAttribute: (name: string) => attributes[name] ?? null,
+            getAttributeNames: () => Object.keys(attributes),
+        };
+        const preventDefault = vi.fn();
+        listenerOf(fakeWindow.document as Listening, 'click')({ target: { closest: () => link }, button: 0, preventDefault });
+        await settle();
+        // A promise from the hook would make the tracker hold the click and
+        // follow the link itself.
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect((fakeWindow.location as URL).href).toBe('https://www.floe.one/');
+        expect(sent).toHaveLength(2);
+        expect(sent[1].payload).toMatchObject({ name: 'nav-download', data: { file: 'store' } });
+        expect(sent[1].payload).not.toHaveProperty('title');
     });
 
     it('sends nothing for a request link, whichever way the document got there', async () => {
@@ -290,7 +370,7 @@ describe('the pinned bytes, running', () => {
         const { sent, fakeWindow } = runTracker('https://www.floe.one/');
         await settle();
         const added = (fakeWindow.addEventListener as ReturnType<typeof vi.fn>).mock.calls.map(([type]) => type);
-        expect(added).toEqual([]);
+        expect(added).toEqual(['popstate']);
         const umami = fakeWindow.umami as { captureException: (error: unknown) => Promise<void> };
         await umami.captureException(new Error(`at https://www.floe.one/#k=${KEY}&room=${ROOM}`));
         await settle();

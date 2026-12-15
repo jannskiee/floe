@@ -15,6 +15,8 @@ interface SelectedFilesListProps {
     sendEnd: SendEnd;
     onDeleteFile: (id: string) => void;
     listRef: RefObject<HTMLDivElement | null>;
+    /** Id of the visible Files label, which names the list when it is a keyboard stop. */
+    labelId: string;
 }
 
 /**
@@ -43,11 +45,18 @@ export function SelectedFilesList({
     sendEnd,
     onDeleteFile,
     listRef,
+    labelId,
 }: SelectedFilesListProps) {
     // A scroll box only once the rows no longer fit: see lib/fileListScroll.ts.
-    const listClass = fileListScrolls(files.length)
-        ? 'space-y-3 max-h-[300px] overflow-y-auto pr-1 pb-1 custom-scrollbar'
+    const scrolls = fileListScrolls(files.length);
+    const listClass = scrolls
+        ? 'space-y-3 max-h-[300px] overflow-y-auto pr-1 pb-1 custom-scrollbar focus-visible:outline-2 focus-visible:outline-ice'
         : 'space-y-3 pb-1';
+    // Once Create seals the set no row has a Remove button, so a list that
+    // scrolls holds nothing that takes focus, and Safari gives a scroll box no
+    // Tab stop of its own (WCAG 2.1.1). The box is then a stop itself, a group
+    // named by the Files label; before Create, or when the rows fit, it is not.
+    const keyboardStop = filesLocked && scrolls;
     const marks = files.map((_, index) => sendRowMark({ index, currentFileIndex, progress, end: sendEnd }));
     // The page hands a new function on every render, which would render every
     // row again; the rows get one that never changes and calls the latest.
@@ -94,6 +103,9 @@ export function SelectedFilesList({
         <div
             ref={listRef}
             className={listClass}
+            tabIndex={keyboardStop ? 0 : undefined}
+            role={keyboardStop ? 'group' : undefined}
+            aria-labelledby={keyboardStop ? labelId : undefined}
             data-tips={tipsDismissed ? 'dismissed' : undefined}
             onMouseOver={onMouseOver}
         >

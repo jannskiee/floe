@@ -40,7 +40,10 @@ export default function SharePanel({code, link}: {code: string; link: string}) {
                         <Tooltip label="Copy code" align="end" className="shrink-0">
                             <button
                                 onClick={() => copy('code', code)}
-                                aria-label="Copy code"
+                                // The check is the only sign the copy worked,
+                                // and lucide hides it from screen readers, so
+                                // the name says it while the check shows.
+                                aria-label={copied === 'code' ? 'Copied' : 'Copy code'}
                                 className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200"
                             >
                                 {copied === 'code' ? <Check className="size-3.5 text-green-500"/> : <Copy className="size-3.5"/>}
@@ -56,7 +59,8 @@ export default function SharePanel({code, link}: {code: string; link: string}) {
                     <Tooltip label="Copy link" align="end" className="shrink-0">
                         <button
                             onClick={() => copy('link', link)}
-                            aria-label="Copy link"
+                            // Named Copied while its check shows, as Copy code.
+                            aria-label={copied === 'link' ? 'Copied' : 'Copy link'}
                             className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200"
                         >
                             {copied === 'link' ? <Check className="size-3.5 text-green-500"/> : <Copy className="size-3.5"/>}

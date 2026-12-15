@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -30,6 +31,24 @@ func filterFileArgs(args []string) []string {
 	return out
 }
 
+// resolveLaunchArgs prepends wd to each relative file argument from a second
+// launch without cleaning the path, so trailing "." and ".." stay intact for
+// transfer naming.
+func resolveLaunchArgs(wd string, args []string) []string {
+	if wd == "" {
+		return args
+	}
+	out := make([]string, len(args))
+	for i, arg := range args {
+		if arg == "" || strings.HasPrefix(arg, "-") || filepath.IsAbs(arg) || filepath.VolumeName(arg) != "" || os.IsPathSeparator(arg[0]) {
+			out[i] = arg
+			continue
+		}
+		out[i] = wd + string(filepath.Separator) + arg
+	}
+	return out
+}
+
 // closer is the one method CancelTransfer needs from the signaling client and
 // the peer connection. An interface so unit tests can register recorders.
 type closer interface{ Close() }
@@ -53,7 +72,8 @@ type App struct {
 	curConn   closer
 
 	// busy is true from beginTransfer until the owning goroutine's deferred
-	// clearTransfer; together with !cancelled it is the close guard's
+	// clearTransfer, or StartSend's own when its walk of the paths was refused
+	// or canceled; together with !cancelled it is the close guard's
 	// predicate. allowClose is the one-way "Close anyway" latch: once set,
 	// onBeforeClose can never again prevent quitting, no matter what any
 	// later transfer does.
@@ -227,7 +247,7 @@ func (a *App) shutdown(ctx context.Context) {
 // forward any file arguments (the Explorer context menu launches one process
 // per selected file; each lands here).
 func (a *App) onSecondInstanceLaunch(data options.SecondInstanceData) {
-	files := filterFileArgs(data.Args)
+	files := filterFileArgs(resolveLaunchArgs(data.WorkingDirectory, data.Args))
 	a.mu.Lock()
 	ctx := a.ctx
 	if ctx == nil {

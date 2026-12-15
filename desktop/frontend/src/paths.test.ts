@@ -6,6 +6,9 @@ import {baseName, displayCols, mergePaths, normPath, shortDropFolder, shortPath}
 // environment, where a module-level navigator.userAgent read would report Node
 // and silently test the POSIX branch only, on a Windows-first product.
 
+// Half a surrogate pair, which a cut by UTF-16 units can leave.
+const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 describe('baseName', () => {
     it('splits on either separator, because the Go side sends the host format', () => {
         expect(baseName('C:\\Users\\a\\report.pdf')).toBe('report.pdf');
@@ -108,6 +111,86 @@ describe('shortPath', () => {
             for (let max = 5; max <= 60; max++) expect(shortPath(p, max).length, `${p} at ${max}`).toBeLessThanOrEqual(max);
         }
     });
+
+    it('never leaves half a surrogate pair', () => {
+        const s = shortPath('Birthday party 🎂🎉🎈 photos and videos 2026-05-14.zip', 44);
+        expect(loneSurrogate.test(s), s).toBe(false);
+        expect(s.endsWith('2026-05-14.zip'), s).toBe(true);
+        expect(displayCols(s), s).toBeLessThanOrEqual(44);
+    });
+
+    it('measures a wide name in display columns', () => {
+        // 36 UTF-16 units, but 58 columns: two for each wide character.
+        const name = '株式会社サンプル_2026年度_第3四半期_売上報告書_最終版.xlsx';
+        const s = shortPath(name, 44);
+        expect(s).not.toBe(name);
+        expect(s.endsWith('.xlsx'), s).toBe(true);
+        expect(displayCols(s), s).toBeLessThanOrEqual(44);
+    });
+
+    it('keeps the root and last folders only when their columns fit', () => {
+        const s = shortPath(String.raw`C:\Users\tanaka\Downloads\Floe\株式会社サンプルの請求書と見積書 2026-10-08 1405`, 47);
+        expect(displayCols(s), s).toBeLessThanOrEqual(47);
+        expect(s.endsWith(' 2026-10-08 1405'), s).toBe(true);
+    });
+
+    it('keeps every flag, emoji sequence, skin tone, keycap and marked letter whole', () => {
+        const seg = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+        const clusters = (s: string) => Array.from(seg.segment(s), (g) => g.segment);
+        const labels = [
+            '🇯🇵🇺🇸🇫🇷🇩🇪🇮🇹🇪🇸🇬🇧🇨🇦🇧🇷🇲🇽'.repeat(2), // flags: two regional indicators each
+            '👨\u200D👩\u200D👧'.repeat(8), // family sequences joined by U+200D
+            '👍🏽'.repeat(12), // a skin tone modifier after its hand
+            '1️⃣2️⃣3️⃣'.repeat(8), // keycaps
+            'Cafe\u0301 re\u0301sume\u0301 de\u0301ja\u0300 vu encore'.repeat(2), // letters with combining accents
+            '\u1112\u1161\u11AB\u1100\u1173\u11AF'.repeat(6), // Hangul in conjoining jamo
+        ];
+        // At 44 a cut between code points happens to keep every flag and skin
+        // tone whole; at 45, a column wider, it splits one of each.
+        for (const max of [44, 45]) {
+            for (const label of labels) {
+                const name = `${label}.txt`;
+                const s = shortPath(name, max);
+                expect(s.endsWith('.txt'), s).toBe(true);
+                expect(displayCols(s), s).toBeLessThanOrEqual(max);
+                const at = s.indexOf('...');
+                expect(at, s).toBeGreaterThan(0);
+                const whole = clusters(name);
+                const head = clusters(s.slice(0, at));
+                const tail = clusters(s.slice(at + 3));
+                expect(head, s).toEqual(whole.slice(0, head.length));
+                expect(tail, s).toEqual(whole.slice(whole.length - tail.length));
+            }
+        }
+    });
+
+    it('is never wider than asked, whatever the path', () => {
+        const paths = [
+            String.raw`C:\Users\tanaka\Downloads\Floe\株式会社サンプルの請求書と見積書 2026-10-08 1405`,
+            'Birthday party 🎂🎉🎈 photos and videos 2026-05-14.zip',
+            String.raw`D:\사진\가족 여행\제주도 바다 사진 모음 2026-07-21 0930`,
+            `/home/a/${'写真'.repeat(20)}/${'👨\u200D👩\u200D👧'.repeat(10)}.txt`,
+            '見積書（株式会社サンプル）２０２６年１０月.pdf', // fullwidth parentheses and digits
+        ];
+        for (const p of paths) {
+            for (let max = 5; max <= 60; max++) {
+                const s = shortPath(p, max);
+                expect(displayCols(s), `${p} at ${max}`).toBeLessThanOrEqual(max);
+                expect(loneSurrogate.test(s), `${p} at ${max}`).toBe(false);
+            }
+        }
+    });
+
+    it('cuts an ASCII name as it always has, at every width', () => {
+        // Byte for byte as before: the start gets half the room, rounded down,
+        // and the end the rest.
+        const name = 'abcdefghijklmnopqrstuvwxyz'.repeat(3);
+        for (let max = 5; max <= 60; max++) {
+            const room = max - 3;
+            const was = `${name.slice(0, Math.floor(room / 2))}...${name.slice(name.length - Math.ceil(room / 2))}`;
+            expect(shortPath(name, max), `at ${max}`).toBe(was);
+        }
+    });
 });
 
 describe('displayCols (R5-11)', () => {
@@ -129,9 +212,6 @@ describe('displayCols (R5-11)', () => {
 });
 
 describe('shortDropFolder (R5-11)', () => {
-    // Half a surrogate pair, which a cut by UTF-16 units can leave.
-    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-
     it('returns a name that fits unchanged', () => {
         expect(shortDropFolder('Acme footage 2026-09-14 1405', 32)).toBe('Acme footage 2026-09-14 1405');
         expect(shortDropFolder('日本語 2026-10-08 1405 (2)', 32)).toBe('日本語 2026-10-08 1405 (2)');

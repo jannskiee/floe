@@ -111,3 +111,76 @@ test('Copy link keeps focus when the page has no clipboard API', async ({ page }
     await expect(copyLink).toBeFocused();
     expect(await focusRingShown(page)).toBe(true);
 });
+
+/** Makes a link by keyboard, which leaves focus on Copy link, and returns that
+ *  button held by an attribute, so it can be found whatever its name. */
+async function copyButton(page: Page) {
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles(FILE);
+    await createButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(shareLink(page)).toBeVisible({ timeout: 10_000 });
+    const copyLink = page.getByRole('button', { name: 'Copy link' });
+    await expect(copyLink).toBeFocused({ timeout: 2_000 });
+    await copyLink.evaluate((el) => el.setAttribute('data-e2e-copy', ''));
+    return page.locator('[data-e2e-copy]');
+}
+
+test('Copy link is named Copied while it shows Copied, then Copy link again', async ({ page }) => {
+    // The button's word turns to Copied for 2 s after a copy. Its name turns
+    // with it, so a screen reader hears what the button shows (WCAG 2.5.3,
+    // Label in Name), and nothing else on the page says it.
+    await page.addInitScript(() => {
+        const copied: string[] = [];
+        (window as unknown as { __copied: string[] }).__copied = copied;
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: async (text: string) => { copied.push(text); } },
+            configurable: true,
+        });
+    });
+    const button = await copyButton(page);
+    await expect(button).toHaveText('Copy');
+    await expect(button).toHaveAccessibleName('Copy link');
+
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveText('Copied');
+    await expect(button).toHaveAccessibleName('Copied');
+    await expect(page.getByText('Copied', { exact: true })).toHaveCount(1);
+    // No live region says it as well: the name is the one place. Counted
+    // once, while the word shows, since it goes by itself after 2 seconds.
+    expect(await page.locator('[aria-live], [role="status"], [role="alert"]').filter({ hasText: 'Copied' }).count()).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([
+        await shareLink(page).innerText(),
+    ]);
+
+    // Every word the button shows, with its aria-label at that moment (both
+    // read in one call, so no render falls between them), until it reads Copy
+    // again: the two change together.
+    const seen: string[] = [];
+    for (const start = Date.now(); Date.now() - start < 5_000; ) {
+        const now = await button.evaluate((el) => `${(el as HTMLElement).innerText} / ${el.getAttribute('aria-label')}`);
+        if (seen[seen.length - 1] !== now) seen.push(now);
+        if (now.startsWith('Copy /')) break;
+    }
+    expect(seen).toEqual(['Copied / Copied', 'Copy / Copy link']);
+    await expect(button).toHaveAccessibleName('Copy link');
+    await expect(button).toBeFocused();
+});
+
+test('Copy link keeps its name when the copy did not happen', async ({ page }) => {
+    // Both ways of copying refused: the button shows no Copied, so its name
+    // does not say it either.
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: () => Promise.reject(new Error('blocked')) },
+            configurable: true,
+        });
+        document.execCommand = () => false;
+    });
+    const button = await copyButton(page);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    await expect(button).toHaveText('Copy');
+    await expect(button).toHaveAccessibleName('Copy link');
+    await expect(button).toBeFocused();
+});

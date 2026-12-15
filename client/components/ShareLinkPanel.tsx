@@ -87,7 +87,10 @@ export function ShareLinkPanel({
                             ref={copyRef}
                             onClick={onCopy}
                             className="relative before:absolute before:-inset-y-2 before:-inset-x-1 w-20 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-400 hover:text-zinc-100 text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-ice"
-                            aria-label="Copy link"
+                            // Named by what it shows: while the word reads
+                            // Copied, so does the name (WCAG 2.2 SC 2.5.3,
+                            // Label in Name).
+                            aria-label={copied ? 'Copied' : 'Copy link'}
                         >
                             {copied ? (
                                 <>

@@ -15,7 +15,8 @@ import SharePanel from './SharePanel';
 const LINK = 'http://localhost:3000/#room=x';
 // The copy handler awaits the clipboard; two microtask turns let it finish.
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
-const check = (name: string) => screen.getByRole('button', {name}).querySelector('svg.lucide-check');
+// A copy button by its own name, or, while its check shows, by Copied.
+const check = (name: string) => (screen.queryByRole('button', {name}) ?? screen.getByRole('button', {name: 'Copied'})).querySelector('svg.lucide-check');
 
 describe('the copy marks', () => {
     beforeEach(() => { vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']}); });
@@ -94,5 +95,86 @@ describe('the QR button', () => {
         await user.click(hide);
         expect(screen.getByRole('button', {name: 'Show QR'}).getAttribute('aria-expanded')).toBe('false');
         expect(screen.queryByText('Scan to receive files')).toBeNull();
+    });
+});
+
+/**
+ * While a copy button shows its check, its name is Copied; once the check
+ * goes, it is Copy code or Copy link again. The check is the only sign that the
+ * copy worked, and a screen reader reads the name, not the icon. Only the
+ * button that copied changes, and nothing new is drawn: the button keeps its
+ * icon alone, and its tooltip keeps its words.
+ */
+describe('a copy button\'s name', () => {
+    beforeEach(() => { vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']}); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([
+        ['Copy link', 'Copy code'],
+        ['Copy code', 'Copy link'],
+    ])('%s reads Copied while its check shows, and %s keeps its name', async (name, other) => {
+        render(<SharePanel code="amber-otter-cloud" link={LINK}/>);
+        const button = screen.getByRole('button', {name});
+        const otherButton = screen.getByRole('button', {name: other});
+        act(() => button.focus());
+        fireEvent.click(button);
+        await flush();
+        expect(screen.getByRole('button', {name: 'Copied'})).toBe(button);
+        expect(document.activeElement).toBe(button);
+        expect(button.querySelector('svg.lucide-check')).not.toBeNull();
+        expect(screen.getByRole('button', {name: other})).toBe(otherButton);
+        expect(button.textContent).toBe('');
+        act(() => { vi.advanceTimersByTime(1499); });
+        expect(screen.getByRole('button', {name: 'Copied'})).toBe(button);
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(screen.queryByRole('button', {name: 'Copied'})).toBeNull();
+        expect(screen.getByRole('button', {name})).toBe(button);
+        expect(button.querySelector('svg.lucide-check')).toBeNull();
+    });
+
+    it('goes with the check to the button that copied last', async () => {
+        render(<SharePanel code="amber-otter-cloud" link={LINK}/>);
+        const code = screen.getByRole('button', {name: 'Copy code'});
+        const link = screen.getByRole('button', {name: 'Copy link'});
+        fireEvent.click(code);
+        await flush();
+        act(() => { vi.advanceTimersByTime(1000); });
+        fireEvent.click(link);
+        await flush();
+        expect(screen.getByRole('button', {name: 'Copied'})).toBe(link);
+        expect(screen.getByRole('button', {name: 'Copy code'})).toBe(code);
+        expect(code.querySelector('svg.lucide-check')).toBeNull();
+    });
+
+    it('stays as it was when the copy did not happen', async () => {
+        vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+        render(<SharePanel code="amber-otter-cloud" link={LINK}/>);
+        const link = screen.getByRole('button', {name: 'Copy link'});
+        fireEvent.click(link);
+        await flush();
+        expect(screen.queryByRole('button', {name: 'Copied'})).toBeNull();
+        expect(screen.getByRole('button', {name: 'Copy link'})).toBe(link);
+    });
+
+    it('leaves the tooltip\'s words as they are', async () => {
+        render(<SharePanel code="" link={LINK}/>);
+        const link = screen.getByRole('button', {name: 'Copy link'});
+        fireEvent.click(link);
+        await flush();
+        fireEvent.mouseEnter(link);
+        act(() => { vi.advanceTimersByTime(250); });
+        expect(screen.getByRole('button', {name: 'Copied'})).toBe(link);
+        expect(screen.getByRole('tooltip').textContent).toBe('Copy link');
+    });
+
+    it('says Copied nowhere else', async () => {
+        render(<SharePanel code="amber-otter-cloud" link={LINK}/>);
+        const link = screen.getByRole('button', {name: 'Copy link'});
+        fireEvent.click(link);
+        await flush();
+        expect(link.querySelector('svg.lucide-check')).not.toBeNull();
+        // No live region and no text: the button's name is the one place.
+        expect(document.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+        expect(screen.queryByText('Copied')).toBeNull();
     });
 });

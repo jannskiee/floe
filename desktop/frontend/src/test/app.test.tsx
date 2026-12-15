@@ -248,6 +248,107 @@ describe('the settings screen', () => {
 });
 
 /**
+ * Use default server clears a custom server, and its row goes with the
+ * address, so the button the keyboard pressed unmounts; when the server was
+ * what held Advanced open, Advanced closes too. Focus goes to the Server
+ * disclosure, which stays on screen and now names Floe's server, and only when
+ * it fell to the page.
+ */
+describe('focus after Use default server', () => {
+    const SERVER = 'http://localhost:3001';
+    const gear = () => screen.getByRole('button', {name: 'Settings'});
+    // The disclosure is named by its label and the summary under it.
+    const disclosure = () => screen.getByRole('button', {name: /^Server/});
+    const gone = () => waitFor(() => expect(screen.queryByRole('button', {name: 'Use default server'})).toBeNull());
+    // A few animation frames, so a focus move the click scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const onDisclosure = () => waitFor(() => {
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+        expect(document.activeElement).toBe(disclosure());
+    });
+    // Opens Settings with the gear and a custom server in effect: one saved
+    // before Floe started, which opens Advanced by itself, or one typed after
+    // opening Advanced by hand.
+    async function withServer(how: 'saved' | 'typed') {
+        if (how === 'saved') {
+            wails.go.GetSettings.mockImplementation(async () => ({
+                server: SERVER, web: '', hideIP: false, reportStats: true, noUpdateCheck: false, noToasts: false, silentToasts: false, migrated: true,
+            }));
+        }
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(gear());
+        if (how === 'typed') {
+            await user.click(disclosure());
+            await user.type(screen.getByLabelText('Server address'), SERVER);
+        }
+        const button = await screen.findByRole('button', {name: 'Use default server'});
+        expect(disclosure().getAttribute('aria-expanded')).toBe('true');
+        return {user, button};
+    }
+
+    it('Enter on Use default server with a saved server lands on the disclosure, which closes', async () => {
+        const {user, button} = await withServer('saved');
+        // Go has not answered the save yet: the move does not wait for it.
+        wails.go.SetSettings.mockImplementation(() => new Promise(() => {}));
+        act(() => button.focus());
+        await user.keyboard('{Enter}');
+        await gone();
+        await onDisclosure();
+        expect(disclosure().getAttribute('aria-expanded')).toBe('false');
+        expect(disclosure().textContent).toContain("Uses Floe's server unless you set your own");
+    });
+
+    it('a mouse click on Use default server with Advanced opened by hand lands on the disclosure, which stays open', async () => {
+        const {user, button} = await withServer('typed');
+        await user.click(button);
+        await gone();
+        await onDisclosure();
+        expect(disclosure().getAttribute('aria-expanded')).toBe('true');
+        expect(disclosure().textContent).toContain("Uses Floe's server unless you set your own");
+    });
+
+    it('a save Go refuses still leaves focus on a control, not on the page', async () => {
+        const {user, button} = await withServer('saved');
+        wails.go.SetSettings.mockRejectedValueOnce(new Error('disk full'));
+        act(() => button.focus());
+        await user.keyboard('{Enter}');
+        expect(await screen.findByText('Error: could not save settings. Error: disk full')).toBeTruthy();
+        await frames();
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+    });
+
+    it('a click on the gear keeps focus on the gear', async () => {
+        await withServer('saved');
+        await frames();
+        expect(document.activeElement).toBe(gear());
+    });
+
+    it("a click on Use default server that moves no focus, as a screen reader's can be, leaves focus in Server address", async () => {
+        const {button} = await withServer('typed');
+        const field = screen.getByLabelText('Server address');
+        expect(document.activeElement).toBe(field);
+        fireEvent.click(button);
+        await gone();
+        await frames();
+        expect(document.activeElement).toBe(field);
+    });
+
+    it('a control that takes focus before the next frame keeps it', async () => {
+        const {button} = await withServer('saved');
+        act(() => button.focus());
+        // Use default server and then, inside the frame the move waits for, a
+        // click on a switch.
+        fireEvent.click(button);
+        const hideIP = screen.getByRole('checkbox', {name: /^Hide my IP address/});
+        act(() => hideIP.focus());
+        await frames();
+        expect(document.activeElement).toBe(hideIP);
+    });
+});
+
+/**
  * Settings takes the whole window, so every way out of it (Back, Escape,
  * Ctrl+, again, Ctrl+H, files arriving) unmounts the control that had focus.
  * Focus goes back to the gear that opens Settings, as the Reset dialog hands
@@ -472,6 +573,230 @@ describe('focus entering Settings', () => {
         act(() => hideIP.focus());
         await frames();
         expect(document.activeElement).toBe(hideIP);
+    });
+});
+
+/**
+ * Ctrl+H (Cmd+Y on a Mac) and a click on History swap the card's body for
+ * History and back, so the control that had focus unmounts with it. Focus
+ * goes to the History button, which stays in the header both ways and says by
+ * its pressed state which one is showing, and only when it fell to the page:
+ * the button keeps the focus a click gave it, the Code field takes it itself,
+ * and the lockup keeps its own.
+ */
+describe('focus across History', () => {
+    const history = () => screen.getByRole('button', {name: 'History'});
+    const ROW = JSON.stringify([{kind: 'recv', names: ['a.txt'], count: 1, at: 1_700_000_000_000}]);
+    // A few animation frames, so a focus move the toggle scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const onHistory = () => waitFor(() => {
+        expect(document.activeElement, 'focus fell to the page').not.toBe(document.body);
+        expect(document.activeElement).toBe(history());
+    });
+    // Puts focus on the control `find` returns, then presses Ctrl+H.
+    async function ctrlHFrom(find: (user: ReturnType<typeof userEvent.setup>) => Promise<HTMLElement>) {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        const el = await find(user);
+        act(() => el.focus());
+        expect(document.activeElement).toBe(el);
+        await user.keyboard('{Control>}h{/Control}');
+        return user;
+    }
+
+    it('Ctrl+H from the Files tab lands on History', async () => {
+        await ctrlHFrom(async () => screen.getByRole('button', {name: 'Files', pressed: true}));
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await onHistory();
+        expect(history().getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it("Ctrl+H from History's Clear lands on History", async () => {
+        localStorage.setItem('floe:history', ROW);
+        await ctrlHFrom(async (u) => {
+            await u.click(history());
+            return screen.findByRole('button', {name: 'Clear'});
+        });
+        expect(await screen.findByRole('button', {name: 'Files', pressed: true})).toBeTruthy();
+        await onHistory();
+        expect(history().getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it("Ctrl+H from Receive's Browse lands on History", async () => {
+        await ctrlHFrom(async (u) => {
+            await u.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+            return screen.getByRole('button', {name: 'Browse'});
+        });
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await onHistory();
+    });
+
+    it("a click on History that moves no focus, as a screen reader's can be, lands on History", async () => {
+        mount();
+        await settled();
+        act(() => screen.getByRole('button', {name: 'Files', pressed: true}).focus());
+        fireEvent.click(history());
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await onHistory();
+    });
+
+    it('a click on History keeps focus on it', async () => {
+        localStorage.setItem('floe:history', ROW);
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(history());
+        expect(await screen.findByRole('button', {name: 'Clear'})).toBeTruthy();
+        await frames();
+        expect(document.activeElement).toBe(history());
+    });
+
+    it('a click on History and then on empty space moves nothing', async () => {
+        mount();
+        await settled();
+        // The mouse press puts focus on the button and its click shows
+        // History. A click on empty space then leaves focus on no control,
+        // before the next frame.
+        act(() => history().focus());
+        fireEvent.click(history());
+        act(() => history().blur());
+        expect(document.activeElement).toBe(document.body);
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await frames();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it("Ctrl+H from History's Clear back to Receive and then a click on empty space moves nothing", async () => {
+        localStorage.setItem('floe:history', ROW);
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.click(history());
+        const clear = await screen.findByRole('button', {name: 'Clear'});
+        act(() => clear.focus());
+        // Clear goes, and the Code or link field takes focus as it mounts. A
+        // click on empty space then leaves focus on no control, before the
+        // next frame.
+        fireEvent.keyDown(clear, {key: 'h', ctrlKey: true});
+        const field = screen.getByLabelText('Code or link');
+        expect(document.activeElement).toBe(field);
+        act(() => field.blur());
+        expect(document.activeElement).toBe(document.body);
+        await frames();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('Ctrl+H from the lockup leaves focus there', async () => {
+        await ctrlHFrom(async () => document.getElementById('floe-lockup')!);
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await frames();
+        expect(document.activeElement).toBe(document.getElementById('floe-lockup'));
+    });
+
+    it('Ctrl+H back to Receive leaves focus in the Code or link field, which takes it itself', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.click(history());
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        expect(document.activeElement).toBe(history());
+        await user.keyboard('{Control>}h{/Control}');
+        await frames();
+        expect(document.activeElement).toBe(screen.getByLabelText('Code or link'));
+    });
+
+    it('a control that takes focus before the next frame keeps it', async () => {
+        mount();
+        await settled();
+        act(() => screen.getByRole('button', {name: 'Files', pressed: true}).focus());
+        // Ctrl+H and then, inside the frame the move waits for, a click on
+        // the lockup.
+        fireEvent.keyDown(document.activeElement!, {key: 'h', ctrlKey: true});
+        expect(screen.getByText('No transfers yet')).toBeTruthy();
+        const lockup = document.getElementById('floe-lockup')!;
+        act(() => lockup.focus());
+        await frames();
+        expect(document.activeElement).toBe(lockup);
+    });
+
+    // Leaving Settings by Ctrl+H hands focus to the gear in the frame, and
+    // the move to History has to wait for that frame and come after it. The
+    // frames are held here, so a move made sooner shows.
+    it('Ctrl+H from a Settings switch moves nothing before the frame, then lands on the gear', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getByRole('button', {name: 'Settings'}));
+        const hideIP = await screen.findByRole('checkbox', {name: /^Hide my IP address/});
+        act(() => hideIP.focus());
+        const held: FrameRequestCallback[] = [];
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+        await user.keyboard('{Control>}h{/Control}');
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+        expect(document.activeElement, 'focus moved before the frame').toBe(document.body);
+        act(() => { for (const frame of held.splice(0)) frame(performance.now()); });
+        expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Settings'}));
+    });
+
+    // A clear puts focus on Undo, and Ctrl+H takes the bar away with it. The
+    // bar's own move sends focus to the lockup in its frame, whatever has
+    // focus by then, so the move to History has to come after that frame or
+    // focus stops on History on the way. The frames run one at a time here.
+    it('Ctrl+H from Undo lands on the lockup and never stops on History', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        await user.click(await screen.findByRole('button', {name: 'Clear 1 item'}));
+        const undo = await screen.findByRole('button', {name: 'Undo clearing 1 item'});
+        await waitFor(() => expect(document.activeElement).toBe(undo));
+        const held: FrameRequestCallback[] = [];
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+        await user.keyboard('{Control>}h{/Control}');
+        expect(await screen.findByText('No transfers yet')).toBeTruthy();
+        for (const frame of held.splice(0)) {
+            act(() => frame(performance.now()));
+            expect(document.activeElement, 'focus stopped on History').not.toBe(history());
+        }
+        expect(document.activeElement).toBe(document.getElementById('floe-lockup'));
+    });
+
+    // Ctrl+O drops focus to the page too, and that route is not this one's:
+    // nothing here may send it to History, even after a visit there.
+    it("Ctrl+O from Receive's Browse, after a visit to History, does not send focus to History", async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(history());
+        await user.click(history());
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        const browse = screen.getByRole('button', {name: 'Browse'});
+        act(() => browse.focus());
+        await user.keyboard('{Control>}o{/Control}');
+        await waitFor(() => expect(wails.go.SelectFiles).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('button', {name: 'Files', pressed: true})).toBeTruthy();
+        await frames();
+        expect(document.activeElement).not.toBe(history());
+    });
+
+    // So do files that arrive while History has focus (a drop, or files
+    // handed to a second launch): they send nothing to History either.
+    it("files that arrive while History's Clear has focus do not send it to History", async () => {
+        localStorage.setItem('floe:history', ROW);
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(history());
+        const clear = await screen.findByRole('button', {name: 'Clear'});
+        act(() => clear.focus());
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        expect(await screen.findByRole('button', {name: 'Send 1 item'})).toBeTruthy();
+        await frames();
+        expect(document.activeElement).not.toBe(history());
     });
 });
 
@@ -1626,7 +1951,7 @@ describe('a request link pasted into CODE', () => {
 
     it('request link pasted into CODE shows the sentence and never calls ReceiveByCode', async () => {
         await paste(link);
-        expect(await screen.findByText(cp2)).toBeTruthy();
+        expect(await screen.findByText(cp2, shown)).toBeTruthy();
         expect(screen.getByRole('button', {name: 'Open in browser'})).toBeTruthy();
         expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
         // Nothing was started, so there is nothing to cancel.
@@ -1635,7 +1960,7 @@ describe('a request link pasted into CODE', () => {
 
     it('a floe.one request link and a drop link show the same sentence, and editing clears it', async () => {
         await paste(`https://floe.one/r/Xk3p9Q0aB1c#${room}`);
-        expect(await screen.findByText(cp2)).toBeTruthy();
+        expect(await screen.findByText(cp2, shown)).toBeTruthy();
         expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
 
         // A drop link too, and Enter in the field takes the same path.
@@ -1643,7 +1968,7 @@ describe('a request link pasted into CODE', () => {
         await userEvent.clear(field);
         expect(screen.queryByText(cp2)).toBeNull(); // editing clears it
         await userEvent.type(field, 'https://floe.one/drop/aBcD1234{Enter}');
-        expect(await screen.findByText(cp2)).toBeTruthy();
+        expect(await screen.findByText(cp2, shown)).toBeTruthy();
         expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
     });
 
@@ -1689,6 +2014,90 @@ describe('a request link pasted into CODE', () => {
         await paste('amber-otter-cloud');
         await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledWith('amber-otter-cloud', '', false, true));
         expect(screen.queryByText(cp2)).toBeNull();
+    });
+
+    // A screen reader hears the sentence. Focus stays in the field (#1055), so
+    // the words have to come from a live region, and a region speaks only a
+    // change: one waits in the DOM, empty, takes the words as they show and
+    // lets them go when the field is edited. A status region, polite, as the
+    // app's others are: nothing went wrong.
+    const regions = () => new Map(
+        [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map((e) => [e, (e.textContent || '').trim()])
+    );
+    function announced(before: Map<Element, string>) {
+        const hit = [...regions()].filter(([, text]) => text === cp2).map(([e]) => e);
+        expect(hit, `one live region says "${cp2}"`).toHaveLength(1);
+        expect(before.has(hit[0]), 'it was in the DOM before Enter').toBe(true);
+        expect(before.get(hit[0]), 'it was empty before Enter').toBe('');
+        expect(hit[0].getAttribute('role')).toBe('status');
+        expect(hit[0].getAttribute('aria-live')).toBe('polite');
+        return hit[0];
+    }
+    // A few animation frames, so a focus move the Enter scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+
+    it('a screen reader hears the sentence, each time, from a live region that waited for it', async () => {
+        // An update is waiting and a send has finished, so their spans hold
+        // their own sentences the whole time.
+        wails.go.GetVersion.mockImplementation(async () => 'desktop-v0.3.0');
+        wails.go.CheckForUpdate.mockImplementation(async () => ({version: 'desktop-v0.3.1'}));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        act(() => { wails.emit('send:done'); });
+        await user.click(receiveTab());
+        expect([...regions().values()]).toEqual(expect.arrayContaining(['Update available: Floe 0.3.1. See Settings.', 'Sent 1 item']));
+        const field = screen.getByPlaceholderText('amber-otter-cloud');
+        // Twice, each time with a different edit after it: one character
+        // deleted, then the whole field cleared.
+        for (const edit of ['{Backspace}', 'clear']) {
+            await user.clear(field);
+            await user.type(field, link);
+            const before = regions();
+            await user.keyboard('{Enter}');
+            expect(await screen.findByRole('button', {name: 'Open in browser'})).toBeTruthy();
+            const region = announced(before);
+            await frames();
+            expect(document.activeElement, 'focus stays in the field').toBe(field);
+            // An edit takes the sentence away, from the region too.
+            if (edit === 'clear') await user.clear(field);
+            else await user.keyboard(edit);
+            expect(screen.queryByText(cp2, shown)).toBeNull();
+            expect(region.textContent, `emptied by ${edit}`).toBe('');
+        }
+        expect(wails.go.ReceiveByCode).not.toHaveBeenCalled();
+    });
+
+    it('the sentence has a live region of its own, and the others keep their words', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        // An undo offer stands: a file staged, then cleared.
+        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
+        await user.click(await screen.findByRole('button', {name: 'Clear 1 item'}));
+        await user.click(receiveTab());
+        // A request link has started waiting: the owner pastes their own.
+        const lane = {...offSnapshot, gen: 1, link, expiresAt: Date.now() + 3600_000};
+        act(() => { wails.emit('request:state', {...lane, seq: 1, state: 'making'}); });
+        act(() => { wails.emit('request:state', {...lane, seq: 2, state: 'waiting'}); });
+        // A receive by code has finished.
+        const field = screen.getByPlaceholderText('amber-otter-cloud');
+        await user.type(field, 'amber-otter-cloud{Enter}');
+        expect(await screen.findByText('Saved to C:\\Users\\test\\Downloads', shown)).toBeTruthy();
+        await user.clear(field);
+        await user.type(field, link);
+        const before = regions();
+        expect([...before.values()]).toEqual(expect.arrayContaining(['Cleared 1 item. Press Control Z to undo.', 'Waiting for files', 'Saved to C:\\Users\\test\\Downloads']));
+        // Enter on Receive this time, not in the field: it says the same.
+        act(() => receiveAction().focus());
+        await user.keyboard('{Enter}');
+        expect(await screen.findByRole('button', {name: 'Open in browser'})).toBeTruthy();
+        const region = announced(before);
+        for (const [e, text] of before) {
+            if (e !== region) expect(regions().get(e), 'another region kept its words').toBe(text);
+        }
     });
 });
 
@@ -3685,5 +4094,149 @@ describe('the completion announcement', () => {
         const during = regions();
         await act(async () => { finish('C:\\dl'); });
         await waitFor(() => announced(during, 'Saved to C:\\dl'));
+    });
+});
+
+/**
+ * The title bar's lockup is Start over, and the safe answer of each dialog
+ * (Close Floe?'s Keep open, Start over?'s Keep going) hands focus to it in the
+ * next frame. The Enter that pressed that answer may still be held: its
+ * repeats land on the lockup and must not press Start over, which would
+ * cancel the transfer the person just chose to keep, or clear the screen
+ * behind an open request link. A first press still does.
+ */
+describe('a held Enter on the lockup', () => {
+    const FILE = 'C:\\Users\\test\\a.txt';
+    const CODE = 'olive-tiger-castle';
+    const LINK = 'http://localhost:3000/r/Xk3p9Q0aB1c#6f1c2b9e-4a5d-4c3b-9f7e-2d1a0b9c8e7f';
+    // A few animation frames, so a focus move a dialog scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const lockup = () => document.getElementById('floe-lockup')!;
+    // The Receive tab's action slot, one button that reads Receive or Cancel.
+    const slot = () => screen.getAllByRole('button', {name: /^(Receive|Cancel)$/}).find((b) => b.className.includes('w-full'))!;
+    // Enter held as a keyboard holds it: a first keydown, then repeats, which
+    // user-event marks repeat: true, 50 ms apart, so the frame that moves
+    // focus to the lockup runs before the first repeat.
+    const holdEnter = () => userEvent.setup({delay: 50}).keyboard('{Enter>4}');
+
+    // A code receive still on Connecting...: no bytes yet, so Start over
+    // would not ask first. Returns a check that the receive still runs.
+    async function receiving() {
+        wails.go.ReceiveByCode.mockImplementation(() => new Promise<string>(() => {}));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.type(await screen.findByPlaceholderText('amber-otter-cloud'), 'amber-otter-cloud');
+        await user.click(slot());
+        await waitFor(() => expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1));
+        expect(slot().textContent?.trim()).toBe('Cancel');
+        return () => {
+            expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1);
+            expect(slot().textContent?.trim()).toBe('Cancel');
+            expect(screen.getByText('Connecting...')).toBeTruthy();
+        };
+    }
+    // A send waiting for its receiver: the code is out, no bytes yet, so
+    // Start over would not ask first. Returns a check that the send still runs.
+    async function waiting() {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [FILE]); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(1));
+        act(() => { wails.emit('send:code', {code: CODE, link: 'http://localhost:3000/#room=x'}); });
+        expect(await screen.findByText(CODE)).toBeTruthy();
+        return () => {
+            expect(wails.go.StartSend).toHaveBeenCalledTimes(1);
+            expect(screen.getByText(CODE)).toBeTruthy();
+            expect(screen.getByText('Waiting for the receiver')).toBeTruthy();
+            expect(document.getElementById('floe-send-cancel')).not.toBeNull();
+        };
+    }
+    // A request link open with nothing else running, after a receive by code
+    // finished: Close Floe? asks about the link, and Start over would not ask
+    // first. Returns a check that the finished receive's row is still there.
+    async function linkOpen() {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await user.type(await screen.findByPlaceholderText('amber-otter-cloud'), 'amber-otter-cloud');
+        await user.click(slot());
+        expect(await screen.findByRole('button', {name: 'Show in folder'})).toBeTruthy();
+        act(() => { wails.emit('request:state', {...offSnapshot, state: 'waiting', gen: 1, seq: 1, link: LINK, expiresAt: Date.now() + 3600_000}); });
+        return () => {
+            expect(wails.go.ReceiveByCode).toHaveBeenCalledTimes(1);
+            expect(screen.getByRole('button', {name: 'Show in folder'})).toBeTruthy();
+        };
+    }
+
+    it.each([
+        ['a code receive still connecting', receiving],
+        ['a send waiting for its receiver', waiting],
+        ['an open request link and a finished receive', linkOpen],
+    ] as const)('Keep open held over %s leaves it as it was', async (_, start) => {
+        const asItWas = await start();
+        act(() => { wails.emit('close:blocked'); });
+        const dialog = await screen.findByRole('dialog');
+        expect(document.activeElement).toBe(within(dialog).getByRole('button', {name: 'Keep open'}));
+        await holdEnter();
+        await frames();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(lockup());
+        expect(wails.go.CancelTransfer).not.toHaveBeenCalled();
+        asItWas();
+    });
+
+    it('Keep going held on Start over? does not raise it again', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        act(() => { wails.emit('files:open', [FILE]); });
+        await user.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        await waitFor(() => expect(wails.go.StartSend).toHaveBeenCalledTimes(1));
+        act(() => { wails.emit('send:progress', {fileName: 'a.txt', fileIndex: 1, fileCount: 1, fileBytes: 10, fileSize: 100, totalBytes: 10, grandTotal: 100, savedName: ''}); });
+        // Bytes are moving, so Start over asks first, with focus on Keep going.
+        await user.click(lockup());
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Starting over cancels the transfer')).toBeTruthy();
+        expect(document.activeElement).toBe(within(dialog).getByRole('button', {name: 'Keep going'}));
+        await holdEnter();
+        await frames();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(lockup());
+        expect(wails.go.CancelTransfer).not.toHaveBeenCalled();
+        expect(document.getElementById('floe-send-cancel')).not.toBeNull();
+    });
+
+    it('a first Enter on the lockup still starts over', async () => {
+        await receiving();
+        act(() => lockup().focus());
+        await userEvent.setup().keyboard('{Enter}');
+        await waitFor(() => expect(wails.go.CancelTransfer).toHaveBeenCalledTimes(1));
+        expect(slot().textContent?.trim()).toBe('Receive');
+        expect(screen.queryByText('Connecting...')).toBeNull();
+    });
+
+    it('refuses only a repeated key', async () => {
+        mount();
+        await settled();
+        expect(fireEvent.keyDown(lockup(), {key: 'Enter', repeat: true})).toBe(false);
+        expect(fireEvent.keyDown(lockup(), {key: 'Enter'})).toBe(true);
+        // Only the lockup: a repeat on another control, Minimize beside it in
+        // the title bar or the Receive tab, still goes through.
+        expect(fireEvent.keyDown(screen.getByRole('button', {name: 'Minimize'}), {key: 'Enter', repeat: true})).toBe(true);
+        expect(fireEvent.keyDown(screen.getAllByRole('button', {name: 'Receive'})[0], {key: 'Enter', repeat: true})).toBe(true);
+    });
+
+    it('lockup ignores a repeated Enter and accepts a first press', async () => {
+        mount();
+        await settled();
+        const lockup = document.getElementById('floe-lockup')!;
+        act(() => lockup.focus());
+        expect(fireEvent.keyDown(lockup, {key: 'Enter', repeat: true})).toBe(false);
+        expect(fireEvent.keyDown(lockup, {key: 'Enter'})).toBe(true);
     });
 });

@@ -299,7 +299,7 @@ describe('URLs the worker must leave alone', () => {
         // The pinned tracker sits outside /_next/static on purpose: the worker
         // never answers for it, so a planted copy could never be served, and
         // the browser's integrity check has the only word on its bytes.
-        ['the pinned Umami copy', `${ORIGIN}/vendor/umami-8104cfaf.js`],
+        ['the pinned Umami copy', `${ORIGIN}/vendor/umami-417a0b92.js`],
         ['another host entirely', 'https://api.floe.one/api/turn-credentials'],
         ['build output on another host', 'https://cdn.example.com/_next/static/chunks/a.js'],
     ];
