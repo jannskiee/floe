@@ -8,7 +8,7 @@
     --breakpoint-xs: 30rem;
     /* Glacial accent for the landing sections below the hero (a floe is a sheet of ice) */
     --color-ice: oklch(0.87 0.05 220);
-    --animate-blink: blink 1.1s step-end infinite;
+    --animate-blink: blink 1.1s step-end 4;
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --font-sans: var(--font-geist-sans);
@@ -147,7 +147,9 @@
     }
 }
 
-/* Terminal cursor blink for the CLI demo (paired with --animate-blink in @theme) */
+/* Terminal cursor blink for the CLI demo (paired with --animate-blink in @theme).
+   It blinks four times, 4.4 s in all, and then stays lit: blinking that starts by
+   itself and lasts more than five seconds needs a way to stop it (WCAG 2.2.2). */
 @keyframes blink {
     50% {
         opacity: 0;
