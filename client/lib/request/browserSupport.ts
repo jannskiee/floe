@@ -64,10 +64,23 @@ function chromeAndroidMajor(userAgent: string): number | null {
  *  brand in the user agent does not matter.
  *
  *  An iOS device whose version cannot be read returns 0.0, which sorts below
- *  every threshold: unknown means hide. iPadOS in desktop mode says Macintosh
- *  and is not detectable here at all, which is a known gap rather than a
- *  decision. */
-function iosVersion(userAgent: string): { major: number; minor: number } | null {
+ *  every threshold: unknown means hide.
+ *
+ *  Safari on an iPad asks for desktop sites by default, and its user agent
+ *  then names a Mac. A Mac reports no touch points and Chrome's touch
+ *  emulation one, so a user agent that names a Mac is an iPad only with more
+ *  than one, the rule isIosDevice in lib/receiveSummary.ts uses. WebKit writes
+ *  a fixed "Mac OS X 10_15_7" there, so the version is the one in the Version
+ *  token, which is the system's only in Safari. Safari asks for desktop sites
+ *  from iPadOS 13, so a Version below 13 is some other browser's constant
+ *  (Chrome sends 11.1.1 on any iPadOS). That, or no Version at all, returns
+ *  null: here unknown keeps the button, which works there from iPadOS 18.4. */
+function iosVersion(userAgent: string, maxTouchPoints: number): { major: number; minor: number } | null {
+    if (/\bMacintosh\b/.test(userAgent) && maxTouchPoints > 1) {
+        const safari = /\bVersion\/(\d+)(?:\.(\d+))?/.exec(userAgent);
+        if (!safari || Number(safari[1]) < 13) return null;
+        return { major: Number(safari[1]), minor: Number(safari[2] ?? 0) };
+    }
     if (!/\b(iPhone|iPad|iPod)\b/.test(userAgent)) return null;
     // "CPU iPhone OS 18_3 like Mac OS X" and the iPad form "CPU OS 18_3".
     const os = /\bOS (\d+)(?:[._](\d+))?/.exec(userAgent);
@@ -89,7 +102,9 @@ function iosVersion(userAgent: string): { major: number; minor: number } | null 
  *   visitor open the picker and then offer only files, and 131 crashes when a
  *   directory is selected. Nothing in the DOM distinguishes those from a working
  *   implementation.
- * - iOS below 18.4: the property is present and setting it has no effect.
+ * - iOS below 18.4: the property is present and setting it has no effect. An iPad
+ *   that asks for desktop sites names a Mac, and its touch points tell the two
+ *   apart.
  *
  * Hiding the button is the whole remedy. The dropzone still takes a dragged
  * folder on any browser with the entries API, and C-30 names zipping as the
@@ -97,14 +112,15 @@ function iosVersion(userAgent: string): { major: number; minor: number } | null 
  */
 export function canPickFolders(
     win: SupportWindow | undefined | null,
-    userAgent: string
+    userAgent: string,
+    maxTouchPoints = 0
 ): boolean {
     if (!prototypeHas(win?.HTMLInputElement, 'webkitdirectory')) return false;
 
     const chromeAndroid = chromeAndroidMajor(userAgent);
     if (chromeAndroid !== null && chromeAndroid < 132) return false;
 
-    const ios = iosVersion(userAgent);
+    const ios = iosVersion(userAgent, maxTouchPoints);
     if (ios && (ios.major < 18 || (ios.major === 18 && ios.minor < 4))) return false;
 
     return true;
