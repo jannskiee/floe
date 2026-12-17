@@ -772,7 +772,7 @@ export function RequestVisitor({ reportAddress }: { reportAddress: string | null
         if (lost) controller.dispatch({ type: 'RESTORE_LOST', arrived: lost.arrived, total: lost.total });
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setEnv({
-            canPickFolders: canPickFolders(window, navigator.userAgent),
+            canPickFolders: canPickFolders(window, navigator.userAgent, navigator.maxTouchPoints),
             coarsePointer: isCoarsePointer(window),
         });
         const onHash = () => controller.hashChanged(window);
