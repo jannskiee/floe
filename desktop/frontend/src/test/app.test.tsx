@@ -1880,6 +1880,199 @@ describe('Settings > Hide my IP address and Contribute to global stats', () => {
     });
 });
 
+// Test asks Go about the address in Server address, and a check can take a
+// while: 6 seconds for each HTTP stage, up to 45 for the realtime one. Its
+// answer is about the address asked, so it shows only while the field still
+// holds that address, and an address typed meanwhile can be tested at once.
+// An edit empties the line until the next Test, as it always has, unless it
+// ends on an address whose check still runs: that check's answer shows.
+describe('Settings > Test', () => {
+    const OLD = 'https://old.example.com';
+    const NEW = 'https://new.example.com';
+    const CONNECTED = {ok: true, message: 'Connected', relayAvailable: true};
+    const NOT_FLOE = {ok: false, message: "That address isn't a Floe server", relayAvailable: false};
+    type Answer = typeof CONNECTED;
+    type User = ReturnType<typeof userEvent.setup>;
+    const field = () => screen.getByLabelText('Server address') as HTMLInputElement;
+    const testButton = () => screen.getByRole('button', {name: /^Test(ing)?$/});
+    const line = (text: string) => screen.queryByText(text);
+    // The checks Go was asked for, in order, each settled when a test says:
+    // answered, or the call itself refused, which is what the catch in
+    // testServer is there for.
+    let checks: {addr: string; answer: (r: Answer) => void; refuse: (e: string) => void}[] = [];
+    const answer = (n: number, r: Answer) => act(async () => { checks[n].answer(r); });
+    const refuse = (n: number) => act(async () => { checks[n].refuse('the call failed'); });
+    const settle: [string, (n: number) => Promise<void>, string][] = [
+        ['passes', (n) => answer(n, CONNECTED), 'Connected'],
+        ['fails', (n) => answer(n, NOT_FLOE), "Error: That address isn't a Floe server"],
+        ['cannot run', refuse, 'Error: the call failed'],
+    ];
+
+    // Opens Settings with an address saved, which opens Advanced by itself.
+    async function openSettings(saved = OLD) {
+        checks = [];
+        wails.go.TestServer.mockImplementation((addr: string) => new Promise((resolve, reject) => { checks.push({addr, answer: resolve, refuse: reject}); }));
+        wails.go.GetSettings.mockImplementation(async () => ({
+            server: saved, web: '', hideIP: false, reportStats: true, noUpdateCheck: false, noToasts: false, silentToasts: false, migrated: true,
+        }));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getByRole('button', {name: 'Settings'}));
+        await waitFor(() => expect(field().value).toBe(saved));
+        return user;
+    }
+    // Clicks Test and waits for check number n to reach Go.
+    async function clickTest(user: User, n: number) {
+        await user.click(testButton());
+        await waitFor(() => expect(checks, 'the checks Go was asked for').toHaveLength(n));
+    }
+    // Puts another address in the field: cleared, then pasted, which is an
+    // edit as typing is, and quicker.
+    async function retype(user: User, addr: string) {
+        expect(field().disabled, 'Server address disabled').toBe(false);
+        await user.clear(field());
+        await user.paste(addr);
+        expect(field().value, 'the address typed').toBe(addr);
+    }
+
+    it.each(settle)('an address typed while the old one is checked shows nothing when that check %s', async (_how, end, text) => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        expect(line('Checking the server...'), 'the line while the old address is checked').not.toBeNull();
+        await retype(user, NEW);
+        // An edit empties the line, as it always has.
+        expect(line('Checking the server...'), 'the line after the edit').toBeNull();
+        await end(0);
+        expect(line(text), 'the answer about the old address').toBeNull();
+    });
+
+    it('an address typed while the old one is checked can be tested at once, and only its answer shows', async () => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        await retype(user, NEW);
+        expect(testButton().textContent, 'the button for the new address').toBe('Test');
+        expect(testButton().getAttribute('aria-disabled'), 'aria-disabled for the new address').toBe('false');
+        expect(document.querySelector('.animate-spin'), 'the spinner for the new address').toBeNull();
+        await clickTest(user, 2);
+        expect(checks[1].addr, 'the address the second check asks about').toBe(NEW);
+        expect(line('Checking the server...'), 'the line while the new address is checked').not.toBeNull();
+        // The old answer changes nothing.
+        await answer(0, CONNECTED);
+        expect(testButton().textContent, 'the button while the new address is checked').toBe('Testing');
+        expect(line('Checking the server...'), 'the line while the new address is checked').not.toBeNull();
+        await answer(1, NOT_FLOE);
+        expect(line("Error: That address isn't a Floe server"), 'the answer about the new address').not.toBeNull();
+        expect(testButton().textContent, 'the button once that answer is in').toBe('Test');
+    });
+
+    it.each([
+        ['Use default server', async (user: User) => { await user.click(screen.getByRole('button', {name: 'Use default server'})); }],
+        ['Reset all settings', async (user: User) => {
+            await user.click(screen.getByRole('button', {name: 'Reset'}));
+            await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Reset all settings'}));
+        }],
+    ])('%s while the old address is checked: its answer shows nothing', async (_way, empty) => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        await empty(user);
+        await waitFor(() => expect(line('Checking the server...'), 'the line once the address is gone').toBeNull());
+        await answer(0, CONNECTED);
+        expect(line('Connected'), 'the answer about the old address').toBeNull();
+    });
+
+    // The new check can answer first: an old address that answers /health and
+    // then leaves /ws hanging keeps its check going for up to 45 seconds.
+    it('a new address whose check answers before the old one gets its answer, and Test back, at once', async () => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        await retype(user, NEW);
+        expect(testButton().textContent, 'the button for the new address').toBe('Test');
+        await clickTest(user, 2);
+        await answer(1, CONNECTED);
+        expect(line('Connected'), 'the answer about the new address').not.toBeNull();
+        expect(testButton().textContent, 'the button once that answer is in').toBe('Test');
+        // The old answer, last, changes nothing.
+        await answer(0, NOT_FLOE);
+        expect(line("Error: That address isn't a Floe server"), 'the answer about the old address').toBeNull();
+        expect(line('Connected'), 'the answer about the new address').not.toBeNull();
+    });
+
+    // Test saves the settings before it asks Go, and a slow disk can make that
+    // take a while: Go is asked about the address Test was clicked for, the
+    // one its answer is shown for.
+    it('an address typed while Test saves the settings is not the one Go is asked about', async () => {
+        const user = await openSettings();
+        const saves: (() => void)[] = [];
+        wails.go.SetSettings.mockImplementation(() => new Promise<void>((resolve) => { saves.push(resolve); }));
+        await user.click(testButton());
+        await retype(user, NEW);
+        await act(async () => { saves.forEach((save) => save()); });
+        await waitFor(() => expect(checks, 'the checks Go was asked for').toHaveLength(1));
+        expect(checks[0].addr, 'the address asked').toBe(OLD);
+    });
+
+    it('the old address, typed again once its answer is in, can be tested again', async () => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        await retype(user, NEW);
+        await answer(0, CONNECTED);
+        await retype(user, OLD);
+        expect(testButton().textContent, 'the button for the old address typed again').toBe('Test');
+        await clickTest(user, 2);
+        expect(checks[1].addr, 'the address the second check asks about').toBe(OLD);
+        await answer(1, CONNECTED);
+        expect(line('Connected'), 'its answer').not.toBeNull();
+    });
+
+    // Use default server empties the field, and the old address typed back is
+    // the one still being checked.
+    it('the old address, typed back after Use default server while its check runs, reads Testing and gets its answer', async () => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        await user.click(screen.getByRole('button', {name: 'Use default server'}));
+        await retype(user, OLD);
+        expect(testButton().textContent, 'the button for the old address typed back').toBe('Testing');
+        await answer(0, CONNECTED);
+        expect(line('Connected'), 'its answer').not.toBeNull();
+        expect(testButton().textContent, 'the button once its answer is in').toBe('Test');
+    });
+
+    it.each(settle)('an address left as it is gets its answer when the check %s, and Test is back', async (_how, end, text) => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        expect(checks[0].addr, 'the address asked').toBe(OLD);
+        expect(testButton().textContent, 'the button while it is checked').toBe('Testing');
+        expect(testButton().getAttribute('aria-disabled'), 'aria-disabled while it is checked').toBe('true');
+        await end(0);
+        expect(line(text), 'its answer').not.toBeNull();
+        expect(testButton().textContent, 'the button once its answer is in').toBe('Test');
+        expect(testButton().getAttribute('aria-disabled'), 'aria-disabled once its answer is in').toBe('false');
+    });
+
+    it('a saved address with a space at its end still gets its answer', async () => {
+        const user = await openSettings(OLD + ' ');
+        await clickTest(user, 1);
+        expect(checks[0].addr, 'the address asked, trimmed').toBe(OLD);
+        expect(testButton().textContent, 'the button while it is checked').toBe('Testing');
+        await answer(0, CONNECTED);
+        expect(line('Connected'), 'its answer').not.toBeNull();
+        expect(testButton().textContent, 'the button once its answer is in').toBe('Test');
+    });
+
+    // Guarded rather than disabled: a disabled button would drop focus to the
+    // page for as long as the check runs.
+    it('a second click on Test for the same address starts no second check, and Test keeps focus', async () => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        await user.click(testButton());
+        await act(async () => { await Promise.resolve(); });
+        expect(wails.go.TestServer, 'the checks Go was asked for').toHaveBeenCalledTimes(1);
+        expect(document.activeElement, 'the control with focus').toBe(testButton());
+        expect(testButton().hasAttribute('disabled'), 'a disabled attribute on Test').toBe(false);
+    });
+});
+
 // What each picker stages or fills, through its own binding (SelectFiles,
 // SelectFolder). The drop zone's Files button shares its name with the Send
 // tab's Files choice, so the two zone buttons are found inside the zone.

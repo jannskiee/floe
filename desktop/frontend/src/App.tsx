@@ -224,7 +224,11 @@ function App() {
     const [serverAddr, setServerAddr] = useState('');
     const [webAddr, setWebAddr] = useState('');
     const [testStatus, setTestStatus] = useState('');
-    const [testing, setTesting] = useState(false);
+    // Each address has its own probe. Keep the pending set in a ref for the
+    // click guard and async completions, and render a snapshot of it.
+    const pendingServerChecks = useRef(new Set<string>());
+    const [checkingServers, setCheckingServers] = useState<ReadonlySet<string>>(() => new Set<string>());
+    const testing = checkingServers.has(serverAddr.trim());
     // Transient label flip on the About Copy button.
     const {copied: aboutCopied, copyText} = useCopied<true>();
 
@@ -494,7 +498,10 @@ function App() {
     //
     // It resolves true once Go has saved the record and false when Go refused it
     // (the status line then says so). It never rejects.
-    function saveSettings(next?: {hideIP?: boolean; reportStats?: boolean}): Promise<boolean> {
+    function saveSettings(
+        next?: {hideIP?: boolean; reportStats?: boolean},
+        showError = () => true,
+    ): Promise<boolean> {
         return SetSettings(
             serverAddrRef.current.trim(),
             webAddrRef.current.trim(),
@@ -502,7 +509,10 @@ function App() {
             next?.reportStats ?? reportStatsRef.current,
         ).then(
             () => true,
-            (e) => { setTestStatus('Error: could not save settings. ' + e); return false; },
+            (e) => {
+                if (showError()) setTestStatus('Error: could not save settings. ' + e);
+                return false;
+            },
         );
     }
 
@@ -534,20 +544,28 @@ function App() {
     // cross-origin requests, so the frontend cannot reach a server itself.
     async function testServer() {
         // Guarded rather than disabled. A disabled button loses focus to <body>,
-        // and this probe runs three stages at six seconds each, so a keyboard user
-        // could be stranded for eighteen seconds. The button stays focusable and
-        // reports aria-disabled instead.
-        if (testing) return;
-        setTesting(true);
-        setTestStatus('Checking the server...');
+        // and this probe runs three stages, two of up to six seconds and one of up
+        // to forty-five, so a keyboard user could be stranded for nearly a minute.
+        // The button stays focusable and reports aria-disabled instead.
+        const address = serverAddrRef.current.trim();
+        if (pendingServerChecks.current.has(address)) return;
+        pendingServerChecks.current.add(address);
+        setCheckingServers(new Set(pendingServerChecks.current));
+        setTestStatus('');
+        // Capture the address before the save; the user can edit the field or
+        // start a different check while either Go call is still in flight.
+        const isCurrentAddress = () => serverAddrRef.current.trim() === address;
         try {
-            await saveSettings();
-            const r = await TestServer(serverAddrRef.current.trim());
-            setTestStatus(r.ok ? (r.message || 'Connected') : 'Error: ' + r.message);
+            await saveSettings(undefined, isCurrentAddress);
+            const r = await TestServer(address);
+            if (isCurrentAddress()) {
+                setTestStatus(r.ok ? (r.message || 'Connected') : 'Error: ' + r.message);
+            }
         } catch (e) {
-            setTestStatus('Error: ' + e);
+            if (isCurrentAddress()) setTestStatus('Error: ' + e);
         } finally {
-            setTesting(false);
+            pendingServerChecks.current.delete(address);
+            setCheckingServers(new Set(pendingServerChecks.current));
         }
     }
 
@@ -2495,7 +2513,7 @@ function App() {
                                         and collapsing mid-probe would discard a result the user is
                                         waiting for. */}
                                     <div className="px-3.5 pt-1.5">
-                                        <StatusLine text={testStatus} busy={testing} live/>
+                                        <StatusLine text={testing ? 'Checking the server...' : testStatus} busy={testing} live/>
                                     </div>
                                 </section>
 
