@@ -223,6 +223,64 @@ describe('sanitizeZipEntryName', () => {
     });
 });
 
+describe('a name the 200-unit cap cuts', () => {
+    const a = 'a'.repeat(199);
+    const b = 'b'.repeat(50);
+    const gap = ' '.repeat(250);
+
+    it('ends in no dot or space', () => {
+        expect(sanitizeFileName(a + '.' + b)).toBe(a);
+        expect(sanitizeFileName(a + ' ' + b)).toBe(a);
+        expect(sanitizeFileName('a'.repeat(190) + '. '.repeat(5) + b)).toBe('a'.repeat(190));
+    });
+
+    it('ends in no dot when the cut also drops half an emoji after it', () => {
+        expect(sanitizeFileName('a'.repeat(198) + '.' + String.fromCodePoint(0x1f600) + b)).toBe('a'.repeat(198));
+    });
+
+    it('is cleaned the same way when it is a folder inside a ZIP', () => {
+        expect(sanitizeZipEntryName(a + '.' + b + '/f.txt')).toBe(a + '/f.txt');
+    });
+
+    it('is renamed when the cut leaves a device name', () => {
+        expect(sanitizeFileName('con' + gap + 'x')).toBe('_con');
+        expect(sanitizeZipEntryName('nul' + gap + 'x/f.txt')).toBe('_nul/f.txt');
+    });
+
+    it('is renamed when the cut leaves a device name in front of its extension', () => {
+        const got = sanitizeZipEntryName('con' + gap + 'x.txt');
+        expect(got).toMatch(/^_con *\.txt$/);
+        expect(got.length).toBeLessThanOrEqual(200);
+    });
+
+    it('is still renamed when the cut leaves __proto__', () => {
+        expect(sanitizeZipEntryName('__proto__' + gap + 'x')).toBe('_proto_');
+    });
+
+    it('is dropped, or falls back, when the cut leaves nothing', () => {
+        const dots = '.'.repeat(230) + 'x'.repeat(20);
+        expect(sanitizeZipEntryName(dots + '/f.txt')).toBe('f.txt');
+        expect(sanitizeFileName(dots)).toBe('received_file');
+    });
+
+    it('comes out the same when it is cleaned twice', () => {
+        for (const name of [a + '.' + b, 'con' + gap + 'x', 'con' + gap + 'x.txt', 'con.' + 'x'.repeat(20) + ' '.repeat(175) + 'y']) {
+            const once = sanitizeZipEntryName(name);
+            expect(sanitizeZipEntryName(once)).toBe(once);
+        }
+    });
+
+    it('is numbered beside a file that has the cut name already', () => {
+        const blob = new Blob(['x']);
+        expect(buildZipEntries([{ fileName: a + '.' + b, blob }, { fileName: a, blob }]).map((e) => e.name)).toEqual([a, a + ' (1)']);
+    });
+
+    // Passes on main too: the first trim has to stay ahead of the cap.
+    it('keeps its extension when the name also ended in spaces', () => {
+        expect(sanitizeFileName('a'.repeat(250) + '.txt' + ' '.repeat(60))).toBe('a'.repeat(196) + '.txt');
+    });
+});
+
 describe('sanitizeDisplayText', () => {
     it('removes the text-direction override and control characters', () => {
         expect(sanitizeDisplayText('photo\u202egnp.exe')).toBe('photognp.exe');

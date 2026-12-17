@@ -128,18 +128,32 @@ function sanitizeSegment(segment: string): string {
 
     // A device name, as the whole segment or as its stem, gets `_` in front.
     // Prefix, then cap: an early return here would let `con.` plus 70,000
-    // characters skip the cap below, and the whole ZIP would be refused.
+    // characters skip the cap below, and the whole ZIP would be refused. The
+    // cap can also leave a device name behind, so the check repeats there.
     if (isDeviceName(out) || isDeviceName(deviceStem(out))) out = `_${out}`;
 
     // Cap the length. An archive refuses an entry name too long for its header
     // (planZip in lib/zipWriter.ts), so without this a single hostile name
     // denies the ZIP to every other file in the transfer. Keep the extension,
-    // trim the stem, and never split a surrogate pair.
+    // cut the stem, and never split a surrogate pair.
     if (out.length > MAX_SEGMENT) {
         const dot = out.lastIndexOf('.');
         const ext = dot > 0 && out.length - dot <= 16 ? out.slice(dot) : '';
         let stem = out.slice(0, MAX_SEGMENT - ext.length);
         if (/[\uD800-\uDBFF]$/.test(stem)) stem = stem.slice(0, -1);
+        // The cut can land right after a dot or space, or dropping half a
+        // surrogate pair can leave one last, recreating the trailing dot or
+        // space trimmed above. Windows drops it while resolving, so two ZIP
+        // entries that look distinct here would collide when extracted there.
+        // Trim the cut stem before the extension goes back on, so a name does
+        // not keep a dot or space in front of its extension either.
+        stem = stem.replace(/[. ]+$/, '');
+        // That trim can also leave a bare device name the check above could
+        // not see: `con`, 250 spaces and an `x` is cut to `con` and spaces,
+        // and trimming alone would turn it into `con`. Prefix it again. The
+        // trimmed stem is then only the device name, so the result, second
+        // `_` included, stays within the cap.
+        if (isDeviceName(stem) || isDeviceName(deviceStem(stem))) stem = `_${stem}`;
         out = stem + ext;
     }
     return out;
