@@ -224,7 +224,11 @@ function App() {
     const [serverAddr, setServerAddr] = useState('');
     const [webAddr, setWebAddr] = useState('');
     const [testStatus, setTestStatus] = useState('');
-    const [testing, setTesting] = useState(false);
+    // Each address has its own probe. Keep the pending set in a ref for the
+    // click guard and async completions, and render a snapshot of it.
+    const pendingServerChecks = useRef(new Set<string>());
+    const [checkingServers, setCheckingServers] = useState<ReadonlySet<string>>(() => new Set<string>());
+    const testing = checkingServers.has(serverAddr.trim());
     // Transient label flip on the About Copy button.
     const {copied: aboutCopied, copyText} = useCopied<true>();
 
@@ -485,6 +489,16 @@ function App() {
     const toggleNotifications = optimistic(setNotificationsOn, SetToasts);
     const toggleNotificationSound = optimistic(setNotificationSound, SetToastSound);
 
+    // The bridge runs calls on separate goroutines. Go locks each write,
+    // not the order in which calls arrive. Queue these snapshots before the
+    // bridge so a slow older write cannot overwrite a newer one.
+    const settingsWriteTail = useRef(Promise.resolve());
+    function writeSettings(...args: Parameters<typeof SetSettings>): Promise<void> {
+        const write = settingsWriteTail.current.then(() => SetSettings(...args));
+        settingsWriteTail.current = write.catch(() => {});
+        return write;
+    }
+
     // saveSettings writes the whole record, because Go persists it as one file.
     //
     // Every value is read from a ref rather than from the render closure, and a
@@ -494,15 +508,21 @@ function App() {
     //
     // It resolves true once Go has saved the record and false when Go refused it
     // (the status line then says so). It never rejects.
-    function saveSettings(next?: {hideIP?: boolean; reportStats?: boolean}): Promise<boolean> {
-        return SetSettings(
+    function saveSettings(
+        next?: {hideIP?: boolean; reportStats?: boolean},
+        showError = () => true,
+    ): Promise<boolean> {
+        return writeSettings(
             serverAddrRef.current.trim(),
             webAddrRef.current.trim(),
             next?.hideIP ?? hideIPRef.current,
             next?.reportStats ?? reportStatsRef.current,
         ).then(
             () => true,
-            (e) => { setTestStatus('Error: could not save settings. ' + e); return false; },
+            (e) => {
+                if (showError()) setTestStatus('Error: could not save settings. ' + e);
+                return false;
+            },
         );
     }
 
@@ -534,20 +554,28 @@ function App() {
     // cross-origin requests, so the frontend cannot reach a server itself.
     async function testServer() {
         // Guarded rather than disabled. A disabled button loses focus to <body>,
-        // and this probe runs three stages at six seconds each, so a keyboard user
-        // could be stranded for eighteen seconds. The button stays focusable and
-        // reports aria-disabled instead.
-        if (testing) return;
-        setTesting(true);
-        setTestStatus('Checking the server...');
+        // and this probe runs three stages, two of up to six seconds and one of up
+        // to forty-five, so a keyboard user could be stranded for nearly a minute.
+        // The button stays focusable and reports aria-disabled instead.
+        const address = serverAddrRef.current.trim();
+        if (pendingServerChecks.current.has(address)) return;
+        pendingServerChecks.current.add(address);
+        setCheckingServers(new Set(pendingServerChecks.current));
+        setTestStatus('');
+        // Capture the address before the save; the user can edit the field or
+        // start a different check while either Go call is still in flight.
+        const isCurrentAddress = () => serverAddrRef.current.trim() === address;
         try {
-            await saveSettings();
-            const r = await TestServer(serverAddrRef.current.trim());
-            setTestStatus(r.ok ? (r.message || 'Connected') : 'Error: ' + r.message);
+            await saveSettings(undefined, isCurrentAddress);
+            const r = await TestServer(address);
+            if (isCurrentAddress()) {
+                setTestStatus(r.ok ? (r.message || 'Connected') : 'Error: ' + r.message);
+            }
         } catch (e) {
-            setTestStatus('Error: ' + e);
+            if (isCurrentAddress()) setTestStatus('Error: ' + e);
         } finally {
-            setTesting(false);
+            pendingServerChecks.current.delete(address);
+            setCheckingServers(new Set(pendingServerChecks.current));
         }
     }
 
@@ -602,7 +630,7 @@ function App() {
     // Writes FIRST, then updates React state, so a failed write leaves the screen
     // showing what is actually still on disk. There is nothing to roll back.
     //
-    // Calls SetSettings with explicit literals rather than going through
+    // Queues a write with explicit literals rather than going through
     // saveSettings(), which reads serverAddrRef and friends. Those refs are
     // assigned during render, so calling it in the same tick as setServerAddr('')
     // would persist the values being cleared. The refs are updated by hand here
@@ -618,7 +646,7 @@ function App() {
     async function resetAllSettings() {
         setResetErr('');
         try {
-            await SetSettings('', '', false, true);
+            await writeSettings('', '', false, true);
             await SetCheckUpdates(true);
             await SetToasts(true);
             await SetToastSound(true);
@@ -964,7 +992,7 @@ function App() {
                 // chain's own .catch below never sees its rejection. It is the
                 // one bridge call in the file that had none, and it rejects for
                 // real when os.UserConfigDir fails, on every launch.
-                SetSettings(c.server || '', c.web || '', hip, rep).catch(() => {});
+                writeSettings(c.server || '', c.web || '', hip, rep).catch(() => {});
             })
             .catch(() => {});
     }, []);
@@ -2495,7 +2523,7 @@ function App() {
                                         and collapsing mid-probe would discard a result the user is
                                         waiting for. */}
                                     <div className="px-3.5 pt-1.5">
-                                        <StatusLine text={testStatus} busy={testing} live/>
+                                        <StatusLine text={testing ? 'Checking the server...' : testStatus} busy={testing} live/>
                                     </div>
                                 </section>
 
