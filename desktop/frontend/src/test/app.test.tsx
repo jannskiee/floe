@@ -2012,6 +2012,33 @@ describe('Settings > Test', () => {
         expect(checks[0].addr, 'the address asked').toBe(OLD);
     });
 
+    it('the older address cannot overwrite the newer one when its save is slow', async () => {
+        const user = await openSettings();
+        let savedAddress = '';
+        let finishOldSave: () => void = () => { throw new Error('Old save did not start'); };
+        wails.go.SetSettings.mockImplementation((address: string) => {
+            if (address === OLD) {
+                return new Promise<void>((resolve) => {
+                    finishOldSave = () => { savedAddress = address; resolve(); };
+                });
+            }
+            savedAddress = address;
+            return Promise.resolve();
+        });
+
+        await user.click(testButton());
+        await waitFor(() => expect(wails.go.SetSettings).toHaveBeenCalledWith(OLD, '', false, true));
+        await retype(user, NEW);
+        await user.click(testButton());
+        expect(testButton().getAttribute('aria-disabled')).toBe('true');
+
+        // The mock finishes each newer write immediately when dispatched. If
+        // one was sent while the old write was pending, the old one wins here.
+        await act(async () => { finishOldSave(); });
+        await waitFor(() => expect(checks).toHaveLength(2));
+        expect(savedAddress).toBe(NEW);
+    });
+
     it('the old address, typed again once its answer is in, can be tested again', async () => {
         const user = await openSettings();
         await clickTest(user, 1);
