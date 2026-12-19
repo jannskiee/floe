@@ -787,7 +787,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`the file shrank while it was being sent`](#the-file-shrank-or-grew-while-it-was-being-sent), or `grew`, from `floe send` | A file changed on disk while it was read. | Send it again once it stops changing. |
 | [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path does not exist, is a link to a folder, or is a pipe, socket or device. | Check the path. |
 | [`receive stopped: a file's path is too deep or too long`](#receive-stopped-path-too-deep-or-too-long), from `floe receive` | A path in the transfer is too deep or long to save. | Ask the sender to zip it first. |
-| [`receive stopped: a file is larger than the save drive can hold`](#receive-stopped-file-larger-than-save-drive), from `floe receive` | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on another drive with `-o`. |
+| [`receive stopped: a file is larger than the save drive can hold`](#receive-stopped-file-larger-than-save-drive), from `floe receive` | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 with `-o`. |
 | [`rejected the sender's file description`](#rejected-the-senders-file-description) and similar lines, from `floe receive` | The sending app sent something that cannot be right. | Ask the sender to send again or update Floe. |
 | [`a file did not match the SHA-256`](#a-file-did-not-match-the-sha-256), from `floe receive` | A file failed its SHA-256 check and was deleted. | Ask the sender to send it again. |
 | [`write error`](#write-error), from `floe receive` | The drive filled up, or a write failed. | Free space or choose another folder. |
@@ -1362,7 +1362,7 @@ when you click **Send**. Each line names the path:
 
 From `floe receive`. A file in the transfer sits too many folders deep, or its name or its path
 inside the transfer is too long, for `floe receive` to save it safely. It refuses such a file
-before writing it, and no flag turns that off. The sender sees
+before writing it, and no flag turns that off. A sender on `floe send` sees
 `A file name or folder path is too long for their computer. Shorten it or zip it first.`
 
 A path long enough to make the file's description longer than 1,000 bytes stops one step earlier,
@@ -1376,11 +1376,11 @@ Ask the sender to shorten the name, or to zip deeply nested folders first. See
 From `floe receive`. A file in the transfer is larger than the file system of the drive you save
 to can hold. In practice that is a file of 4 GB or more going to a USB stick or memory card
 formatted as FAT or FAT32. Where `floe receive` can tell the drive is FAT or FAT32, it refuses the
-file before any of it is written. Otherwise it stops when the write reaches the limit and removes
-the partial file. Files saved before that file are kept. The sender sees
-`A file is too large for the drive they save to.`
+file before any of it is written. Otherwise, on macOS and Linux, it stops when the write reaches the
+limit and removes the partial file. Files saved before that file are kept. A sender on `floe send`
+sees `A file is too large for the drive they save to.`
 
-Choose a folder on another drive with `-o`, then ask the sender to send again. See
+Choose a folder on a drive that is not FAT or FAT32 with `-o`, then ask the sender to send again. See
 [Paths that are too deep or too long](/cli/receive#paths-too-deep-or-too-long) for what each
 version of `floe` does.
 
@@ -1570,7 +1570,7 @@ Request-link messages carry no prefix.
 | [“A file changed while sending and wasn't delivered”](#a-file-changed-while-sending), **Send** or **Receive** | A file changed on the sending computer while it was sent. | Send it again once it stops changing. |
 | [“Can't write to the save folder”](#cannot-write-to-the-save-folder), **Receive** | The folder in **Save to** cannot be made or takes no new file, or a write failed. | Choose another folder or free some space. |
 | [“A file's path is too deep or too long to save in this folder”](#a-files-path-is-too-deep-or-too-long), **Receive** | A path in the transfer is too deep or long. | Ask the sender to zip it first. |
-| [“A file is larger than the save drive can hold”](#a-file-is-larger-than-the-save-drive-can-hold), **Receive** | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on another drive in **Save to**. |
+| [“A file is larger than the save drive can hold”](#a-file-is-larger-than-the-save-drive-can-hold), **Receive** | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 in **Save to**. |
 | [“A received file couldn't be saved, so it was kept with a .part ending”](#a-received-file-could-not-be-saved), **Receive** | Another program held the finished file. | Remove the `.part` ending from it. |
 | [“The folders you chose have no files to send”](#no-files-to-send), **Send** | Every folder you picked is empty. | Add at least one file. |
 | [`cannot read` or `cannot send` and a path](#cannot-read-a-path), **Send** | A file was moved, or a folder holds a link to a folder. | Add the file again, or send the linked folder on its own. |
@@ -1873,7 +1873,7 @@ hold. In practice that is a file of 4 GB or more going to a FAT or FAT32 drive, 
 stick. Floe stopped the transfer before that file was written, and told the sender why. Files saved
 before that file are kept.
 
-Choose a folder on another drive in **Save to**, then ask the sender to send again. See
+Choose a folder on a drive that is not FAT or FAT32 in **Save to**, then ask the sender to send again. See
 [Paths that are too deep or too long are refused](/desktop/receiving#paths-too-deep-or-too-long).
 
 ### "A received file couldn't be saved, so it was kept with a .part ending" {#a-received-file-could-not-be-saved}
@@ -2314,7 +2314,7 @@ name the refused origin.
 
 Set `CLIENT_URL` to your client's public origin. The scheme, the hostname and the port have to
 match, while letter case, a default port, a path and a trailing slash make no difference. One
-value adds one origin: a comma-separated list never adds a second origin, and may add none.
+value adds one origin: a comma-separated list never adds a second origin, and usually adds none.
 `https://floe.one`, `https://www.floe.one`, and `http://localhost:3000` are always allowed in
 addition. Then restart the server, which reads `CLIENT_URL` once at startup: `docker compose up -d`,
 or a plain restart without Docker.
