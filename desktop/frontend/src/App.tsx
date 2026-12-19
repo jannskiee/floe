@@ -489,16 +489,6 @@ function App() {
     const toggleNotifications = optimistic(setNotificationsOn, SetToasts);
     const toggleNotificationSound = optimistic(setNotificationSound, SetToastSound);
 
-    // The bridge runs calls on separate goroutines. Go locks each write,
-    // not the order in which calls arrive. Queue these snapshots before the
-    // bridge so a slow older write cannot overwrite a newer one.
-    const settingsWriteTail = useRef(Promise.resolve());
-    function writeSettings(...args: Parameters<typeof SetSettings>): Promise<void> {
-        const write = settingsWriteTail.current.then(() => SetSettings(...args));
-        settingsWriteTail.current = write.catch(() => {});
-        return write;
-    }
-
     // saveSettings writes the whole record, because Go persists it as one file.
     //
     // Every value is read from a ref rather than from the render closure, and a
@@ -512,7 +502,7 @@ function App() {
         next?: {hideIP?: boolean; reportStats?: boolean},
         showError = () => true,
     ): Promise<boolean> {
-        return writeSettings(
+        return SetSettings(
             serverAddrRef.current.trim(),
             webAddrRef.current.trim(),
             next?.hideIP ?? hideIPRef.current,
@@ -630,7 +620,7 @@ function App() {
     // Writes FIRST, then updates React state, so a failed write leaves the screen
     // showing what is actually still on disk. There is nothing to roll back.
     //
-    // Queues a write with explicit literals rather than going through
+    // Calls SetSettings with explicit literals rather than going through
     // saveSettings(), which reads serverAddrRef and friends. Those refs are
     // assigned during render, so calling it in the same tick as setServerAddr('')
     // would persist the values being cleared. The refs are updated by hand here
@@ -646,7 +636,7 @@ function App() {
     async function resetAllSettings() {
         setResetErr('');
         try {
-            await writeSettings('', '', false, true);
+            await SetSettings('', '', false, true);
             await SetCheckUpdates(true);
             await SetToasts(true);
             await SetToastSound(true);
@@ -992,7 +982,7 @@ function App() {
                 // chain's own .catch below never sees its rejection. It is the
                 // one bridge call in the file that had none, and it rejects for
                 // real when os.UserConfigDir fails, on every launch.
-                writeSettings(c.server || '', c.web || '', hip, rep).catch(() => {});
+                SetSettings(c.server || '', c.web || '', hip, rep).catch(() => {});
             })
             .catch(() => {});
     }, []);
