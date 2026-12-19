@@ -131,7 +131,10 @@ Once it is loaded, pressing Tab asks `floe` what fits where the cursor is:
 
 - `--iface` offers this computer's network interface names. Bash, Zsh and PowerShell offer the
   names that begin with what you have typed, PowerShell in any letter case, and fish also matches
-  the middle of a name. The flag itself matches any part of a name, in any letter case.
+  the middle of a name. The flag itself matches any part of a name, in any letter case. In `floe`
+  1.12.12 and later, Tab after a comma completes the last name of a list: in Bash,
+  `--iface Ethernet,Wi` completes to `Ethernet,Wi-Fi`. In PowerShell, type a backtick before the
+  comma.
 - In Bash and Zsh, `-o` and `--output` offer folders only. In PowerShell and fish they offer files
   and folders, as for any path.
 - The paths of `floe send` offer files and folders.
