@@ -84,7 +84,7 @@ desktop/               Wails app: imports cli/engine/...
   power.go             whether this PC may run on a battery (the laptop line on the Receiving view)
   toast_windows.go     Windows notifications, sent through go-toast's COM path
   attention_windows.go the taskbar flash for a waiting request, and the "Floe is in front" rule
-  *_windows.go         the Windows half of a concern (packaged, volume, fatal, downloads, and the ones above),
+  *_windows.go         the Windows half of a concern (packaged, volume, fatal, downloads, shellopen, and the ones above),
   *_other.go           each with a stub that keeps the module building elsewhere
 go.work                joins cli + desktop into one workspace, active for every build
 ```
@@ -112,7 +112,7 @@ go.work                joins cli + desktop into one workspace, active for every 
 - [x] Live progress bar (percent + bytes) via an engine progress callback (`SendOptions.OnProgress`/`ReceiveOptions.OnProgress`) plus throttled `send:progress`/`recv:progress` Wails events
 - [x] Speed and ETA readout on the progress bar
 - [x] Drag and drop files onto the window to send
-- [x] Polished UI matching the web app's design: Tailwind v4 (`@tailwindcss/vite`, with Vite bumped from 3 to 6 at the time; 7 today)
+- [x] Polished UI matching the web app's design: Tailwind v4 (`@tailwindcss/vite`, with Vite bumped from 3 to 6 at the time; 8 today)
       + Geist fonts + lucide-react; dark zinc theme, elevated card, segmented tabs, custom toggle,
       dashed drop zone, mono room code + copy-link, polished progress/status (the verify
       row was later removed, see 3a), and a
