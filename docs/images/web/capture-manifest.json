@@ -20,7 +20,7 @@
         1683
       ],
       "scale": 3,
-      "bytes": 126074,
+      "bytes": 124961,
       "strings": [
         "Add more files",
         "Network relay fallback",
@@ -44,7 +44,7 @@
         1776
       ],
       "scale": 3,
-      "bytes": 140261,
+      "bytes": 137047,
       "strings": [
         "Share link",
         "Show QR",
@@ -67,7 +67,7 @@
         1116
       ],
       "scale": 3,
-      "bytes": 97397,
+      "bytes": 97369,
       "strings": [
         "Secure room joined",
         "Waiting for the sender to start",
@@ -91,7 +91,7 @@
         1575
       ],
       "scale": 3,
-      "bytes": 104979,
+      "bytes": 105420,
       "strings": [
         "Download All",
         "Download ZIP",
