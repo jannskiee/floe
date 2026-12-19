@@ -342,7 +342,7 @@ Some tests skip themselves unless you set a variable:
 
 ### Go tests
 
-Run `go vet ./...` and `go test ./...` in `cli/`, and in `desktop/` once the frontend is built. CI runs both, in `cli/` on Linux, Windows and macOS and in `desktop/` on Windows.
+Run `go vet ./...` and `go test ./...` in `cli/`, and in `desktop/` once the frontend is built. CI runs both, in `cli/` on Linux, Windows and macOS and in `desktop/` on Windows. Between the two it runs a dead-code check, `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks U1000 ./...`, which fails on a Go function, type, constant or variable that nothing uses.
 
 - **Your own settings are safe.** The packages whose tests could reach them (`cli/cmd/floe`, `cli/internal/selfupdate` and `desktop`) point the user config, cache, home and temp directories at a temporary folder in `TestMain`.
 - **The long test is opt-in.** One test holds real timers for about 10 minutes: the `long` case of `TestDecideBlockingDoesNotTripWatchdog` in `cli/engine/transfer`. It skips unless `FLOE_LONG_TESTS=1`, and it needs an explicit `-timeout`, because it finishes within seconds of Go's 10 minute default:
@@ -387,11 +387,11 @@ A first job, `Detect changed paths`, decides which of the jobs below run, and `C
 | `Repo guardrails` | Every PR | That every file reading a value the other peer chose is listed in the peer-data consumer map; the docs pre-flight: links and anchors, tables, headings MDX cannot compile, documented server defaults, em and en dashes, the docs page standard, the message list and the screenshot manifests; and the tests of the `/take` claim bot and of the pull request intake sweep, which also check that the headings their texts link to still exist in this file and pin the sentences of it their texts restate |
 | `Build & Lint` | Code changed | Client lint, unit tests, production build and page titles, plus a check that the desktop release named in `client/lib/desktopRelease.ts` has its assets on GitHub |
 | `Server (Node.js 22)`, `Server (Node.js 24)` | Code changed | Server tests, once on each Node version |
-| `CLI (Go, <os>)` | Code changed | Vet, tests and build, on Linux, Windows and macOS |
+| `CLI (Go, <os>)` | Code changed | Vet, a dead-code check (staticcheck's U1000), tests and build, on Linux, Windows and macOS |
 | `Go formatting` | Code changed | `gofmt -l` over every tracked `.go` file |
-| `Desktop (Wails, windows-latest)` | Code changed | Frontend tests and build, Go vet and tests, then a packaging smoke that builds the NSIS installer and packs the MSIX |
+| `Desktop (Wails, windows-latest)` | Code changed | Frontend tests and build, Go vet, the same dead-code check and tests, then a packaging smoke that builds the NSIS installer and packs the MSIX |
 | `E2E (browser + CLI interop, <os>)` | Code changed | The Playwright suite, on Linux, Windows and macOS |
-| `Back-compat (HEAD vs latest release)` | Code changed | The latest released CLI against your branch, in every pairing with the browser and the new CLI |
+| `Back-compat (HEAD vs latest release)` | Code changed | The latest released CLI against your branch, in every pairing with the browser and the new CLI, then the same tests with `floe` v1.11.7, the last release from before the link key |
 | `Docker (self-hosting stack)` | Code changed | The compose files are valid, both images build from source and pass their smoke test, and the stack starts with no `.env` |
 | `Lint workflows` | `.github/workflows/`, `.github/scripts/`, `.github/dependabot.yml` or `.github/zizmor.yml` changed | actionlint over the workflows, shellcheck over the scripts, and zizmor's security audit of the workflows and `dependabot.yml` |
 | `Skill test suites` | Every PR | The test files of the skills under `.claude/skills/`, on Windows. Some of them read product files, which is why a PR that touches no skill runs them too. |
@@ -401,11 +401,11 @@ To run a job locally (commands are for a bash shell):
 - **`Repo guardrails`**, from the repository root: `node .claude/skills/untrusted-peer-data/scripts/check-consumers.mjs`, `node .claude/skills/docs-verify/scripts/docs-check.mjs all` and `node --test ".github/scripts/*.test.mjs"`.
 - **`Build & Lint`**, in `client/`: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build`, `node scripts/check-titles.mjs`.
 - **`Server`**, in `server/`: `npm ci`, `npm test`.
-- **`CLI`**, in `cli/`: `go vet ./...`, `go test -count=1 ./...`, `go build ./cmd/floe`.
-- **`Go formatting`**, from the repository root: `git ls-files -z '*.go' | xargs -0 gofmt -l` must print nothing (see Code Style for a CRLF checkout).
-- **`Desktop`**, in `desktop/frontend/`: `npm ci`, `npm test`, `npm run build`. Then in `desktop/`: `go vet ./...`, `go test -count=1 ./...`. The packaging smoke needs Windows with the Wails CLI, NSIS and the Windows SDK: `wails build -s -nsis` in `desktop/`, then `desktop/build/msix/pack.ps1 -Version <X.Y.Z>`.
+- **`CLI`**, in `cli/`: `go vet ./...`, `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks U1000 ./...`, `go test -count=1 ./...`, `go build ./cmd/floe`.
+- **`Go formatting`**, from the repository root: `git ls-files -z '*.go' | xargs -0 gofmt -l` must print nothing (see Code Style for a CRLF checkout). CI runs the `gofmt` that comes with Go 1.27, so if the job lists a file your own `gofmt` leaves alone, format that file with Go 1.27.
+- **`Desktop`**, in `desktop/frontend/`: `npm ci`, `npm test`, `npm run build`. Then in `desktop/`: `go vet ./...`, `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks U1000 ./...`, `go test -count=1 ./...`. CI runs that dead-code check on Windows, and on another system it also reports a constant that only the Windows build reads. The packaging smoke needs Windows with the Wails CLI, NSIS and the Windows SDK: `wails build -s -nsis` in `desktop/`, then `desktop/build/msix/pack.ps1 -Version <X.Y.Z>`.
 - **`E2E`**, in `client/`: `pnpm test:e2e` (see [End-to-end tests](#end-to-end-tests)).
-- **`Back-compat`**, in `client/`: `FLOE_RELEASED_CLI=/path/to/released/floe pnpm exec playwright test e2e/back-compat.spec.ts`.
+- **`Back-compat`**, in `client/`: `FLOE_RELEASED_CLI=/path/to/released/floe FLOE_RELEASED_VERSION=<its tag> pnpm exec playwright test e2e/back-compat.spec.ts`. CI runs it twice: with the latest release, and with `floe` v1.11.7 (`FLOE_RELEASED_VERSION=v1.11.7`). Without `FLOE_RELEASED_VERSION`, the tests that depend on whether that `floe` is older than the link key are skipped.
 - **`Docker`**, from the repository root: `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build --wait`, then `curl --fail http://localhost:3001/health`.
 - **`Lint workflows`**, from the repository root: `actionlint -color`, `shellcheck .github/scripts/*.sh` and `zizmor --offline .`. Install the zizmor version that `ZIZMOR_VERSION` in `ci.yml` names, because another version can report different findings. zizmor findings are fixed, not ignored: an exception goes in `.github/zizmor.yml` with a written reason, and the job refuses inline ignore comments.
 - **`Skill test suites`**, from the repository root: `node --test ".claude/skills/**/*.test.mjs"`.
