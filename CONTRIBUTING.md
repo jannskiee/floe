@@ -373,8 +373,8 @@ Run `go vet ./...` and `go test ./...` in `cli/`, and in `desktop/` once the fro
 4. If you touched `client/`, run the linter: `pnpm lint` (in `client/`)
 5. If you touched `client/`, run its tests: `pnpm test` (in `client/`)
 6. If you touched `server/`, run its tests: `npm test` (in `server/`)
-7. If you touched `cli/`, vet and test it: `go vet ./...` and `go test ./...` (in `cli/`). The desktop app is built on `cli/engine/`, so a change there can break `desktop/` as well.
-8. If you touched `desktop/`, vet and test it too: `go vet ./...` and `go test ./...` (in `desktop/`, after building the frontend) and `npm test` (in `desktop/frontend/`)
+7. If you touched `cli/`, vet and test it: `go vet ./...` and `go test ./...` (in `cli/`), with the dead-code check from [Go tests](#go-tests) between them. The desktop app is built on `cli/engine/`, so a change there can break `desktop/` as well.
+8. If you touched `desktop/`, vet and test it too: `go vet ./...`, the same dead-code check and `go test ./...` (in `desktop/`, after building the frontend) and `npm test` (in `desktop/frontend/`)
 9. Write commit messages in the conventional style: a lowercase, imperative subject with an optional scope, for example `fix(client): keep the progress bar visible while verifying` or `docs: clarify the relay cap`. PRs are squash-merged, so the PR title follows the same convention.
 10. Submit a pull request and fill in the template: `Closes #N`, a short summary, a test plan and the changelog line. CI runs on the PR (at first it waits for the maintainer to approve the run, as [What happens after you open it](#what-happens-after-you-open-it) explains), and the `CI green` check must pass before it can merge (docs-only PRs skip the heavy jobs and go green in about three minutes). The maintainer merges the exact commit that was reviewed, once `CI green` has passed on it, so if you push again after a review, say in the PR what you changed.
 
