@@ -3,7 +3,8 @@ package transfer
 // The request-link send's checks on its own files, made after the folder walk
 // and before any network: a drop the host would refuse for its file count, or
 // for a file whose description cannot fit one control message, is refused
-// here with nothing sent (TL-30, TL-31).
+// here with nothing sent (TL-30, TL-31), and so is a drop with a file this
+// account cannot open, before it takes the link's one seat.
 
 import (
 	"errors"
@@ -29,10 +30,12 @@ var (
 // PrecheckDrop walks paths exactly as SendFilesWithOptions will (collectFiles)
 // and returns how many files that is and their total size, or why the drop
 // cannot be sent: a walk error as collectFiles words it, ErrNoFiles,
-// ErrTooManyFiles, or ErrMetadataTooLarge. localVer is the release string the
-// metadata will carry. It reads the file system only, so it runs before
-// anything touches the network, and the size spares the caller a second walk
-// (one walk of 10,000 files measured about 300 ms on Windows).
+// ErrTooManyFiles, ErrMetadataTooLarge, or a file this account cannot open, as
+// checkReadable words it. localVer is the release string the metadata will
+// carry. It reads the file system only, so it runs before anything touches
+// the network, and the size spares the caller a second walk (one walk of
+// 10,000 files measured about 300 ms on Windows). The opens come after the
+// count and the names are checked, so a drop refused for those opens nothing.
 func PrecheckDrop(paths []string, localVer string) (files int, totalBytes int64, err error) {
 	entries, err := collectFiles(paths)
 	if err != nil {
@@ -42,6 +45,9 @@ func PrecheckDrop(paths []string, localVer string) (files int, totalBytes int64,
 		return 0, 0, ErrNoFiles
 	}
 	if files, err = precheckEntries(entries, localVer); err != nil {
+		return files, 0, err
+	}
+	if err := checkReadable(entries); err != nil {
 		return files, 0, err
 	}
 	for _, e := range entries {

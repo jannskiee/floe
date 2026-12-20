@@ -224,7 +224,9 @@ type Summary struct {
 
 // Summarize walks paths as a send does and returns a Summary for
 // pre-transfer display. Single files show their name; multiple files show the
-// count.
+// count. It also opens and closes each file once (checkReadable), so a file
+// this account cannot open is refused here, before anything touches the
+// network.
 func Summarize(paths []string) (Summary, error) {
 	files, err := collectFiles(paths)
 	if err != nil {
@@ -232,6 +234,9 @@ func Summarize(paths []string) (Summary, error) {
 	}
 	if len(files) == 0 {
 		return Summary{}, ErrNoFiles
+	}
+	if err := checkReadable(files); err != nil {
+		return Summary{}, err
 	}
 	var total int64
 	for _, f := range files {

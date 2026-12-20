@@ -130,6 +130,25 @@ func collectFiles(paths []string) ([]fileEntry, error) {
 	return entries, nil
 }
 
+// checkReadable opens and closes each file the walk listed, once, and reads
+// none of it, so a file this account cannot open stops the send before a code
+// is registered or a request link's seat is taken, in the words the walk uses.
+// A stat cannot tell: Windows gives the size of a file another program holds
+// open without sharing, and Linux and macOS give the size of a file whose mode
+// shuts this account out. Summarize and PrecheckDrop call it, and the send's
+// own walk does not, so a file that turns unreadable later still stops the
+// send when its turn comes.
+func checkReadable(files []fileEntry) error {
+	for _, e := range files {
+		f, err := openForSend(e.absPath)
+		if err != nil {
+			return fmt.Errorf("cannot read %s: %w", e.absPath, err)
+		}
+		_ = f.Close()
+	}
+	return nil
+}
+
 // absolute is p as a clean absolute path, so two spellings of one path
 // (a.txt, ./a.txt, dir/./a.txt) compare equal. filepath.Abs fails only
 // when the working directory cannot be read, and the cleaned path is the

@@ -785,7 +785,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`timed out waiting for delivery confirmation from peer`](#timed-out-waiting-for-delivery-confirmation-from-peer), from `floe send` | The receiver went quiet after the last file. | Ask what arrived. |
 | [`the connection closed before the receiver confirmed delivery`](#the-connection-closed-before-the-receiver-confirmed-delivery), from `floe send` | The receiving app did not say every file was saved. | Ask what arrived. |
 | [`the file shrank while it was being sent`](#the-file-shrank-or-grew-while-it-was-being-sent), or `grew`, from `floe send` | A file changed on disk while it was read. | Send it again once it stops changing. |
-| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path does not exist, is a link to a folder, or is a pipe, socket or device. | Check the path. |
+| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path does not exist or cannot be opened, is a link to a folder, or is a pipe, socket or device. | Check the path. |
 | [`receive stopped: a file's path is too deep or too long`](#receive-stopped-path-too-deep-or-too-long), from `floe receive` | A path in the transfer is too deep or long to save. | Ask the sender to zip it first. |
 | [`receive stopped: a file is larger than the save drive can hold`](#receive-stopped-file-larger-than-save-drive), from `floe receive` | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 with `-o`. |
 | [`rejected the sender's file description`](#rejected-the-senders-file-description) and similar lines, from `floe receive` | The sending app sent something that cannot be right. | Ask the sender to send again or update Floe. |
@@ -1352,7 +1352,7 @@ when you click **Send**. Each line names the path:
 
 | Line | What it means | What to do |
 |---|---|---|
-| `cannot read` and a path | A file or folder you added does not exist or cannot be opened, for example on a drive that was unplugged. | Check the path, or add the file again. |
+| `cannot read` and a path | A file or folder you added, or a file inside a folder you added, does not exist or cannot be opened, for example on a drive that was unplugged. | Check the path, or add the file again. |
 | `cannot walk` and a folder, then `cannot send` and a path ending `it is a link to a folder, which Floe does not follow` | A folder you send holds a link to another folder: a symbolic link or a junction, which are shortcuts the file system follows. | Send the folder the link points to on its own. |
 | `cannot send` and a path ending `it is a pipe, a socket or a device, not a file` | The path you named is not a regular file or folder. Inside a folder, such entries are left out without a message. | Send a regular file. To send a device's contents, copy them to a file first. |
 | `cannot walk` and a folder, then `cannot read` and a path | A link inside that folder points nowhere. | Remove the link, or restore what it pointed to. |
@@ -1573,7 +1573,7 @@ Request-link messages carry no prefix.
 | [“A file is larger than the save drive can hold”](#a-file-is-larger-than-the-save-drive-can-hold), **Receive** | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 in **Save to**. |
 | [“A received file couldn't be saved, so it was kept with a .part ending”](#a-received-file-could-not-be-saved), **Receive** | Another program held the finished file. | Remove the `.part` ending from it. |
 | [“The folders you chose have no files to send”](#no-files-to-send), **Send** | Every folder you picked is empty. | Add at least one file. |
-| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), **Send** | A file was moved, or a folder holds a link to a folder. | Add the file again, or send the linked folder on its own. |
+| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), **Send** | A file was moved or cannot be opened, or a folder holds a link to a folder. | Add the file again, or send the linked folder on its own. |
 | [“Hide my IP needs a relay this server doesn't have”](#hide-my-ip-needs-a-relay) | The server has no relay. | Turn off **Hide my IP address**, or add a relay. |
 | [“Couldn't read this server's relay details for Hide my IP”](#relay-details-unreadable) | The server was not heard from, or answered with an error. | Check the **Server address** with **Test**. |
 | [`relay connections are capped at 2 GB`](#every-transfer-is-capped-at-2-gb), **Send** or **Receive** | The connection is relayed and the files total more than 2 GB. | Send 2 GB or less, or turn off **Hide my IP address**. |

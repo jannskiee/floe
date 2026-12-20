@@ -98,6 +98,8 @@ send it:
   `Error: cannot walk <folder>: cannot read <path>: <reason>`.
 - A file or folder you added that is gone, for example one you moved or deleted after you added it:
   `Error: cannot read <path>: <reason>`.
+- A file Floe cannot open, added directly or inside a folder, for example one another program has locked:
+  `Error: cannot read <path>: <reason>`.
 - A pipe, a socket or a device you added directly:
   `Error: cannot send <path>: it is a pipe, a socket or a device, not a file`. Inside a folder, such an entry is
   left out.
