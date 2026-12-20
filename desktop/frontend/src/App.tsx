@@ -991,9 +991,16 @@ function App() {
     // (a link, a drop, a result or an error) or after a relaunch that closed
     // a link, CODE otherwise.
     const reqPhaseRef = useRef('ready');
+    // Returning handlers set the half alongside the mode: otherwise Code's
+    // autoFocus runs before this effect moves Receive to REQUEST LINK.
+    const receiveKindForEntry = () => reqPhaseRef.current === 'ready' && !openRequestAfterRelaunch.current
+        ? 'code'
+        : 'request';
     useEffect(() => {
         if (mode !== 'receive') return;
-        setReceiveKind(reqPhaseRef.current === 'ready' && !openRequestAfterRelaunch.current ? 'code' : 'request');
+        // Still needed when a relaunch starts on Receive, because the marker
+        // for a link Floe closed is read after the first render.
+        setReceiveKind(receiveKindForEntry());
     }, [mode]);
 
     // The next-launch marker: set to the link's end time while a link is
@@ -1793,6 +1800,8 @@ function App() {
         setSettingsOpen(false);
         const stored = localStorage.getItem('floe:mode');
         const fresh = stored === 'send' || stored === 'receive' ? stored : 'send';
+        // Select with the mode so Start over does not mount and remove the Code field.
+        if (fresh === 'receive' && mode !== 'receive') setReceiveKind(receiveKindForEntry());
         setMode(fresh);
         prevModeRef.current = fresh;
         setConfirmClear(false);
@@ -2002,7 +2011,10 @@ function App() {
     function toggleHistory() {
         historyToggled.current = true;
         if (mode === 'history') {
-            setMode(prevModeRef.current);
+            const previous = prevModeRef.current;
+            // Select with the mode so History does not return through a removed Code field.
+            if (previous === 'receive') setReceiveKind(receiveKindForEntry());
+            setMode(previous);
         } else {
             prevModeRef.current = mode;
             setMode('history');
@@ -2104,7 +2116,11 @@ function App() {
         <button
             type="button"
             aria-pressed={mode === m}
-            onClick={() => setMode(m)}
+            onClick={() => {
+                // Select with the mode so this click does not mount a field that is removed.
+                if (m === 'receive' && mode !== 'receive') setReceiveKind(receiveKindForEntry());
+                setMode(m);
+            }}
             aria-describedby={m === 'receive' && receiveDescribed ? RECEIVE_DESCRIPTION_ID : undefined}
             className={cn(
                 // The same 2 px edge and padding above and below the word, so it
