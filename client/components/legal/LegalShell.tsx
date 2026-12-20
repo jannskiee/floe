@@ -111,8 +111,8 @@ export function LegalShell({
                         <dl className="mt-6 grid grid-cols-[auto_1fr] items-baseline gap-x-5 gap-y-2 text-xs">
                             {dates.map((date) => (
                                 <React.Fragment key={date.label}>
-                                    {/* zinc-400, not the eyebrow's zinc-600: on /terms these
-                                        labels are the only thing telling two dates apart. */}
+                                    {/* zinc-400: on /terms these labels are the only thing
+                                        telling two dates apart. */}
                                     <dt className={`${EYEBROW} text-zinc-400`}>
                                         {date.label}
                                     </dt>

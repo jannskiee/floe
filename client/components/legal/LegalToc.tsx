@@ -140,7 +140,7 @@ export function LegalToc({ items }: { items: TocItem[] }) {
                 preflight removes list markers, and Safari drops list semantics
                 with them. */}
             <nav aria-label="On this page" className="mt-10 hidden lg:block">
-                <p className={`${EYEBROW} text-zinc-600`}>On this page</p>
+                <p className={`${EYEBROW} text-zinc-400`}>On this page</p>
                 <div ref={listRef} className="relative mt-4 border-l border-white/[0.06] pl-4">
                     <span
                         aria-hidden="true"
@@ -161,7 +161,7 @@ export function LegalToc({ items }: { items: TocItem[] }) {
                 matches on hydration. */}
             <details className="group mt-8 border-y border-white/[0.06] lg:hidden">
                 <summary
-                    className={`flex cursor-pointer list-none items-center justify-between py-3 ${EYEBROW} text-zinc-500 transition-colors hover:text-zinc-300 ${FOCUS_RING} [&::-webkit-details-marker]:hidden`}
+                    className={`flex cursor-pointer list-none items-center justify-between py-3 ${EYEBROW} text-zinc-400 transition-colors hover:text-zinc-300 ${FOCUS_RING} [&::-webkit-details-marker]:hidden`}
                 >
                     On this page
                     <ChevronDown

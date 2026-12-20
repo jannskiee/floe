@@ -121,7 +121,7 @@ export default function Download() {
                 <div className="flex flex-col items-center pt-24 text-center sm:pt-28">
                     {/* text-ice, not zinc-100: every other eyebrow on the site is either the
                         ice accent (SectionHeader, and the privacy/terms page hero) or quiet
-                        zinc-500. At zinc-100 this one rendered the exact same value as the h1
+                        zinc-400. At zinc-100 this one rendered the exact same value as the h1
                         four pixels below it, so the eye met two headlines instead of a label
                         and its subject, and the hero carried no accent at all.
                         pl-[0.2em] repays the letter-space that tracking adds AFTER the final
@@ -154,7 +154,7 @@ export default function Download() {
                         <DownloadCta />
                     </div>
 
-                    <p className="mt-6 font-mono text-xs text-zinc-500">
+                    <p className="mt-6 font-mono text-xs text-zinc-400">
                         v{DESKTOP_VERSION} <span className="text-zinc-700">·</span>{' '}
                         {DESKTOP_RELEASE_DATE} <span className="text-zinc-700">·</span>{' '}
                         {/* whitespace-nowrap: when the meta line wraps at 320px the link
@@ -206,7 +206,7 @@ export default function Download() {
 
                 {/* The index: whitespace separates, no hairline slab */}
                 <section className="mt-36 pb-14 sm:mt-40">
-                    <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">
+                    <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
                         Other ways to run Floe
                     </h2>
                     <ul className="mt-2 divide-y divide-white/[0.06] border-y border-white/[0.06]">
@@ -221,7 +221,7 @@ export default function Download() {
                                 <span className="text-lg font-semibold tracking-tight text-zinc-100 md:col-span-3">
                                     {row.label}
                                 </span>
-                                <span className="text-sm leading-relaxed text-zinc-500 md:col-span-6">
+                                <span className="text-sm leading-relaxed text-zinc-400 md:col-span-6">
                                     {row.desc}
                                 </span>
                                 <span className="flex flex-wrap gap-x-4 gap-y-1 md:col-span-3 md:justify-end">
