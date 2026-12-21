@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 
@@ -20,6 +20,13 @@ const CLI_INSTALL_TABS = [
 export function InstallTabs() {
     const [active, setActive] = useState(0);
     const [copied, setCopied] = useState(false);
+    const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyResetRef.current) clearTimeout(copyResetRef.current);
+        };
+    }, []);
 
     // This site was already honest, and gains the textarea fallback it never
     // had. Clipboard still unavailable (permissions or insecure context) and
@@ -27,7 +34,8 @@ export function InstallTabs() {
     const copy = async () => {
         if (!(await copyText(CLI_INSTALL_TABS[active].command))) return;
         setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        if (copyResetRef.current) clearTimeout(copyResetRef.current);
+        copyResetRef.current = setTimeout(() => setCopied(false), 2000);
     };
 
     return (

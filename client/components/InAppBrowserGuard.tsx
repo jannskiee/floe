@@ -33,6 +33,7 @@ export function InAppBrowserGuard({
     }>({ detectedApp: null, android: false, currentUrl: '', ready: false });
     const [dismissed, setDismissed] = useState(false);
     const [copied, setCopied] = useState(false);
+    const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     // The last Copy did not reach the clipboard: said once under the button,
     // until the next try.
     const [copyFailed, setCopyFailed] = useState(false);
@@ -146,8 +147,15 @@ export function InAppBrowserGuard({
         }
         setCopyFailed(false);
         setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        if (copyResetRef.current) clearTimeout(copyResetRef.current);
+        copyResetRef.current = setTimeout(() => setCopied(false), 2000);
     };
+
+    useEffect(() => {
+        return () => {
+            if (copyResetRef.current) clearTimeout(copyResetRef.current);
+        };
+    }, []);
 
     // Wait for the one-tick detection effect before mounting children.
     // If we render children immediately (before detection), P2PTransfer's
