@@ -312,11 +312,11 @@ These end the send with status 1:
 
 | Message | What it means | What to do |
 |---|---|---|
-| `Error: cannot read report.pdf:` and the reason | A path you gave does not exist or cannot be read. Floe checks every path before it connects. | Check the path, then run the command again. |
+| `Error: cannot read report.pdf:` and the reason | A path you gave, or a file inside a folder you gave, does not exist or cannot be read. Floe checks every file before it connects. | Check the path, then run the command again. |
 | `Error: no files to send` | The folders you gave hold no files. A pipe, a socket or a device inside them does not count. | See [`no files to send`](/troubleshooting#no-files-to-send). |
 | `Error: cannot send /dev/zero: it is a pipe, a socket or a device, not a file` | A path you gave is not a regular file or folder. Checked before Floe connects. | Send a regular file. To send a device's contents, copy them to a file first. |
 | `Error: cannot walk project:` and the reason | A folder could not be listed, or it holds a link to a folder or a link that points nowhere. Checked before Floe connects. | Fix the permission or the link, or leave it out. |
-| `Error: error sending notes.txt: open notes.txt:` and the reason | A file could not be opened when its turn came. The files before it were delivered. The receiver is told that a file could not be read. | Fix that file's permissions, then send what did not arrive. |
+| `Error: error sending notes.txt: open notes.txt:` and the reason | A file opened when Floe checked it before connecting, but not when its turn came. The files before it were delivered. The receiver is told that a file could not be read. | Check that file, then send what did not arrive. |
 | `Error: error sending notes.txt: error reading file:` and the reason | A file could not be read partway through, for example because its drive was unplugged. The files before it were delivered. The receiver is told that a file could not be read. | Check the file, then send what did not arrive. |
 | `Error: error sending app.log: the file grew while it was being sent (announced 1048576 bytes); send it again once it stops changing` | The file changed on disk while Floe read it, and the receiver was told so. The other form says `shrank`. | Wait until the program writing the file has finished, then send it again. |
 | `Error: the connection to the server was lost before the peer connected` | Your connection to Floe's server dropped while `floe send` waited. | Run `floe send` again and share the new code. |
