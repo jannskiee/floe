@@ -12,11 +12,14 @@ import { DESKTOP_STORE_URL } from '@/lib/desktopRelease';
  * stay hydration-safe, and the two-arrangement swap all existed only to decide
  * whether to render that pill.
  *
- * The badge is Microsoft's own "Get it from Microsoft" asset (en-US dark
- * variant), self-hosted from /public so the page makes no external requests.
- * Brand rules: never recolor or redraw it, keep it at its native aspect ratio,
- * and do not shrink it below ~120px wide. The Store page URL works in any
- * browser on any OS, so the badge stays clickable everywhere.
+ * The badge is Microsoft's own "Download from the Microsoft Store" artwork
+ * (en-US dark variant), self-hosted from /public so the page makes no external
+ * requests. Its alt starts with those words so the link's accessible name
+ * matches the words drawn on the badge, as WCAG 2.5.3 asks, and then names the
+ * app the badge does not mention. Brand rules: never recolor or redraw it, keep
+ * it at its native aspect ratio, and do not shrink it below ~120px wide. The
+ * Store page URL works in any browser on any OS, so the badge stays clickable
+ * everywhere.
  */
 
 // The badge ships at 161x44 and is rendered at 220x60 (same ratio): the hero
@@ -41,7 +44,7 @@ export function DownloadCta() {
             >
                 <Image
                     src="/ms-store-badge.svg"
-                    alt="Get Floe Desktop from the Microsoft Store"
+                    alt="Download from the Microsoft Store: Floe Desktop"
                     width={220}
                     height={60}
                     priority

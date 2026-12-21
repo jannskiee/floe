@@ -2332,7 +2332,7 @@
     },
     {
         "surface": "site",
-        "text": "Get Floe Desktop from the Microsoft Store",
+        "text": "Download from the Microsoft Store: Floe Desktop",
         "source": "client/app/download/DownloadCta.tsx",
         "anchor": "/desktop/installation#choose-a-channel",
         "why_no_home": null
