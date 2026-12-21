@@ -235,6 +235,194 @@ func TestTruncateNameCountsRunes(t *testing.T) {
 	}
 }
 
+// drawnName draws one file's progress line at 0 percent through
+// newProgressBar, which a send and a receive both draw with, and returns the
+// line up to its percentage: the "  [i/n] " in front, then the name as the
+// line shows it.
+func drawnName(t *testing.T, index, total int, name string) string {
+	t.Helper()
+	// The bar takes os.Stdout as it is made, so the swap comes first.
+	restore := captureStdout(t)
+	bar := newProgressBar(100, index, total, name, true)
+	err := bar.RenderBlank()
+	line := restore()
+	if err != nil {
+		t.Fatalf("RenderBlank: %v", err)
+	}
+	end := strings.Index(line, "   0% [")
+	if !strings.HasPrefix(line, "\r  [") || end < 0 {
+		t.Fatalf("the progress line changed its shape: %q", line)
+	}
+	return line[len("\r"):end]
+}
+
+// TestProgressLineKeepsBothEndsOfALongName: the line shows at most 30
+// characters of a name, counted in runes. A longer name is cut in the middle:
+// its first 15 runes, one ellipsis and its last 14. The folder a file is in
+// and the end that tells it from its neighbors (a number, the " (1)" of a
+// file saved under a new name, the extension) then both show. The "[i/n]" in
+// front is not part of the 30, and a space at the cut is part of the name.
+func TestProgressLineKeepsBothEndsOfALongName(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		index, total int
+		in           string
+		want         string
+	}{
+		{"a file saved under a new name, two folders down", 1, 3, "photos/2026-06-trip/DSC_4000 (1).NEF", "  [1/3] photos/2026-06-…C_4000 (1).NEF"},
+		{"31 runes, the shortest name that is cut", 1, 1, "abcdefghijklmnopqrstuvwxyz01234", "  [1/1] abcdefghijklmno…rstuvwxyz01234"},
+		{"one long name with no folder", 2, 12, "Quarterly sales report for the northern region, final draft.xlsx", "  [2/12] Quarterly sales…nal draft.xlsx"},
+		{"a start that ends with a space", 1, 2, "Wedding photos June 2026/DSC_4000.NEF", "  [1/2] Wedding photos …6/DSC_4000.NEF"},
+		{"two extensions", 7, 7, "backups/2026-12-19/database-dump-production (1).sql.gz", "  [7/7] backups/2026-12…ion (1).sql.gz"},
+		// A combining mark counts as a rune like any other: 29 characters and
+		// two accents written as U+0301 are 31 runes, so this name is cut.
+		{"31 runes, two of them combining marks", 1, 1, "re\u0301sume\u0301 de candidature (1).pdf", "  [1/1] re\u0301sume\u0301 de can…dature (1).pdf"},
+		{"runes of two bytes", 1, 1, "Présentation trimestrielle des résultats financiers (révisée).pptx", "  [1/1] Présentation tr…(révisée).pptx"},
+		{"31 runes of two bytes", 1, 1, strings.Repeat("é", 31), "  [1/1] " + strings.Repeat("é", 15) + "…" + strings.Repeat("é", 14)},
+		{"runes of three bytes", 1, 1, "写真/2026年6月の家族旅行/結婚式の写真とビデオの最終版 (2).mp4", "  [1/1] 写真/2026年6月の家族旅行…デオの最終版 (2).mp4"},
+		{"runes of four bytes", 1, 1, "🎂🎉🎈 Birthday party photos and videos 🎁🎊 2026-05-14.zip", "  [1/1] 🎂🎉🎈 Birthday pa…2026-05-14.zip"},
+		{"a name of dots", 1, 1, strings.Repeat(".", 40), "  [1/1] " + strings.Repeat(".", 15) + "…" + strings.Repeat(".", 14)},
+		{"the last of ten thousand files", 10000, 10000, "photos/2026-06-trip/DSC_4000 (1).NEF", "  [10000/10000] photos/2026-06-…C_4000 (1).NEF"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := drawnName(t, tc.index, tc.total, tc.in); got != tc.want {
+				t.Errorf("the line starts %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestProgressLineTellsTwoFilesOfOneFolderApart: cut at its end, every file
+// of a folder with a long name drew the same 30 characters.
+func TestProgressLineTellsTwoFilesOfOneFolderApart(t *testing.T) {
+	first := drawnName(t, 1, 2, "Wedding photos June 2026/DSC_4000.NEF")
+	second := drawnName(t, 1, 2, "Wedding photos June 2026/DSC_4001.NEF")
+	if first == second {
+		t.Errorf("two files drew the same line: %q", first)
+	}
+}
+
+// TestProgressLineEndNeverStartsWithACombiningMark: a combining mark belongs
+// to the character before it. When the cut parts the two, the mark is left
+// out as well: kept, it would be drawn on the ellipsis. So the end is the
+// name's last 14 runes less every combining mark it starts with, and the line
+// is then shorter than 30. A combining mark is a rune of Unicode category M,
+// which unicode.IsMark reports: nonspacing, spacing and enclosing marks.
+// Nothing else moves. The start is the first 15 runes whatever follows them,
+// and a mark anywhere else stays where it is.
+//
+// Names from macOS are often written this way, "é" as "e" and U+0301 and "デ"
+// as "テ" and U+3099, and the marks below are spelled with escapes so that an
+// editor cannot join them up.
+func TestProgressLineEndNeverStartsWithACombiningMark(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"an accent", "Candidatures 2026/re\u0301sume\u0301 final (1).md", "Candidatures 20… final (1).md"},
+		{"two marks on one letter", "Ba\u0301o ca\u0301o 2026/Ta\u0300i lie\u0323\u0302u 2 (1).docx", "Ba\u0301o ca\u0301o 2026/…u 2 (1).docx"},
+		{"the second of two marks", "Ba\u0301o ca\u0301o 2026/Ta\u0300i lie\u0323\u0302u 20 (1).docx", "Ba\u0301o ca\u0301o 2026/…u 20 (1).docx"},
+		{"a Japanese voicing mark", "2026年の夏休みの家族旅行の写真/結婚式のヒ\u3099テ\u3099オ 最終版 (1).mp4", "2026年の夏休みの家族旅行の…オ 最終版 (1).mp4"},
+		// U+093E, the vowel sign of the Hindi word for a shop, is a spacing mark.
+		{"a spacing mark", "Monthly sales reports/\u0926\u0941\u0915\u093E\u0928 2026 (1).md", "Monthly sales r…\u0928 2026 (1).md"},
+		// U+20E3, which draws a key around the digit before it, is an enclosing mark.
+		{"an enclosing mark", "Install guide for the lab/Step 1\uFE0F\u20E3 setup (1).md", "Install guide f… setup (1).md"},
+		{"a mark further into the end stays", "Photos de vacances/e\u0301te\u0301 26 (1).md", "Photos de vacan…te\u0301 26 (1).md"},
+		{"a mark right after the start is cut with the middle", "Compte rendu de\u0301taille\u0301 de la re\u0301union (1).pdf", "Compte rendu de…union (1).pdf"},
+		// On a receive the name is the saved one, and a sender chooses it. These
+		// three must draw a line too, and none may stop the transfer.
+		{"an end of nothing but marks", "abcdefghijklmnopqrstuvwxyz" + strings.Repeat("\u0301", 20), "abcdefghijklmno…"},
+		{"marks from the cut to the last 13 runes", "abcdefghijklmnop" + strings.Repeat("\u0301", 71) + "0123456789abc", "abcdefghijklmno…0123456789abc"},
+		{"a name of nothing but marks", strings.Repeat("\u0301", 40), strings.Repeat("\u0301", 15) + "…"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got, want := drawnName(t, 1, 1, tc.in), "  [1/1] "+tc.want; got != want {
+				t.Errorf("the line starts %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestProgressLineShowsAShortNameWhole: a name of 30 runes or fewer is drawn
+// as it is, combining marks and all. The count is in runes, so 30 characters
+// of two, three or four bytes each are still 30.
+func TestProgressLineShowsAShortNameWhole(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		index, total int
+		in           string
+		want         string
+	}{
+		{"a short name", 1, 3, "report.pdf", "  [1/3] report.pdf"},
+		{"29 runes", 1, 1, "abcdefghijklmnopqrstuvwxyz012", "  [1/1] abcdefghijklmnopqrstuvwxyz012"},
+		{"30 runes", 1, 1, "abcdefghijklmnopqrstuvwxyz0123", "  [1/1] abcdefghijklmnopqrstuvwxyz0123"},
+		{"30 runes, two folders down", 2, 12, "photos/2026-6/DSC_4000 (1).NEF", "  [2/12] photos/2026-6/DSC_4000 (1).NEF"},
+		{"30 runes of two bytes", 1, 1, strings.Repeat("é", 30), "  [1/1] " + strings.Repeat("é", 30)},
+		{"30 runes of three bytes", 1, 1, strings.Repeat("日本語", 10), "  [1/1] " + strings.Repeat("日本語", 10)},
+		{"30 runes of four bytes", 1, 1, strings.Repeat("😀", 30), "  [1/1] " + strings.Repeat("😀", 30)},
+		{"a short name with combining marks", 1, 1, "re\u0301sume\u0301.pdf", "  [1/1] re\u0301sume\u0301.pdf"},
+		{"30 runes, two of them combining marks", 1, 1, "Re\u0301sume\u0301 de candidature (1).md", "  [1/1] Re\u0301sume\u0301 de candidature (1).md"},
+		{"30 runes, the last of ten thousand files", 10000, 10000, "abcdefghijklmnopqrstuvwxyz0123", "  [10000/10000] abcdefghijklmnopqrstuvwxyz0123"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := drawnName(t, tc.index, tc.total, tc.in); got != tc.want {
+				t.Errorf("the line starts %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestProgressLineCutAddsOnlyAnEllipsis: what the line shows of a name is the
+// name itself, or a start of it, one ellipsis and an end of it. On a receive
+// the name is the saved one, which a sender had a hand in, so the cut may add
+// nothing else: no rune the name does not hold, never half a character, and
+// never more than 30 runes.
+func TestProgressLineCutAddsOnlyAnEllipsis(t *testing.T) {
+	for _, name := range []string{
+		"photos/2026-06-trip/DSC_4000 (1).NEF",
+		"Candidatures 2026/re\u0301sume\u0301 final (1).md",
+		"2026年の夏休みの家族旅行の写真/結婚式のヒ\u3099テ\u3099オ 最終版 (1).mp4",
+		// A family emoji: seven runes joined by U+200D, five times.
+		strings.Repeat("👨\u200d👩\u200d👧\u200d👦", 5) + ".png",
+		// Right-to-left letters, and the "_" that the saved name has where a
+		// sender put a control or a bidi mark.
+		"تقرير المبيعات السنوي للمنطقة الشمالية _gnp.exe",
+		"invoice_2026_12_19_final_final_really_final_gpj.exe",
+		strings.Repeat("é", 31),
+		strings.Repeat("😀", 31),
+	} {
+		got := strings.TrimPrefix(drawnName(t, 1, 1, name), "  [1/1] ")
+		start, end, cut := strings.Cut(got, "…")
+		if !cut || start == "" || !strings.HasPrefix(name, start) || !strings.HasSuffix(name, end) {
+			t.Errorf("the line shows %q of %q, want a start of the name, one ellipsis and an end of it", got, name)
+		}
+		if !utf8.ValidString(got) {
+			t.Errorf("the line cuts inside a character: %q", got)
+		}
+		if n := utf8.RuneCountInString(got); n > 30 {
+			t.Errorf("the line shows %d runes of %q, want 30 at most", n, name)
+		}
+	}
+	// A name made of ellipses is cut like any other.
+	if got := drawnName(t, 1, 1, strings.Repeat("…", 40)); got != "  [1/1] "+strings.Repeat("…", 30) {
+		t.Errorf("a name of 40 ellipses draws %q, want 30 of them", got)
+	}
+}
+
+// TestTruncateNameStillCutsAtTheEnd: the progress line's cut is its own.
+// truncateName, which displayText falls back on when a cap leaves no room for
+// a name's stem, still keeps the start and ends with the ellipsis.
+func TestTruncateNameStillCutsAtTheEnd(t *testing.T) {
+	if got, want := truncateName("abcdefghijklmnopqrstuvwxyz0123456789", 30), "abcdefghijklmnopqrstuvwxyz012…"; got != want {
+		t.Errorf("truncateName = %q, want %q", got, want)
+	}
+	// An extension of 14 runes leaves a cap of 10 no room for a stem.
+	if got, want := displayText("holiday-photos.tar-gz-backup", 10), "holiday-p…"; got != want {
+		t.Errorf("displayText = %q, want %q", got, want)
+	}
+}
+
 // TestFormatSpeed pins the speed in the Sent and Received boxes ("Time  8s ·
 // avg 1.4 MB/s"). The "" rows are why the boxes guard the call: a zero
 // elapsed time divides to +Inf or NaN, and the box then shows the time alone.
