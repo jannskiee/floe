@@ -4181,309 +4181,284 @@ describe('focus when the card changes', () => {
 });
 
 /**
- * Receive opens on REQUEST LINK while the lane has something to say or after
- * a link was left open at close, and on Code otherwise. Returning handlers
- * select that half with the mode, before Code's autoFocus can land in a field
- * the effect then removes. Focus stays on the control pressed, or follows the
- * existing handoff when that control goes.
+ * Receive opens on REQUEST LINK while the request link has something to say
+ * (a link, one being made, a drop, a result or an error) and after Floe closed
+ * with a link open, and on Code otherwise. On a way back to Receive from its
+ * Code half, the Code or link field mounted first and took focus as it does,
+ * and REQUEST LINK then took the field away, so focus fell to the page. Focus
+ * stays on the control the way back was pressed with, or goes where History,
+ * the undo bar and a card change send focus that fell.
  */
 describe('focus coming back to Receive while a request link has something to say', () => {
     const LINK = 'http://localhost:3000/r/Xk3p9Q0aB1c#6f1c2b9e-4a5d-4c3b-9f7e-2d1a0b9c8e7f';
-    const historyRow = JSON.stringify([{kind: 'recv', names: ['a.txt'], count: 1, at: 1_700_000_000_000}]);
-    type Source = 'open' | 'closed' | 'ended';
+    const FILE = 'C:\\Users\\test\\a.txt';
     type User = ReturnType<typeof userEvent.setup>;
+    const button = (name: string) => screen.findByRole('button', {name});
     const receiveTab = () => screen.getAllByRole('button', {name: 'Receive'})[0];
     const sendTab = () => screen.getAllByRole('button', {name: 'Send'})[0];
     const history = () => screen.getByRole('button', {name: 'History'});
-    const lockup = () => document.getElementById('floe-lockup')!;
     const gear = () => screen.getByRole('button', {name: 'Settings'});
-    const button = (name: string) => screen.findByRole('button', {name});
-    const codeHalf = () => screen.getByRole('button', {name: 'Code'});
-    const requestHalf = () => screen.getByRole('button', {name: 'Request link'});
-    const focused = () => document.activeElement;
-    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    const showing = async (kind: 'code' | 'request') => {
-        const half = kind === 'code' ? codeHalf : requestHalf;
-        await waitFor(() => expect(half().getAttribute('aria-pressed')).toBe('true'));
+    const lockup = () => document.getElementById('floe-lockup')!;
+    const codeField = () => screen.queryByLabelText('Code or link');
+    // The control the keyboard is on, or null for none.
+    const focused = () => {
+        const el = document.activeElement;
+        return !el || el === document.body ? null : el;
     };
-    const pushLink = (state: 'waiting' | 'ended', seq: number) => act(() => {
-        wails.emit('request:state', {
-            ...offSnapshot,
-            state,
-            code: state === 'ended' ? 'closed' : '',
-            gen: 1,
-            seq,
-            promptGen: 0,
-            link: LINK,
-            label: 'Acme footage',
-            expiresAt: Date.now() + 3600_000,
-        });
-    });
+    // A few animation frames, so a focus move the change scheduled has run.
+    const frames = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    // Focus in the Code or link field, which is on screen.
+    const inCodeField = () => {
+        expect(codeField(), 'the Code or link field').not.toBeNull();
+        expect(focused(), 'the control with focus').toBe(codeField());
+    };
+    const LINK_OPEN = 'with a link open';
+    const RELAUNCHED = 'after Floe closed with a link open';
+    const ENDED = 'after the link ended';
+    // What REQUEST LINK shows in each.
+    const shows: Record<string, string> = {[LINK_OPEN]: 'Close link', [RELAUNCHED]: 'Make link', [ENDED]: 'Make another link'};
+    const showing = (name: string) => waitFor(() => expect(screen.queryByRole('button', {name}), `Receive showing ${name}`).not.toBeNull());
 
-    async function onCodeHalf(source: Source = 'open', withHistory = false) {
-        if (withHistory) localStorage.setItem('floe:history', historyRow);
-        if (source === 'closed') localStorage.setItem('floe:requestLinkOpenUntil', String(Date.now() + 3600_000));
+    // Leaves the app on Receive's Code half, with a link made on REQUEST LINK
+    // as Go reports it, that link ended, or the mark a link left when Floe
+    // closed, which is read at launch.
+    async function onCodeHalf(lane: string) {
+        localStorage.setItem('floe:history', JSON.stringify([{kind: 'recv', names: ['a.txt'], count: 1, at: 1_700_000_000_000}]));
+        if (lane === RELAUNCHED) localStorage.setItem('floe:requestLinkOpenUntil', String(Date.now() + 3600_000));
         const user = userEvent.setup();
         mount();
         await settled();
-        if (source === 'open') pushLink('waiting', 1);
-        if (source === 'ended') {
-            pushLink('waiting', 1);
-            pushLink('ended', 2);
-        }
         await user.click(receiveTab());
-        await showing('request');
-        await user.click(codeHalf());
-        await showing('code');
+        await user.click(await button('Request link'));
+        if (lane !== RELAUNCHED) act(() => { wails.emit('request:state', {...offSnapshot, state: 'waiting', gen: 1, seq: 1, link: LINK, expiresAt: Date.now() + 3600_000}); });
+        if (lane === ENDED) act(() => { wails.emit('request:state', {...offSnapshot, state: 'ended', gen: 1, seq: 2}); });
+        await showing(shows[lane]);
+        await user.click(await button('Code'));
+        expect(codeField(), 'the Code or link field').not.toBeNull();
         return user;
     }
 
-    async function fromHistoryClear(user: User) {
-        await user.click(history());
-        const clear = await button('Clear');
-        act(() => clear.focus());
-        return clear;
+    // Send with a file cleared, and focus on the undo bar's button, where the
+    // clear puts it.
+    async function onUndoBar(user: User) {
+        await user.click(sendTab());
+        act(() => { wails.emit('files:open', [FILE]); });
+        await user.click(await button('Clear 1 item'));
+        const undo = await button('Undo clearing 1 item');
+        await waitFor(() => expect(focused()).toBe(undo));
     }
 
-    it('a click on the Receive tab, from Send, with a link open, lands on the Receive tab', async () => {
-        const user = await onCodeHalf();
-        await user.click(sendTab());
-        await user.click(receiveTab());
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
-    });
-
-    it('Enter on the Receive tab, from Send, with a link open, lands on the Receive tab', async () => {
-        const user = await onCodeHalf();
-        await user.click(sendTab());
-        act(() => receiveTab().focus());
-        await user.keyboard('{Enter}');
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
-    });
-
-    it('a click on the Receive tab, from History, with a link open, lands on the Receive tab', async () => {
-        const user = await onCodeHalf('open', true);
-        await user.click(history());
-        await user.click(receiveTab());
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
-    });
-
-    it.each(['click', 'Enter'] as const)('%s on the Receive tab, from Send, after Floe closed with a link open, lands on the Receive tab', async (way) => {
-        const user = await onCodeHalf('closed');
-        await user.click(sendTab());
-        if (way === 'click') await user.click(receiveTab());
-        else {
+    // Each way back to Receive from its Code half.
+    const ways: Record<string, (user: User) => Promise<unknown>> = {
+        'a click on the Receive tab, from Send': async (user) => {
+            await user.click(sendTab());
+            await user.click(receiveTab());
+        },
+        'Enter on the Receive tab, from Send': async (user) => {
+            await user.click(sendTab());
             act(() => receiveTab().focus());
             await user.keyboard('{Enter}');
-        }
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
-    });
+        },
+        'Enter on History, there and back': async (user) => {
+            act(() => history().focus());
+            await user.keyboard('{Enter}');
+            await button('Clear');
+            await user.keyboard('{Enter}');
+        },
+        "Ctrl+H from History's Clear": async (user) => {
+            await user.click(history());
+            const clear = await button('Clear');
+            act(() => clear.focus());
+            await user.keyboard('{Control>}h{/Control}');
+        },
+        // Start over goes back to Receive, the tab before History.
+        "Ctrl+R from History's Clear": async (user) => {
+            await user.click(history());
+            const clear = await button('Clear');
+            act(() => clear.focus());
+            await user.keyboard('{Control>}r{/Control}');
+        },
+        'a click on the lockup, from History': async (user) => {
+            await user.click(history());
+            await button('Clear');
+            await user.click(lockup());
+        },
+        // History keeps the Send and Receive tabs above it.
+        'a click on the Receive tab, from History': async (user) => {
+            await user.click(history());
+            await button('Clear');
+            await user.click(receiveTab());
+        },
+        // Start over with focus on History, which stays on screen.
+        'Ctrl+H, then Ctrl+R, from History': async (user) => {
+            act(() => history().focus());
+            await user.keyboard('{Control>}h{/Control}');
+            await button('Clear');
+            await user.keyboard('{Control>}r{/Control}');
+        },
+    };
+    // Where focus ends: on the control the way was pressed with, else where
+    // History's handoff and a card change's send focus that fell.
+    const targets: Record<string, () => HTMLElement> = {
+        'the Receive tab': receiveTab,
+        'History': history,
+        'the lockup': lockup,
+    };
 
-    it('a click on the Receive tab, from History, after Floe closed with a link open, lands on the Receive tab', async () => {
-        const user = await onCodeHalf('closed', true);
-        await user.click(history());
-        await user.click(receiveTab());
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
-    });
-
-    it.each(['open', 'closed'] as const)('Enter on History, there and back, %s, lands on History', async (source) => {
-        const user = await onCodeHalf(source, true);
-        await user.click(history());
-        await user.keyboard('{Enter}');
-        await showing('request');
+    it.each([
+        ['a click on the Receive tab, from Send', 'the Receive tab'],
+        ['Enter on the Receive tab, from Send', 'the Receive tab'],
+        ['Enter on History, there and back', 'History'],
+        ["Ctrl+H from History's Clear", 'History'],
+        ["Ctrl+R from History's Clear", 'the lockup'],
+        ['a click on the lockup, from History', 'the lockup'],
+        ['a click on the Receive tab, from History', 'the Receive tab'],
+        ['Ctrl+H, then Ctrl+R, from History', 'History'],
+    ].flatMap(([way, target]) => [LINK_OPEN, RELAUNCHED].map((lane) => [way, lane, target])))('%s, %s, lands on %s', async (way, lane, target) => {
+        await ways[way](await onCodeHalf(lane));
+        await showing(shows[lane]);
         await frames();
-        expect(focused()).toBe(history());
-    });
-
-    it.each(['open', 'closed'] as const)("Ctrl+H from History's Clear, %s, lands on History", async (source) => {
-        const user = await onCodeHalf(source, true);
-        await fromHistoryClear(user);
-        await user.keyboard('{Control>}h{/Control}');
-        await showing('request');
-        await frames();
-        expect(focused()).toBe(history());
-    });
-
-    it.each(['open', 'closed'] as const)('Ctrl+H, then Ctrl+R, from History, %s, lands on History', async (source) => {
-        const user = await onCodeHalf(source);
-        await user.click(history());
-        await user.keyboard('{Control>}h{/Control}');
-        await showing('request');
-        await user.keyboard('{Control>}r{/Control}');
-        await showing('request');
-        await frames();
-        expect(focused()).toBe(history());
-    });
-
-    it.each(['open', 'closed'] as const)("Ctrl+R from History's Clear, %s, lands on the lockup", async (source) => {
-        const user = await onCodeHalf(source, true);
-        await fromHistoryClear(user);
-        await user.keyboard('{Control>}r{/Control}');
-        await showing('request');
-        await frames();
-        expect(focused()).toBe(lockup());
-    });
-
-    it.each(['open', 'closed'] as const)('a click on the lockup, from History, %s, lands on the lockup', async (source) => {
-        const user = await onCodeHalf(source);
-        await user.click(history());
-        await user.click(lockup());
-        await showing('request');
-        await frames();
-        expect(focused()).toBe(lockup());
+        expect(focused(), 'the control with focus').toBe(targets[target]());
     });
 
     it('a click on the Receive tab, from Send, after the link ended, lands on the Receive tab', async () => {
-        const user = await onCodeHalf('ended');
-        await user.click(sendTab());
-        await user.click(receiveTab());
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
+        await ways['a click on the Receive tab, from Send'](await onCodeHalf(ENDED));
+        await showing(shows[ENDED]);
+        await frames();
+        expect(focused(), 'the control with focus').toBe(receiveTab());
     });
 
+    // Make link's call is still out, so REQUEST LINK has Making link... to show.
     it('a click on the Receive tab, from Send, while a link is being made, lands on the Receive tab', async () => {
+        wails.go.MakeRequestLink.mockImplementation(() => new Promise(() => {}));
         const user = userEvent.setup();
         mount();
         await settled();
         await user.click(receiveTab());
-        await showing('code');
-        await user.click(requestHalf());
-        wails.go.MakeRequestLink.mockImplementation(() => new Promise(() => {}));
+        await user.click(await button('Request link'));
         await user.click(await button('Make link'));
-        await waitFor(() => expect(wails.go.MakeRequestLink).toHaveBeenCalledTimes(1));
-        await user.click(sendTab());
-        await user.click(receiveTab());
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
+        await showing('Making link...');
+        await user.click(await button('Code'));
+        await ways['a click on the Receive tab, from Send'](user);
+        await showing('Making link...');
+        await frames();
+        expect(focused(), 'the control with focus').toBe(receiveTab());
     });
 
+    // Receive starts on its Code half, so the first way in after Floe closed
+    // with a link open is a way back from it.
     it('the first click on the Receive tab after Floe closed with a link open lands on the Receive tab', async () => {
         localStorage.setItem('floe:requestLinkOpenUntil', String(Date.now() + 3600_000));
         const user = userEvent.setup();
         mount();
         await settled();
         await user.click(receiveTab());
-        await showing('request');
-        expect(focused()).toBe(receiveTab());
+        await showing(shows[RELAUNCHED]);
+        await frames();
+        expect(focused(), 'the control with focus').toBe(receiveTab());
     });
 
+    // A screen reader's click moves no focus, so the undo bar's button is
+    // left with it, and goes with Send.
     it("a screen reader's click on the Receive tab, from Send's undo bar, with a link open, lands on the lockup", async () => {
-        const user = await onCodeHalf();
-        await user.click(sendTab());
-        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
-        await user.click(await button('Clear 1 item'));
-        const undo = await button('Undo clearing 1 item');
-        act(() => undo.focus());
+        await onUndoBar(await onCodeHalf(LINK_OPEN));
         fireEvent.click(receiveTab());
-        await showing('request');
+        await showing(shows[LINK_OPEN]);
         await frames();
-        expect(focused()).toBe(lockup());
+        expect(focused(), 'the control with focus').toBe(lockup());
     });
 
-    it('with no link, Enter on the Receive tab, from Send, leaves focus in the Code or link field', async () => {
+    it("with nothing to say, a screen reader's click on the Receive tab, from Send's undo bar, lands in the Code or link field", async () => {
         const user = userEvent.setup();
         mount();
         await settled();
-        act(() => receiveTab().focus());
+        await onUndoBar(user);
+        fireEvent.click(receiveTab());
+        await frames();
+        inCodeField();
+    });
+
+    it('with nothing to say, a click on the Receive tab lands in the Code or link field', async () => {
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(receiveTab());
+        await frames();
+        inCodeField();
+    });
+
+    // Only a way back to Receive picks the half: a click on the Receive tab,
+    // or Start over, while Receive shows keeps the Code half.
+    it('a click on the Receive tab on the Code half, with a link open, keeps the Code half', async () => {
+        const user = await onCodeHalf(LINK_OPEN);
+        await user.click(receiveTab());
+        await frames();
+        expect(codeField(), 'the Code or link field').not.toBeNull();
+        expect(focused(), 'the control with focus').toBe(receiveTab());
+    });
+
+    it('Ctrl+R from Browse on the Code half, with a link open, keeps the Code half and Browse', async () => {
+        const user = await onCodeHalf(LINK_OPEN);
+        const browse = await button('Browse');
+        act(() => browse.focus());
+        await user.keyboard('{Control>}r{/Control}');
+        await frames();
+        expect(codeField(), 'the Code or link field').not.toBeNull();
+        expect(focused(), 'the control with focus').toBe(browse);
+    });
+
+    // Code itself mounts the field, which takes focus as it does.
+    it('Enter on Code, from REQUEST LINK with a link open, lands in the Code or link field', async () => {
+        const user = await onCodeHalf(LINK_OPEN);
+        await user.click(await button('Request link'));
+        const code = await button('Code');
+        act(() => code.focus());
         await user.keyboard('{Enter}');
-        await showing('code');
         await frames();
-        expect(focused()).toBe(screen.getByLabelText('Code or link'));
+        inCodeField();
     });
 
-    it("with no link, a screen reader's click on Receive from Send's undo bar leaves focus in the Code or link field", async () => {
-        const user = userEvent.setup();
-        mount();
-        await settled();
-        act(() => { wails.emit('files:open', ['C:\\Users\\test\\a.txt']); });
-        await user.click(await button('Clear 1 item'));
-        const undo = await button('Undo clearing 1 item');
-        act(() => undo.focus());
-        fireEvent.click(receiveTab());
-        await showing('code');
-        await frames();
-        expect(focused()).toBe(screen.getByLabelText('Code or link'));
-    });
-
-    it('clicking Receive while Receive already shows preserves the Code half the user picked', async () => {
-        const user = await onCodeHalf();
-        await user.click(receiveTab());
-        await showing('code');
-        expect(focused()).toBe(receiveTab());
-    });
-
-    it('Start over through the lockup while Receive shows preserves the Code half the user picked', async () => {
-        const user = await onCodeHalf();
-        await user.click(lockup());
-        await showing('code');
-        expect(focused()).toBe(lockup());
-    });
-
-    it('picking Code while a link is open keeps the Code or link field autofocus', async () => {
-        const user = userEvent.setup();
-        mount();
-        await settled();
-        pushLink('waiting', 1);
-        await user.click(receiveTab());
-        await showing('request');
-        await user.click(codeHalf());
-        await showing('code');
-        expect(focused()).toBe(screen.getByLabelText('Code or link'));
-    });
-
-    it('closing Settings over Code with a link open leaves focus in the Code or link field', async () => {
-        const user = await onCodeHalf();
-        await user.click(gear());
-        await user.keyboard('{Escape}');
-        await waitFor(() => expect(screen.queryByRole('button', {name: 'Back'})).toBeNull());
-        await frames();
-        expect(focused()).toBe(screen.getByLabelText('Code or link'));
-    });
-
-    it('Floe started on Receive after it was closed with a link open still opens on REQUEST LINK', async () => {
+    it('Floe started on Receive after it closed with a link open opens on REQUEST LINK', async () => {
         localStorage.setItem('floe:mode', 'receive');
         localStorage.setItem('floe:requestLinkOpenUntil', String(Date.now() + 3600_000));
         mount();
         await settled();
-        await showing('request');
-        expect(await button('Make link')).toBeTruthy();
+        await showing(shows[RELAUNCHED]);
     });
 
-    it('Ctrl+H from a Settings switch over History keeps the gear focus handoff', async () => {
-        localStorage.setItem('floe:history', historyRow);
-        const user = userEvent.setup();
-        mount();
-        await settled();
-        pushLink('waiting', 1);
-        await user.click(receiveTab());
-        await showing('request');
+    // Leaving Settings changes no tab: the Code half comes back, and its field
+    // takes focus before the gear's frame.
+    it('leaving Settings from the Code half, with a link open, lands in the Code or link field', async () => {
+        const user = await onCodeHalf(LINK_OPEN);
+        await user.click(gear());
+        await screen.findByRole('checkbox', {name: /^Hide my IP address/});
+        await user.keyboard('{Escape}');
+        await frames();
+        inCodeField();
+    });
+
+    // Leaving Settings hands focus to the gear in a frame, whatever the way
+    // out, Ctrl+H back to Receive from Settings opened over History too.
+    it('Ctrl+H from a Settings switch, over History, with a link open, lands on the gear', async () => {
+        const user = await onCodeHalf(LINK_OPEN);
         await user.click(history());
+        await button('Clear');
         await user.click(gear());
         const hideIP = await screen.findByRole('checkbox', {name: /^Hide my IP address/});
         act(() => hideIP.focus());
         await user.keyboard('{Control>}h{/Control}');
-        await showing('request');
+        await showing(shows[LINK_OPEN]);
         await frames();
-        expect(focused()).toBe(gear());
+        expect(focused(), 'the control with focus').toBe(gear());
     });
 
     it("Ctrl+H from History's Clear back to REQUEST LINK, which showed before, lands on History", async () => {
-        localStorage.setItem('floe:history', historyRow);
-        const user = userEvent.setup();
-        mount();
-        await settled();
-        pushLink('waiting', 1);
-        await user.click(receiveTab());
-        await showing('request');
-        await fromHistoryClear(user);
-        await user.keyboard('{Control>}h{/Control}');
-        await showing('request');
+        const user = await onCodeHalf(LINK_OPEN);
+        await user.click(await button('Request link'));
+        await ways["Ctrl+H from History's Clear"](user);
+        await showing(shows[LINK_OPEN]);
         await frames();
-        expect(focused()).toBe(history());
+        expect(focused(), 'the control with focus').toBe(history());
     });
 });
 
