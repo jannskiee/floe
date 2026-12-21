@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/schollz/progressbar/v3"
@@ -108,6 +109,41 @@ func truncateName(name string, maxLen int) string {
 	return string(r[:maxLen-1]) + "…"
 }
 
+// What the progress line shows of a file's name, in runes: all of a name of
+// progressNameMax or fewer, and of a longer one its first progressNameHead,
+// an ellipsis and its last progressNameTail.
+const (
+	progressNameMax  = 30
+	progressNameHead = 15
+	progressNameTail = progressNameMax - 1 - progressNameHead
+)
+
+// progressName fits a name into the progress line. A long name is cut in the
+// middle, the rule Floe Desktop's shortPath and the request page follow, so
+// the folder a file is in and the end that tells it from its neighbors (a
+// number, the " (1)" of a file saved under a new name, the extension) both
+// show. Cut at the end, as truncateName cuts, every file of a folder with a
+// long name read alike.
+//
+// Runes, not bytes, for truncateName's reason. A combining mark (category M)
+// at the start of the end part belongs to a character in the part that is
+// cut, so it goes with it: left in, a terminal draws it on the ellipsis. The
+// end can come out empty that way, because a name can end in nothing but
+// marks. Nothing else is added or changed, which matters on a receive, where
+// the name is the saved one and a sender had a hand in it: the line holds no
+// rune the name does not, and no name can stop the transfer here.
+func progressName(name string) string {
+	if utf8.RuneCountInString(name) <= progressNameMax {
+		return name
+	}
+	r := []rune(name)
+	tail := r[len(r)-progressNameTail:]
+	for len(tail) > 0 && unicode.IsMark(tail[0]) {
+		tail = tail[1:]
+	}
+	return string(r[:progressNameHead]) + "…" + string(tail)
+}
+
 // displayExtMax is the longest tail after the final "." that displayText keeps
 // when it shortens a name, matching the 16-unit rule of the browser's
 // sanitizeSegment so both surfaces agree on what counts as an extension.
@@ -134,7 +170,8 @@ func DisplayText(s string, maxRunes int) string {
 // plus ".exe" would show as 199 a's and an ellipsis, which is exactly the
 // disguise this function exists to close. A tail longer than displayExtMax is
 // not an extension and a leading "." is a dotfile, so both get the plain cut.
-// The progress bar keeps truncateName: its label is already the on-disk name.
+// The progress bar has a cut of its own, progressName: its label is already
+// the on-disk name.
 //
 // Everything that arrives from the peer and reaches a person goes through
 // here: the file name (Incoming box, accept prompt, OnIncoming, OnProgress,
@@ -161,7 +198,7 @@ func displayText(s string, maxRunes int) string {
 func newProgressBar(size int64, index, total int, name string, visible bool) *progressbar.ProgressBar {
 	opts := []progressbar.Option{
 		progressbar.OptionSetDescription(
-			fmt.Sprintf("  [%d/%d] %s", index, total, truncateName(name, 30)),
+			fmt.Sprintf("  [%d/%d] %s", index, total, progressName(name)),
 		),
 		// Size the bar to the terminal width so the whole line always fits.
 		// A fixed width could overflow a narrow window; on Windows the library

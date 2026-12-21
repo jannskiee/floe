@@ -137,9 +137,10 @@ such as `Error: transfer blocked: relay connections are capped at 2 GB (selected
 
 While a file is still in flight, its line also shows the time so far and the time left, for example
 `  [1/3] report.pdf  85% [██████████░░░░░] (1.4 MB/s) [6s:1s]`. Those brackets disappear once the
-line reaches 100%. The bar stretches to the width of your terminal, and names longer than 30
-characters are cut short. The speed on the bar counts 1 MB as 1,000,000 bytes (`kB`, `MB`), while
-the box below counts 1 MB as 1,048,576 bytes, so the two can differ slightly.
+line reaches 100%. The bar stretches to the width of your terminal, and a name longer than 30
+characters is cut in the middle, so its start and its end both show. The speed on the bar counts
+1 MB as 1,000,000 bytes (`kB`, `MB`), while the box below counts 1 MB as 1,048,576 bytes, so the
+two can differ slightly.
 
 The `Verified   SHA-256 matched` row is the receiver's report that every file matched the
 [SHA-256](/glossary#sha-256), a fingerprint of the file's contents, that your `floe` sent with it.
