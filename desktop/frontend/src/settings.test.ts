@@ -21,6 +21,65 @@ describe('hostOf', () => {
     });
 });
 
+// An address typed with no scheme. new URL does not throw on "localhost:3001":
+// it reads the host name as a scheme and finds no host, so what is left has to
+// tell a host name with a port from a scheme.
+describe('hostOf, for an address with no scheme', () => {
+    it.each([
+        ['a name and a port', 'localhost:3001', 'localhost:3001'],
+        ['a name and a port, then a slash', 'localhost:3001/', 'localhost:3001'],
+        ['a domain and a port', 'floe.example.com:8443', 'floe.example.com:8443'],
+        ['a domain and a port, then a path', 'floe.example.com:8443/floe', 'floe.example.com:8443'],
+        ['a path with a colon in it', 'floe.example.com:8443/a:b', 'floe.example.com:8443'],
+        ['a name with a hyphen', 'my-nas:3001', 'my-nas:3001'],
+        ['capitals, which stay as typed', 'LOCALHOST:3001', 'LOCALHOST:3001'],
+        ['port 443, which only https makes the default', 'files.example.com:443', 'files.example.com:443'],
+        ['port 80, which only http makes the default', 'files.example.com:80', 'files.example.com:80'],
+        ['spaces around it', '  localhost:3001  ', 'localhost:3001'],
+        ['a port half typed', 'localhost:3', 'localhost:3'],
+        ['a digit in the name and a port of five digits', 'nas2.local:32400', 'nas2.local:32400'],
+        ['a port with a zero in front, which stays as typed', 'localhost:0080', 'localhost:0080'],
+    ])('keeps the host and the port: %s', (_name, typed, want) => {
+        expect(hostOf(typed)).toBe(want);
+    });
+
+    it('gives the lines that name a server its host and its port', () => {
+        expect(advancedSummary('localhost:3001', '')).toBe("Uses localhost:3001, so people on floe.one can't reach you");
+        expect(advancedSummary('', 'floe.example.com:8443')).toBe("Share links point to floe.example.com:8443, but transfers use Floe's server");
+    });
+
+    // Guards: each of these reads the same before and after the change.
+    it.each([
+        ['a bare name', 'localhost', 'localhost'],
+        ['a bare domain in capitals', 'Files.Example.com', 'Files.Example.com'],
+        ['a domain and a slash', 'files.example.com/', 'files.example.com'],
+        ['an IPv4 address and a port', '192.168.1.5:3001', '192.168.1.5:3001'],
+        ['an IPv4 address, a port and a path', '192.168.1.5:3001/floe', '192.168.1.5:3001'],
+        ['an IPv6 address in brackets and a port', '[::1]:3001', '[::1]:3001'],
+        ['an IPv6 address with no brackets', '2001:2::1', '2001:2::1'],
+        ['https, a port and a path', 'https://files.example.com:8443/floe', 'files.example.com:8443'],
+        ['http in capitals', 'HTTP://LOCALHOST:3001', 'localhost:3001'],
+        ['https and its default port', 'https://files.example.com:443', 'files.example.com'],
+        ['a user name and a password', 'https://user:pw@files.example.com:8443/x', 'files.example.com:8443'],
+        ['https and an IPv6 address', 'https://[::1]:3001', '[::1]:3001'],
+        ['http and an address new URL cannot read', 'http://192.168.1.500:3001', '192.168.1.500:3001'],
+        ['a scheme half typed, at its colon', 'https:', ''],
+        ['a scheme half typed, at its first slash', 'https:/', ''],
+        ['http half typed', 'http:', ''],
+        ['http half typed, in capitals', 'HTTP:', ''],
+        ['spaces and a tab', ' \t ', ''],
+    ])('reads %s as before', (_name, typed, want) => {
+        expect(hostOf(typed)).toBe(want);
+    });
+
+    // Settings draws on every keystroke, so nothing typed may throw.
+    it('never throws, whatever is typed', () => {
+        for (const typed of ['mailto:x', 'C:\\path', 'localhost:', 'localhost:abc', 'localhost:99999', 'a:b:c', ':3001', ':', '[::1', 'https://[', 'https://%', 'http://a b']) {
+            expect(() => hostOf(typed), typed).not.toThrow();
+        }
+    });
+});
+
 describe('advancedSummary', () => {
     it('offers the capability when nothing is overridden', () => {
         const s = advancedSummary('', '');

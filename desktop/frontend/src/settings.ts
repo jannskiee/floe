@@ -4,7 +4,8 @@
 // runtime bindings, which do not exist outside the WebView.
 
 /** hostOf reduces an address to its host for display, e.g.
- *  "https://files.example.com:8443/" -> "files.example.com:8443".
+ *  "https://files.example.com:8443/" -> "files.example.com:8443", and
+ *  "localhost:3001" (no scheme) -> "localhost:3001" with the port kept as typed.
  *
  *  Deliberately defensive: it runs against a field the user is still typing into,
  *  so "https://", "files.exa", and "" all reach it. new URL throws on every one of
@@ -23,6 +24,11 @@ export function hostOf(raw: string): string {
     } catch {
         // Not a URL yet. Fall through and do what we can with the raw text.
     }
+    // Without a scheme, new URL does not throw on "host:port": it treats the host
+    // name as a scheme (e.g. new URL('localhost:3001').host is ''), so recognize
+    // host:digits before a slash or end of string here instead.
+    const schemeless = s.match(/^([^\s/:@]+:\d+)(?:\/|$)/);
+    if (schemeless) return schemeless[1];
     // The (\/\/)? is what makes "https://" collapse to empty rather than to the
     // scheme: match the separator when present, and the scheme alone when it is not.
     return s.replace(/^[a-z][a-z0-9+.-]*:(\/\/)?/i, '').split('/')[0];
