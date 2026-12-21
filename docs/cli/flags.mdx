@@ -28,9 +28,12 @@ Every command accepts these, but only `send` and `receive` act on them. `floe ve
 | `--web <url>` | _(auto-detected)_ | Web app URL included in the browser link printed by a plain `floe send`, the only command that reads it. |
 | `--iface <name>` | _(all interfaces)_ | Use only the network interfaces whose name contains this text, in any capitalization. See `--iface` below. |
 
-**`--server`.** Give the address with its `https://`, or `http://` on a local network. A bare
-hostname such as `floe.example.com` fails before any transfer starts, with lines that point at the
-network instead. `floe send`, for example, prints
+**`--server`.** Give the address with its `https://`, or `http://` on a local network. With a bare
+hostname such as `floe.example.com`, `floe send` and `floe receive` stop before they contact
+anything, with
+`Error: --server (or FLOE_SERVER) needs a full address that starts with https:// or http://, such as https://floe.example.com`,
+and exit with status 1. `floe` 1.12.12 and earlier do not check the address, and end on lines that
+point at the network instead: `floe send`, for example, prints
 `Warning: could not reach signaling server for TURN credentials. Using STUN only.` and then
 `Error: failed to connect to signaling server:` with the cause. `floe` trusts the certificates your
 system trusts and has no option to skip that check.

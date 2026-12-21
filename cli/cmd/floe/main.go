@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -144,10 +145,10 @@ func init() {
 		panic(err)
 	}
 
-	// PreRunE runs after the root's PersistentPreRunE, so this adds a check
+	// PreRunE runs after the root's PersistentPreRunE, so this adds checks
 	// without replacing that hook (see the note on rootCmd).
-	sendCmd.PreRunE = checkIface
-	receiveCmd.PreRunE = checkIface
+	sendCmd.PreRunE = checkFlags
+	receiveCmd.PreRunE = checkFlags
 
 	rootCmd.AddCommand(sendCmd)
 	rootCmd.AddCommand(receiveCmd)
@@ -157,6 +158,28 @@ func init() {
 	// Enable `floe --version` (and -v) in addition to the `version` subcommand.
 	rootCmd.Version = version
 	rootCmd.SetVersionTemplate("floe {{.Version}}\n")
+}
+
+// checkFlags is what send and receive check before any network call.
+func checkFlags(cmd *cobra.Command, args []string) error {
+	if err := checkServer(); err != nil {
+		return err
+	}
+	return checkIface(cmd, args)
+}
+
+var errServerAddress = errors.New("--server (or FLOE_SERVER) needs a full address that starts with https:// or http://, such as https://floe.example.com")
+
+// checkServer refuses an address the network code can do nothing with: no
+// scheme, another scheme, or no host. The error never repeats the address,
+// which can be a link pasted in its place. Go reads localhost:3001 as the
+// scheme "localhost", so the scheme is compared and not only looked for.
+func checkServer() error {
+	u, err := url.Parse(flagServer)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return errServerAddress
+	}
+	return nil
 }
 
 var errIfaceNoMatch = errors.New("--iface matches no network interface on this computer; check the name, or drop the flag")
