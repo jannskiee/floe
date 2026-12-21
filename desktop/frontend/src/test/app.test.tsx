@@ -279,6 +279,9 @@ describe('focus after Use default server', () => {
         mount();
         await settled();
         await user.click(gear());
+        // Settings' own frame has run: it moves focus to the heading when focus
+        // fell to the page, so it can't take the focus a test loses after this.
+        await frames();
         if (how === 'typed') {
             await user.click(disclosure());
             await user.type(screen.getByLabelText('Server address'), SERVER);
@@ -859,6 +862,8 @@ describe('focus leaving the update notice', () => {
         const user = await withUpdate();
         await user.click(screen.getByRole('button', {name: 'Settings'}));
         expect(await screen.findByRole('button', {name: 'Back'})).toBeTruthy();
+        // Settings' own frame, as in withServer above.
+        await frames();
         await focusIn('Dismiss update notice');
         await user.keyboard('{Enter}');
         await landsOn('floe-settings-trigger');
@@ -3987,7 +3992,11 @@ describe('focus when the card changes', () => {
         "Receive's Browse": async (user) => { await controls['the Code or link field'](user); return button('Browse'); },
         "a finished receive's Show in folder": async (user) => {
             await user.type(await controls['the Code or link field'](user), 'amber-otter-cloud{Enter}');
-            return button('Show in folder');
+            const el = await button('Show in folder');
+            // The start's own frame has run: this receive ends at once, and the
+            // frame moves focus to the Receive button when focus fell to the page.
+            await frames();
+            return el;
         },
         "History's Clear": async (user) => { await user.click(await button('History')); return button('Clear'); },
         'a Settings switch': async (user) => {
