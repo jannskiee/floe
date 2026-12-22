@@ -3,7 +3,8 @@ name: Release
 # Publishes cross-platform CLI binaries to GitHub Releases when a version tag
 # (e.g. v1.0.0) is pushed. Build/archive/checksum config lives in .goreleaser.yml.
 # Package manager manifests (Homebrew Cask, Scoop, Winget) are published by the
-# same run, once the owner has approved it (the release environment below),
+# same run (winget by a step of its own, .github/scripts/winget-publish.mjs),
+# once the owner has approved it (the release environment below),
 # using TAP_GITHUB_TOKEN (a PAT with write access to the shared
 # jannskiee/homebrew-tap, jannskiee/scoop-bucket, and the jannskiee/winget-pkgs
 # fork). These repos are reused across all projects.
@@ -129,3 +130,27 @@ jobs:
           # on the same commit (v1.11.6 came first only because v sorts after d).
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
           GORELEASER_PREVIOUS_TAG: ${{ steps.range.outputs.previous }}
+
+      # A step of its own, because GoReleaser does not retry the refusal that
+      # failed v1.12.12's run on the last winget file, with everything else out.
+      # The same file went through two minutes later, but a run cannot be repeated
+      # once its release is published. The script waits such a refusal out. Its
+      # header has the rules, and how to finish by hand if it ever gives up.
+      # It also runs when GoReleaser failed, because a failure at Homebrew or
+      # Scoop comes after the release is out. If the release is not out, the
+      # script finds that and writes nothing.
+      - name: Publish to winget
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/winget-publish.mjs "${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+
+      - name: Keep the winget manifests of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Each attempt builds archives of its own, so only the manifests of the
+          # attempt that published carry the hashes of the release.
+          name: winget-manifests-${{ github.run_attempt }}
+          path: dist/winget
+          if-no-files-found: ignore
