@@ -1,71 +1,48 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'crypto';
 
+// ---------------------------------------------------------------------------
+// The transfer card's two checkboxes, measured in the browser: "Network relay
+// fallback" on the sending card, and "Contribute to global stats" on the
+// receiving card. The page hides the real checkbox and draws a box beside it.
+// Unticked, that box was outlined in zinc-600: 2.43:1 on the card, under the
+// 3:1 WCAG 1.4.11 asks of what a control is recognized by. It is zinc-500.
+// ---------------------------------------------------------------------------
+
 type Rgb = [number, number, number];
+const WHITE: Rgb = [255, 255, 255];
 
-interface BoxSeen {
-    border: Rgb;
-    background: Rgb;
-    surround: Rgb;
-    zinc500: Rgb;
-    zinc400: Rgb;
-    width: number;
-    height: number;
-    borderWidth: number;
-}
-
-async function seenBox(locator: Locator): Promise<BoxSeen> {
-    return locator.evaluate((el) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 1;
-        canvas.height = 1;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) throw new Error('no 2d context');
-        const SENTINEL = '#010203';
-        const rgba = (css: string): [number, number, number, number] => {
-            ctx.fillStyle = SENTINEL;
-            ctx.fillStyle = css;
-            if (ctx.fillStyle === SENTINEL) throw new Error(`the canvas cannot read the color ${JSON.stringify(css)}`);
+/** The colors the eye gets at a drawn box, as sRGB: its outline, its inside
+ *  and the card around it, and three theme colors to compare them with.
+ *  getComputedStyle hands back oklch and lab values as written, so each one is
+ *  painted on a 1x1 canvas, read back, and laid over the color behind it.
+ *  They hold while nothing dims the box, which is an opacity of 1. */
+const seen = (box: Locator) =>
+    box.evaluate(async (el) => {
+        // The box fades from one look to the next: read it once it is there.
+        await Promise.all(el.getAnimations().map((a) => a.finished));
+        const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
+        const over = (css: string, behind: Rgb): Rgb => {
             ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = css;
             ctx.fillRect(0, 0, 1, 1);
             const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-            return [r, g, b, a / 255];
+            const mix = (top: number, under: number) => top * (a / 255) + under * (1 - a / 255);
+            return [mix(r, behind[0]), mix(g, behind[1]), mix(b, behind[2])];
         };
-        const over = (top: [number, number, number, number], under: [number, number, number]) =>
-            [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])) as [number, number, number];
-        const behind = (from: Element | null): [number, number, number] => {
-            const layers: [number, number, number, number][] = [];
-            for (let node = from; node; node = node.parentElement) {
-                const layer = rgba(getComputedStyle(node).backgroundColor);
-                layers.push(layer);
-                if (layer[3] >= 1) break;
-            }
-            let color: [number, number, number] = [255, 255, 255];
-            for (const layer of layers.reverse()) color = over(layer, color);
-            return color;
-        };
-
-        const style = getComputedStyle(el);
-        const surround = behind(el.parentElement);
-        const background = behind(el);
-        const border = over(rgba(style.borderTopColor), surround);
-        const rootStyle = getComputedStyle(document.documentElement);
-        const z500 = rgba(rootStyle.getPropertyValue('--color-zinc-500').trim());
-        const z400 = rgba(rootStyle.getPropertyValue('--color-zinc-400').trim());
-        const rect = el.getBoundingClientRect();
-        return {
-            border,
-            background,
-            surround,
-            zinc500: [z500[0], z500[1], z500[2]] as [number, number, number],
-            zinc400: [z400[0], z400[1], z400[2]] as [number, number, number],
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-            borderWidth: parseFloat(style.borderTopWidth),
-        };
+        let card: Rgb = [255, 255, 255];
+        const around: Element[] = [];
+        for (let node = el.parentElement; node; node = node.parentElement) around.unshift(node);
+        for (const node of around) card = over(getComputedStyle(node).backgroundColor, card);
+        const inside = over(getComputedStyle(el).backgroundColor, card);
+        const outline = over(getComputedStyle(el).borderTopColor, inside);
+        const theme = (name: string) => over(getComputedStyle(document.documentElement).getPropertyValue(name), card);
+        const [zinc400, zinc500, zinc600] = ['400', '500', '600'].map((step) => theme(`--color-zinc-${step}`));
+        const opacity = Math.min(...[...around, el].map((node) => Number(getComputedStyle(node).opacity)));
+        return { outline, inside, card, opacity, zinc400, zinc500, zinc600 };
     });
-}
 
+/** WCAG 2 contrast ratio. */
 function contrast(a: Rgb, b: Rgb): number {
     const channel = (v: number) => {
         const s = v / 255;
@@ -76,106 +53,69 @@ function contrast(a: Rgb, b: Rgb): number {
     return (hi + 0.05) / (lo + 0.05);
 }
 
-const sameRgb = (a: Rgb, b: Rgb, tol = 2) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+// The default 1280 by 720, then a phone's size: a color set only above or
+// below a breakpoint misses one of the two.
+const SIZES = [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+];
 
-test('Network relay fallback: the unticked box is outlined at 3:1 or more, in zinc-500', async ({ page }) => {
-    await page.goto('/');
-    await page
-        .locator('input[type=file]:not([webkitdirectory])')
-        .first()
-        .setInputFiles({ name: 'contrast.txt', mimeType: 'text/plain', buffer: Buffer.from('contrast') });
+const CARDS = [
+    {
+        name: 'Network relay fallback',
+        open: async (page: Page) => {
+            await page.goto('/');
+            const file = { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') };
+            await page.getByLabel('Choose files to send').setInputFiles(file);
+        },
+    },
+    { name: 'Contribute to global stats', open: (page: Page) => page.goto(`/#room=${randomUUID()}`) },
+];
 
-    const checkbox = page.getByRole('checkbox', { name: 'Network relay fallback' });
-    await expect(checkbox).toBeChecked();
-    const box = checkbox.locator('xpath=following-sibling::div[1]');
-    await box.click();
+/** Unticks the checkbox with the keyboard, and moves focus on. After a click
+ *  the pointer would still rest on the label, and brighten the outline. */
+async function untick(checkbox: Locator) {
+    await checkbox.press('Space');
     await expect(checkbox).not.toBeChecked();
-    await page.mouse.move(0, 0);
+    await checkbox.press('Tab');
+}
 
-    await expect
-        .poll(
-            async () => {
-                const s = await seenBox(box);
-                return sameRgb(s.border, s.zinc500) ? contrast(s.border, s.surround) : 0;
-            },
-            { message: 'unticked relay box outline should be zinc-500 at >= 3:1 contrast', timeout: 5_000 }
-        )
-        .toBeGreaterThanOrEqual(3);
-});
+for (const { name, open } of CARDS) {
+    test(`${name}: the unticked box is outlined at 3:1 or more, in zinc-500`, async ({ page }) => {
+        await open(page);
+        const checkbox = page.getByRole('checkbox', { name });
+        const box = checkbox.locator('xpath=following-sibling::div[1]');
+        await untick(checkbox);
+        for (const size of SIZES) {
+            await page.setViewportSize(size);
+            const { outline, card, opacity, zinc500, zinc600 } = await seen(box);
+            expect(contrast(outline, card), `the outline on the card, ${size.width} px wide`).toBeGreaterThanOrEqual(3);
+            expect(outline, `the outline, ${size.width} px wide, in zinc-500`).toEqual(zinc500);
+            expect(outline, 'the theme keeps a zinc-600 of its own').not.toEqual(zinc600);
+            expect(opacity, 'nothing dims the box').toBe(1);
+        }
+    });
 
-test('Contribute to global stats: the unticked box is outlined at 3:1 or more, in zinc-500', async ({ page }) => {
-    await page.goto(`/#room=${randomUUID()}`);
-    const checkbox = page.getByRole('checkbox', { name: 'Contribute to global stats' });
-    await expect(checkbox).toBeChecked();
-    const box = checkbox.locator('xpath=following-sibling::div[1]');
-    await box.click();
-    await expect(checkbox).not.toBeChecked();
-    await page.mouse.move(0, 0);
+    test(`${name}: white when ticked, empty when not, brighter under the pointer`, async ({ page }) => {
+        await open(page);
+        const checkbox = page.getByRole('checkbox', { name });
+        const box = checkbox.locator('xpath=following-sibling::div[1]');
+        const ticked = await seen(box);
+        expect(ticked.outline, 'ticked: the outline, in white').toEqual(WHITE);
+        expect(ticked.inside, 'ticked: the inside, in white').toEqual(WHITE);
 
-    await expect
-        .poll(
-            async () => {
-                const s = await seenBox(box);
-                return sameRgb(s.border, s.zinc500) ? contrast(s.border, s.surround) : 0;
-            },
-            { message: 'unticked stats box outline should be zinc-500 at >= 3:1 contrast', timeout: 5_000 }
-        )
-        .toBeGreaterThanOrEqual(3);
-});
+        await untick(checkbox);
+        const rest = await seen(box);
+        expect(rest.inside, 'unticked: the inside, the same as the card').toEqual(rest.card);
+        await expect(box, 'unticked: the box, as big as it was').toHaveCSS('width', '16px');
+        await expect(box, 'unticked: the outline, as thin as it was').toHaveCSS('border-top-width', '1px');
 
-test('Network relay fallback: hover, ticked, inside, and geometry guards', async ({ page }) => {
-    await page.goto('/');
-    await page
-        .locator('input[type=file]:not([webkitdirectory])')
-        .first()
-        .setInputFiles({ name: 'guard.txt', mimeType: 'text/plain', buffer: Buffer.from('guard') });
-
-    const checkbox = page.getByRole('checkbox', { name: 'Network relay fallback' });
-    const box = checkbox.locator('xpath=following-sibling::div[1]');
-
-    const ticked = await seenBox(box);
-    expect(sameRgb(ticked.border, [255, 255, 255]), 'ticked: the outline, in white').toBe(true);
-    expect(sameRgb(ticked.background, [255, 255, 255]), 'ticked: the inside, in white').toBe(true);
-
-    await box.click();
-    await page.mouse.move(0, 0);
-    await expect.poll(async () => sameRgb((await seenBox(box)).background, (await seenBox(box)).surround)).toBe(true);
-    const unticked = await seenBox(box);
-    expect(unticked.width, 'unticked: the box, as big as it was').toBe(16);
-    expect(unticked.height, 'unticked: the box, as big as it was').toBe(16);
-    expect(unticked.borderWidth, 'unticked: the outline, as thin as it was').toBe(1);
-
-    await box.hover();
-    await expect
-        .poll(async () => sameRgb((await seenBox(box)).border, (await seenBox(box)).zinc400), {
-            message: 'under the pointer: the outline, in zinc-400',
-            timeout: 5_000,
-        })
-        .toBe(true);
-});
-
-test('Contribute to global stats: hover, ticked, inside, and geometry guards', async ({ page }) => {
-    await page.goto(`/#room=${randomUUID()}`);
-    const checkbox = page.getByRole('checkbox', { name: 'Contribute to global stats' });
-    const box = checkbox.locator('xpath=following-sibling::div[1]');
-
-    const ticked = await seenBox(box);
-    expect(sameRgb(ticked.border, [255, 255, 255]), 'ticked: the outline, in white').toBe(true);
-    expect(sameRgb(ticked.background, [255, 255, 255]), 'ticked: the inside, in white').toBe(true);
-
-    await box.click();
-    await page.mouse.move(0, 0);
-    await expect.poll(async () => sameRgb((await seenBox(box)).background, (await seenBox(box)).surround)).toBe(true);
-    const unticked = await seenBox(box);
-    expect(unticked.width, 'unticked: the box, as big as it was').toBe(16);
-    expect(unticked.height, 'unticked: the box, as big as it was').toBe(16);
-    expect(unticked.borderWidth, 'unticked: the outline, as thin as it was').toBe(1);
-
-    await box.hover();
-    await expect
-        .poll(async () => sameRgb((await seenBox(box)).border, (await seenBox(box)).zinc400), {
-            message: 'under the pointer: the outline, in zinc-400',
-            timeout: 5_000,
-        })
-        .toBe(true);
-});
+        // The words are part of the label, so pointing at them counts too.
+        await page.getByText(name, { exact: true }).hover();
+        const pointed = await seen(box);
+        expect(pointed.outline, 'under the pointer: the outline, in zinc-400').toEqual(pointed.zinc400);
+        expect(contrast(pointed.outline, pointed.card), 'under the pointer: brighter than at rest').toBeGreaterThan(
+            contrast(rest.outline, rest.card),
+        );
+    });
+}
