@@ -53,7 +53,7 @@ import {REJOIN_FAILED_STATUS, REJOINING_STATUS, rejoinAllowed, rejoinDelay, stat
 import {peerDisconnectAction, teardownClaimsClose} from '@/lib/peerDisconnect';
 import {LINK_INVALID, afterReconnect, isLinkInvalid, peerBanner, withRefusalBanner, withoutRefusalBanner} from '@/lib/refusalBanner';
 import {copyText} from '@/lib/clipboard';
-import {newestFileScroll} from '@/lib/fileListScroll';
+import {fileListScrolls, followsNewestFile, newestFileScroll} from '@/lib/fileListScroll';
 import {mainPageHoldsTab, receiveUnderWay, unsavedCount} from '@/lib/pageGuards';
 import {reloadGate} from '@/lib/reloadGate';
 import {routeLabel} from '@/lib/routeLog';
@@ -275,6 +275,11 @@ export function P2PTransfer() {
     const transferCompleteRef = useRef(false);
     const progressRef = useRef(0);
     const fileListRef = useRef<HTMLDivElement>(null);
+    // Whether the received list follows the next file, as of its last scroll,
+    // and where it stood then. See followsNewestFile in lib/fileListScroll.ts.
+    const listFollowRef = useRef({ following: true, top: 0 });
+    // The Download in the received list that got its focus from the keyboard.
+    const keyboardFocusRef = useRef<EventTarget | null>(null);
     // Names the sending list after the visible Files label once it is a
     // keyboard stop (see SelectedFilesList).
     const filesLabelId = useId();
@@ -563,10 +568,57 @@ export function P2PTransfer() {
         setIsSender(!link.room && !link.incomplete);
     }, []);
 
+    // Added again at each file: the Link Invalid card takes the list off the
+    // page, and a reconnect can bring a new one back.
+    useEffect(() => {
+        const list = fileListRef.current;
+        if (!list || isSender) return;
+        const onScroll = () => {
+            const top = list.scrollTop;
+            const { following } = listFollowRef.current;
+            listFollowRef.current = { following: followsNewestFile(list, listFollowRef.current), top };
+            // A person scrolled up. In Chromium a wheel turned up in the middle
+            // of the page's own smooth scroll does not end that scroll: this does.
+            if (following && !listFollowRef.current.following) list.scrollTop = top;
+        };
+        // Chromium on macOS drops a wheel turned up in the middle of the page's
+        // own smooth scroll: the list never moves up, so onScroll never hears of
+        // it. Move the list by that first turn here. The next ones are the
+        // browser's, because the list has stopped following by then.
+        const onWheel = (event: WheelEvent) => {
+            if (event.deltaY >= 0 || event.ctrlKey || list.scrollTop === 0) return;
+            const atEnd = followsNewestFile(list, { following: false, top: 0 });
+            if (atEnd || !listFollowRef.current.following) return;
+            event.preventDefault();
+            listFollowRef.current.following = false;
+            list.scrollTo({ top: list.scrollTop + event.deltaY, behavior: 'instant' });
+        };
+        // Asked as focus arrives, and not as a file lands: with another window
+        // in front nothing matches :focus-visible, though the button keeps its
+        // focus. Focus that a mouse click brings does not, and holds nothing.
+        const onFocusIn = ({ target }: FocusEvent) => {
+            keyboardFocusRef.current = (target as Element).matches('a:focus-visible') ? target : null;
+        };
+        list.addEventListener('scroll', onScroll);
+        list.addEventListener('wheel', onWheel);
+        list.addEventListener('focusin', onFocusIn);
+        return () => {
+            list.removeEventListener('scroll', onScroll);
+            list.removeEventListener('wheel', onWheel);
+            list.removeEventListener('focusin', onFocusIn);
+        };
+    }, [isSender, receivedFiles.length]);
+
     useEffect(() => {
         const timer = setTimeout(() => {
             const container = fileListRef.current;
-            if (container && !isSender) {
+            if (!container || isSender) return;
+            // A scroll box that stays put for a focused Download stands short
+            // of its end from here on, and waits to be scrolled back there.
+            if (keyboardFocusRef.current === document.activeElement && fileListScrolls(receivedFiles.length)) {
+                listFollowRef.current.following = false;
+            }
+            if (listFollowRef.current.following) {
                 container.scrollTo({
                     top: container.scrollHeight,
                     behavior: newestFileScroll(window.matchMedia('(prefers-reduced-motion: reduce)').matches),
