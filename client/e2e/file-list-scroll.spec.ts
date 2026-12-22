@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { randomBytes } from 'crypto';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -569,4 +569,311 @@ test('after the send, the sending list is still a keyboard stop, and End shows t
         await senderCtx.close();
         await receiverCtx.close();
     }
+});
+
+// The received list follows the files that land while it stands at its end. It
+// stays where it is once it is scrolled up, or a Download in it has keyboard
+// focus, because saving files one by one goes on while the rest arrive. In
+// these tests the sending page holds its files back, so that each test says
+// when the next ones land.
+
+const contexts: BrowserContext[] = [];
+
+test.afterEach(async () => {
+    await Promise.all(contexts.splice(0).map((context) => context.close()));
+});
+
+/** Lets the sending page read `count` files, and the next n at each letGo(n).
+ *  The page reads a file this small in one go, just before it sends it. */
+const holdAfter = (page: Page, count: number) =>
+    page.evaluate((first) => {
+        const read = Blob.prototype.arrayBuffer;
+        const waiting: (() => void)[] = [];
+        let free = first;
+        (window as unknown as { letGo: (n: number) => void }).letGo = (n) => {
+            free += n;
+            while (free > 0 && waiting.length > 0) {
+                free -= 1;
+                waiting.shift()!();
+            }
+        };
+        Blob.prototype.arrayBuffer = function (this: Blob) {
+            if (free > 0) {
+                free -= 1;
+                return read.call(this);
+            }
+            return new Promise<void>((go) => waiting.push(go)).then(() => read.call(this));
+        };
+    }, count);
+
+/** A transfer of `total` files of which `landed` have landed. letGo(n) lets
+ *  the next n go, and land(n) waits for their rows as well. */
+async function halfReceived(browser: Browser, landed: number, total: number, options: BrowserContextOptions = {}) {
+    const senderCtx = await browser.newContext();
+    const receiverCtx = await browser.newContext(options);
+    contexts.push(senderCtx, receiverCtx);
+    const sender = await senderCtx.newPage();
+    const receiver = await receiverCtx.newPage();
+    // The receive is only here to fill the list: keep it out of the stats counter.
+    await receiver.addInitScript(() => {
+        try { localStorage.setItem('floe:report-stats', 'false'); } catch { /* ignore */ }
+    });
+
+    const link = await senderSetup(sender, fixtures(total));
+    await holdAfter(sender, landed);
+    let rows = landed;
+    const arrived = () => expect(receiver.locator('a[download]')).toHaveCount(rows, { timeout: 30_000 });
+    const letGo = (n: number) => {
+        rows += n;
+        return sender.evaluate((more) => (window as unknown as { letGo: (n: number) => void }).letGo(more), n);
+    };
+    await receiver.goto(link);
+    await arrived();
+
+    const name = (i: number) => `list-scroll-${total}-${i}.bin`;
+    return {
+        sender,
+        receiver,
+        list: fileList(receiver, name(1)),
+        sending: fileList(sender, name(1)),
+        download: (i: number) => receiver.getByRole('link', { name: `Download ${name(i)}`, exact: true }),
+        letGo,
+        land: async (n: number) => {
+            await letGo(n);
+            await arrived();
+        },
+    };
+}
+
+const scrollTop = (list: Locator) => list.evaluate((el) => el.scrollTop);
+
+/** Waits until the list stands at its end. */
+const atEnd = (list: Locator, message: string) =>
+    expect
+        .poll(() => list.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop)), {
+            message: `${message}: how far the list stands from its end`,
+            intervals: [50],
+            timeout: 5_000,
+        })
+        .toBeLessThanOrEqual(1);
+
+/** Long enough for a list that is going to move: the page scrolls it 100 ms
+ *  after a file lands, and a few rows take well under half a second. */
+const afterTheScroll = (list: Locator) => list.page().waitForTimeout(700);
+
+/** Puts another window in front of the page. The focused button is still
+ *  document.activeElement then, but nothing on the page matches :focus or
+ *  :focus-visible. Playwright keeps every page in front, so this plays the
+ *  browser's part. */
+const behindAnotherWindow = (page: Page) =>
+    page.evaluate(() => {
+        for (const { prototype } of [Element, Document]) {
+            const asks = prototype as unknown as Record<string, ((selector: string) => unknown) | undefined>;
+            for (const name of ['matches', 'closest', 'querySelector', 'querySelectorAll']) {
+                const ask = asks[name];
+                if (ask) asks[name] = function (selector) { return ask.call(this, selector.replace(/:focus(-visible|-within)?(?![\w-])/g, ':not(*)')); };
+            }
+        }
+        document.hasFocus = () => false;
+        const focused = document.activeElement!;
+        focused.dispatchEvent(new FocusEvent('blur'));
+        focused.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        window.dispatchEvent(new FocusEvent('blur'));
+    });
+
+test('a received list that was scrolled up stays where it is, and follows again from its end', async ({ browser }) => {
+    const { receiver, list, land } = await halfReceived(browser, 7, 13);
+    await atEnd(list, 'after 7 files');
+    const end = await restingScroll(list);
+
+    // Up by as little as one press of an arrow key scrolls, and as the
+    // scrollbar does it: with no wheel, no touch and no key. Then to the top.
+    await list.evaluate((el) => { el.scrollTop -= 40; });
+    await land(2);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, scrolled up by 40 px before 2 more files landed').toBe(end - 40);
+
+    await list.hover();
+    await receiver.mouse.wheel(0, -1_000);
+    await expect.poll(() => scrollTop(list), { timeout: 5_000 }).toBe(0);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, scrolled to the top before another file landed').toBe(0);
+
+    await receiver.mouse.wheel(0, 2_000);
+    await atEnd(list, 'scrolled back down');
+    await land(1);
+    await atEnd(list, 'after a file landed with the list back at its end');
+
+    // Up again the moment the list has followed. With reduced motion it jumps,
+    // so there is no scroll of its own left to wait for.
+    await receiver.emulateMedia({ reducedMotion: 'reduce' });
+    await land(1);
+    await atEnd(list, 'after a file landed with reduced motion');
+    const last = await scrollTop(list);
+    await receiver.mouse.wheel(0, -40);
+    await expect.poll(() => scrollTop(list), { timeout: 5_000 }).toBe(last - 40);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, scrolled up the moment the list had followed').toBe(last - 40);
+});
+
+test('a received list that is scrolled up on its way to the newest file stays there', async ({ browser }) => {
+    const { receiver, list, land } = await halfReceived(browser, 7, 12);
+    await atEnd(list, 'after 7 files');
+    const end = await restingScroll(list);
+    await list.hover();
+
+    // The wheel is turned up in the middle of the page's own scroll.
+    await land(3);
+    await expect
+        .poll(() => scrollTop(list), { message: 'scrollTop, on the way to 3 more files', intervals: [20], timeout: 5_000 })
+        .toBeGreaterThan(end);
+    await receiver.mouse.wheel(0, -1_000);
+    await afterTheScroll(list);
+    const stopped = await scrollTop(list);
+    expect(stopped, 'scrollTop, a wheel turned up on the way to 3 more files').toBeLessThan(end);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, after that, once another file landed').toBe(stopped);
+});
+
+test('a received list stays where it is while a Download in it has keyboard focus', async ({ browser }) => {
+    const { receiver, list, download, land } = await halfReceived(browser, 7, 14);
+    await atEnd(list, 'after 7 files');
+    const end = await restingScroll(list);
+
+    // Row 5, which shows whole at the end of the list: focus moves nothing.
+    await download(7).focus();
+    await receiver.keyboard.press('Shift+Tab');
+    await receiver.keyboard.press('Shift+Tab');
+    await expect(download(5)).toBeFocused();
+    expect(await scrollTop(list), 'scrollTop, row 5 focused').toBe(end);
+    await land(2);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, row 5 focused while 2 more files landed').toBe(end);
+    expect(await inList(download(5)), 'the focused Download of row 5 in view').toBe(true);
+
+    // The mouse takes over. No button has keyboard focus now, but the list
+    // stands two rows short of its end, and it follows only from there.
+    await download(7).click();
+    expect(await scrollTop(list), 'scrollTop, after the click').toBe(end);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, keyboard focus gone before another file landed').toBe(end);
+
+    // Row 1: the browser scrolls the list up to it.
+    for (let i = 0; i < 6; i++) await receiver.keyboard.press('Shift+Tab');
+    await expect(download(1)).toBeFocused();
+    await expect.poll(() => inList(download(1)), { timeout: 5_000 }).toBe(true);
+    const top = await restingScroll(list);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, row 1 focused while another file landed').toBe(top);
+    expect(await inList(download(1)), 'the focused Download of row 1 in view').toBe(true);
+
+    // Focus moves on to a control outside the list, which still stands
+    // scrolled up. Back at its end the list follows, whatever has focus there.
+    await receiver.keyboard.press('Shift+Tab');
+    expect(
+        await list.evaluate((el) => !el.contains(document.activeElement) && document.activeElement!.matches(':focus-visible')),
+        'keyboard focus on a control outside the list',
+    ).toBe(true);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, scrolled up with the keyboard before another file landed').toBe(top);
+    await list.hover();
+    await receiver.mouse.wheel(0, 2_000);
+    await atEnd(list, 'scrolled back down');
+    await land(1);
+    await atEnd(list, 'after a file landed with keyboard focus outside the list');
+
+    // Nor does focus on the list itself hold it: Firefox makes a scroll box a
+    // keyboard stop of its own.
+    await list.evaluate((el) => { el.tabIndex = 0; });
+    await receiver.keyboard.press('Tab');
+    await expect(list).toBeFocused();
+    await land(1);
+    await atEnd(list, 'after a file landed with keyboard focus on the list itself');
+});
+
+test('a received list stays for a Download with keyboard focus while another window is in front', async ({ browser }) => {
+    const { receiver, list, download, land } = await halfReceived(browser, 0, 5);
+
+    // No key is pressed in the list: the checkbox above it has keyboard focus,
+    // and the page hands that on to row 1 as the first file lands.
+    const checkbox = receiver.getByRole('checkbox', { name: 'Contribute to global stats' });
+    await checkbox.focus();
+    await receiver.keyboard.press('Tab');
+    await receiver.keyboard.press('Shift+Tab');
+    await expect(checkbox).toBeFocused();
+    await land(4);
+    await expect(download(1)).toBeFocused();
+
+    // Then the fifth file makes the list a scroll box.
+    await behindAnotherWindow(receiver);
+    await land(1);
+    await afterTheScroll(list);
+    expect(await scrollTop(list), 'scrollTop, row 1 focused and another window in front while a fifth file landed').toBe(0);
+});
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`a received list at its end follows files that land one after another, reduced motion ${reducedMotion}`, async ({ browser }) => {
+        const { list, letGo, land } = await halfReceived(browser, 7, 42, { reducedMotion });
+        await atEnd(list, 'after 7 files');
+        const before = await restingScroll(list);
+
+        // Two dozen files at once make a scroll of about 700 ms, and the next
+        // file lands on its way, at neither the old end nor the new one.
+        await letGo(24);
+        await expect.poll(() => scrollTop(list), { intervals: [20], timeout: 30_000 }).toBeGreaterThan(before);
+        await list.page().waitForTimeout(200);
+        await land(1);
+        await atEnd(list, 'after 32 files');
+
+        // Then one by one: on the way, as the scroll ends, and after it.
+        for (let i = 1; i <= 9; i++) {
+            await letGo(1);
+            await list.page().waitForTimeout(40 * i);
+        }
+        await land(1);
+        await atEnd(list, 'after 42 files');
+    });
+}
+
+test('a mouse click on a Download leaves the received list following', async ({ browser }) => {
+    const { receiver, list, download, land } = await halfReceived(browser, 2, 9);
+    // Keyboard focus that came and went before the list was a scroll box
+    // leaves it following too: a list that shows every row is at its end. And
+    // a click on the same button later is still a click.
+    await download(2).focus();
+    await receiver.keyboard.press('Shift+Tab');
+    await expect(download(1)).toBeFocused();
+    await land(1);
+    await afterTheScroll(list);
+    await download(3).click();
+    await download(1).click();
+    await land(4);
+    await atEnd(list, 'after 7 files');
+    await download(7).click();
+    await expect(download(7)).toBeFocused();
+    await land(1);
+    await atEnd(list, 'after 8 files');
+    await behindAnotherWindow(receiver);
+    await land(1);
+    await atEnd(list, 'after 9 files, the last with another window in front');
+});
+
+test('the sending list never moves by itself', async ({ browser }) => {
+    const { sending, land } = await halfReceived(browser, 2, 8);
+    await afterTheScroll(sending);
+    expect(await maxScroll(sending), 'how far the sending list scrolls').toBeGreaterThan(90);
+    expect(await scrollTop(sending), 'scrollTop, 2 of 8 files sent').toBe(0);
+    await sending.evaluate((el) => { el.scrollTop = 90; });
+    await land(3);
+    await afterTheScroll(sending);
+    expect(await scrollTop(sending), 'scrollTop, scrolled to 90 before 3 more files were sent').toBe(90);
+    await land(3);
+    await afterTheScroll(sending);
+    expect(await scrollTop(sending), 'scrollTop, once every file was sent').toBe(90);
 });

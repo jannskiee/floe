@@ -35,3 +35,31 @@ export function fileListScrolls(rows: number): boolean {
 export function newestFileScroll(reducedMotion: boolean): ScrollBehavior {
     return reducedMotion ? 'auto' : 'smooth';
 }
+
+// How far short of its end the received list may stand and still count as at
+// it. The last row's hidden tooltip leaves 23 px of nothing under the row (see
+// the top of this file), so a list within 24 px shows its last row whole. One
+// press of an arrow key scrolls 40 px, and that is scrolling up.
+const AT_END_PX = 24;
+
+/**
+ * Whether the received list follows the next file. Asked at each scroll of the
+ * list, with the answer at the scroll before (true at the start) and where the
+ * list stood then.
+ *
+ * Not asked as a file lands: its row is in the list by then, and a list that
+ * stood at its end stands a row short of the new one. A row that is added
+ * fires no scroll event, so the last answer still holds.
+ *
+ * At its end the list follows, however it came to be there. Short of its end
+ * it goes on following while it moves down, because the page's own smooth
+ * scroll passes through there, and it stops once it moves up: only a person
+ * does that.
+ */
+export function followsNewestFile(
+    list: Pick<Element, 'scrollTop' | 'scrollHeight' | 'clientHeight'>,
+    before: { following: boolean; top: number }
+): boolean {
+    const short = list.scrollHeight - list.clientHeight - list.scrollTop;
+    return short <= AT_END_PX || (before.following && list.scrollTop >= before.top);
+}
