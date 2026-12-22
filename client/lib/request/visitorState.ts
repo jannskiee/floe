@@ -264,8 +264,10 @@ const RETRY_FROM: readonly VisitorState[] = ['V4', 'V5b', 'V5c', 'V8a', 'V8b', '
 const LIVE_ATTEMPT: readonly VisitorState[] = ['V6', 'V6c', 'V7', 'V10'];
 
 const TEARDOWN: VisitorEffect[] = ['clearTimers', 'disconnectSocket', 'releaseWakeLock', 'destroyPeer'];
-/** With the channel open, the fixed Cancel reason goes first, and the effect
- *  that sends it destroys the peer once it has reached the wire. */
+/** A stop of this page's own: Cancel, or a file it can no longer read. With the
+ *  channel open, the fixed Cancel reason goes first, and the effect that sends
+ *  it destroys the peer once it has reached the wire. A close with nothing in
+ *  front of it reads to the host as a lost connection. */
 const CANCEL_TEARDOWN: VisitorEffect[] = ['sendCancelAbort', 'clearTimers', 'disconnectSocket', 'releaseWakeLock'];
 /** The same shape for a failed key check: nothing has been named, and the stop is all the
  *  host hears. */
@@ -604,7 +606,9 @@ function connecting(model: VisitorModel, event: VisitorEvent): Step {
             // Chromium cannot read never goes out as an empty one), and file 1
             // can fail that read here, still in Connecting (W3 R3-01). Nothing
             // was sent; the C-130 card names the file.
-            return model.sendStarted ? end(model, 'V11', { stop: null, unreadableIndex: event.index }) : stay(model);
+            return model.sendStarted
+                ? to(model, 'V11', { stop: null, unreadableIndex: event.index }, [...CANCEL_TEARDOWN])
+                : stay(model);
         case 'CHANNEL_CLOSED':
         case 'SEND_SETTLED_SILENT':
             // The channel went, or the send gave up, before any metadata:
@@ -634,7 +638,7 @@ function waiting(model: VisitorModel, event: VisitorEvent): Step {
             // The frozen C-130 row: an unreadable file maps to V11. The sender
             // reads a file with bytes after its ack, and a zero-size one just
             // before its metadata, so file 1 can also arrive in Connecting.
-            return end(model, 'V11', { stop: null, unreadableIndex: event.index });
+            return to(model, 'V11', { stop: null, unreadableIndex: event.index }, [...CANCEL_TEARDOWN]);
         case 'CANCEL':
             return to(model, 'V6d', {}, [...CANCEL_TEARDOWN]);
         case 'VERIFIED_COUNT':
@@ -683,7 +687,7 @@ function sending(model: VisitorModel, event: VisitorEvent): Step {
             // The frozen C-130 row: an unreadable file maps to V11. The sender
             // reads a file with bytes after its ack, and a zero-size one just
             // before its metadata, so file 1 can also arrive in Connecting.
-            return end(model, 'V11', { stop: null, unreadableIndex: event.index });
+            return to(model, 'V11', { stop: null, unreadableIndex: event.index }, [...CANCEL_TEARDOWN]);
         case 'CANCEL':
             return to(model, 'V11a', {}, [...CANCEL_TEARDOWN]);
         case 'VERIFIED_COUNT':

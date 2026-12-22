@@ -436,7 +436,8 @@ the code `unverified`:
   an ack, and for an error of its own. It also does so for a connection that needs the relay while
   [**Network relay fallback**](/glossary#network-relay-fallback) is off.
 - A sender does so for its own cancel: the request-link page, `floe send --to`, and Ctrl+C on a
-  plain `floe send` all send `The sender stopped.`
+  plain `floe send` all send `The sender stopped.` The request-link page sends the same for a file it
+  can no longer read.
 
 A receiver shows the reason in place of a lost-connection message. Floe Desktop, as the host of a
 request link, shows wording of its own instead. Every other sender stop sends no message:
@@ -652,7 +653,7 @@ that grows after its size is announced cannot overrun the announcement. A Go sen
 file shrank or grew while it was being read fails locally, sends no end marker, and tells the
 receiver the file changed. The receiver then does not report a byte count that reads like a network
 fault. A browser sender that can no longer read its file stops without an end marker, and tells the
-receiver why.
+receiver that it stopped.
 
 A sender can also put a SHA-256 of the file in its `end` frame. A Go receiver hashes the bytes as
 it writes them and never reads the file back from disk; a browser receiver hashes the assembled
