@@ -305,7 +305,7 @@ meet:
 | Receiver connected, sender never starts | 30 seconds, then [`connected, but no data arrived from the sender within 30s`](/troubleshooting#connected-but-no-data-arrived-from-the-sender-within-30s) |
 | Sender waiting for the receiver to accept | 120 seconds, the time to answer `Accept? [Y/n]`, then [`timed out waiting for ack`](/troubleshooting#timed-out-waiting-for-ack). With `--to`, the person at Floe Desktop has 9 minutes 45 seconds to answer, and `floe send --to` waits up to 10 minutes 15 seconds. Then `They did not answer in time. Nothing was sent.` |
 | A transfer that stops making progress | 60 seconds |
-| Sender waiting for the receiver to confirm | No limit while the connection lasts; about 30 seconds after the receiver goes silent, [`the connection closed before the receiver confirmed delivery`](/troubleshooting#the-connection-closed-before-the-receiver-confirmed-delivery). Only `floe receive` 1.11.0 or later and Floe Desktop 0.3.0 or later confirm. |
+| Sender waiting for the receiver to confirm | No limit while the connection lasts; about 30 seconds after the receiver goes silent, [`the connection closed before the receiver confirmed delivery`](/troubleshooting#the-connection-closed-before-the-receiver-confirmed-delivery). Only `floe receive` 1.11.0 or later, Floe Desktop 0.3.0 or later, and browsers confirm. |
 | The byte-count report after a transfer | 5 seconds, and it never affects the files |
 
 During setup, a peer that leaves ends the wait at once, with
