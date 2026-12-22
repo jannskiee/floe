@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Guards the checksum step of public/install.sh and public/install.ps1: a download
- * that cannot be checked is never installed.
+ * that cannot be checked is never installed. And the PATH step of install.ps1: it
+ * never rewrites what the user's PATH already holds.
  *
  * This lives in lib/ for the reason serviceWorker.test.ts does: vitest.config.ts
  * collects only lib/ and app/, and these are files served verbatim. No CI job runs
@@ -19,6 +20,13 @@ import { fileURLToPath } from 'node:url';
  * and with a missing line now a refusal, reading it that way would stop every
  * install. A change to this step needs a real run: `irm https://floe.one/install.ps1
  * | iex` has to print "Checksum verified."
+ *
+ * The PATH step went wrong the same quiet way. [Environment]::GetEnvironmentVariable
+ * hands the PATH over with its %VARIABLES% already replaced, so writing it back froze
+ * them, turned the value from REG_EXPAND_SZ into REG_SZ, and stopped on an account
+ * with no PATH at all (measured on Windows PowerShell 5.1, 2026-12-22, by running the
+ * whole script with HKEY_CURRENT_USER pointed at a throwaway key: RegOverridePredefKey).
+ * A change to this step needs that run too, never one against a real PATH.
  */
 function read(name: string): string {
     return readFileSync(fileURLToPath(new URL(`../public/${name}`, import.meta.url)), 'utf8').replace(
@@ -96,5 +104,19 @@ describe('install.ps1', () => {
         expect(ps1).toContain('-OutFile $ChecksumsPath');
         expect(ps1).toContain('Get-Content -LiteralPath $ChecksumsPath');
         expect(ps1).not.toMatch(/\.Content\b/);
+    });
+
+    it('reads and writes the user PATH as it is stored, with its %VARIABLES%', () => {
+        expect(ps1).toContain('.GetValue("Path", "", "DoNotExpandEnvironmentNames")');
+        expect(ps1).toContain('.SetValue("Path", $NewPath, "ExpandString")');
+        // Both of these handle the PATH as text whose %VARIABLES% are gone.
+        expect(ps1).not.toMatch(/[GS]etEnvironmentVariable\("Path"/i);
+        expect(ps1).not.toContain('$env:Path');
+    });
+
+    it('builds the new PATH from the stored text, not from the expanded copy it searches', () => {
+        expect(ps1).toContain('$NewPath = ($StoredPath.TrimEnd(";") + ";$InstallDir").TrimStart(";")');
+        expect(ps1.match(/ExpandEnvironmentVariables/g)).toHaveLength(1);
+        expect(ps1).toContain('$Folders = [Environment]::ExpandEnvironmentVariables($StoredPath) -split ";"');
     });
 });
