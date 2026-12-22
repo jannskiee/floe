@@ -21,7 +21,7 @@ export function StatsContributionToggle({ enabled, onChange }: StatsContribution
                     />
                     <div className={`h-4 w-4 rounded-sm border transition-all duration-150 flex items-center justify-center peer-focus-visible:ring-[3px] peer-focus-visible:ring-ice/50 peer-focus-visible:outline-hidden ${enabled
                             ? 'bg-white border-white'
-                            : 'bg-transparent border-zinc-600 group-hover/report:border-zinc-400'
+                            : 'bg-transparent border-zinc-500 group-hover/report:border-zinc-400'
                         }`}>
                         {enabled && (
                             <svg viewBox="0 0 10 8" fill="none" className="h-2.5 w-2.5">
