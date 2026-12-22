@@ -198,8 +198,9 @@ This is worth knowing, because a file you expected to find under its original na
 with a number. The progress line shows the name actually written. After a single-file transfer, **Show in
 folder** selects the file that was really written rather than the name you were expecting.
 
-Folders are not renamed, only the files inside them. Receiving the same folder twice merges it into the
-existing one, with the colliding files numbered.
+A folder gets a number only when a file already has its name. The number goes at the end, such as `notes (1)`,
+and every file of that folder goes in there. Receiving the same folder twice merges it into the existing one,
+with the colliding files numbered.
 
 While a file is still arriving it appears in the folder as `name.ext.part`, and it takes its real name only at
 the moment it is complete. Anything you see without `.part` is whole.

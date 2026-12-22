@@ -305,7 +305,7 @@ func ReceiveFilesWithOptions(dc *webrtc.DataChannel, outputDir string, autoAccep
 	var currentInfo FileInfo
 	var currentDisplayName string // displayText(currentInfo.FileName): every print, callback and error uses this, never the raw name
 	var currentRel string         // the relative path the file is claimed under: safeJoin's result, checked by layer 1
-	var currentBase string        // currentRel under effectiveOutputDir; the de-collision sequence starts here
+	var currentBase string        // the path in the folder claimDir gives it; the de-collision sequence starts here
 	var currentDest string        // final path claimed for the file (see claimPart)
 	var currentSavedName string   // FINAL on-disk name, relative to effectiveOutputDir (see Progress.SavedName)
 	var currentRenamed bool       // the name hook renamed this file's leaf (FileDone.Renamed)
@@ -817,10 +817,11 @@ func ReceiveFilesWithOptions(dc *webrtc.DataChannel, outputDir string, autoAccep
 				// own disk refusing after the sender was accepted. It used to
 				// return the raw OS error and send nothing, so the sender waited
 				// out its ack deadline; refuseWrite names it on the wire.
-				currentBase = filepath.Join(effectiveOutputDir, currentRel)
-				if err := os.MkdirAll(filepath.Dir(currentBase), 0755); err != nil {
+				dir, err := claimDir(effectiveOutputDir, filepath.Dir(currentRel), hints)
+				if err != nil {
 					return refuseWrite(dc, localVer, filesReceived, true, fmt.Errorf("cannot create directory: %w", err))
 				}
+				currentBase = filepath.Join(dir, filepath.Base(currentRel))
 				currentFile, currentDest, err = openPart(currentBase, hints)
 				if err != nil {
 					return refuseWrite(dc, localVer, filesReceived, true, fmt.Errorf("cannot create file %s: %w", currentBase, err))
