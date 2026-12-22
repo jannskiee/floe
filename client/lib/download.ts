@@ -255,12 +255,33 @@ export interface NameSet {
  * Windows, Expand-Archive stopped at the second with "already exists" (the
  * review of the streamed ZIP, 2026-10-16). Names keep their own case; only
  * the comparison folds.
+ *
+ * A path is also taken when it is a folder of another path. Keep the folded
+ * paths sorted, then binary-search for the first path at or after
+ * `name + '/'`; any descendant must be at that position or later. This finds
+ * folders without storing every intermediate folder, so stored names grow
+ * with the number of entries rather than their total path depth.
  */
-function foldedNames(): NameSet {
+function foldedNames(paths: readonly string[] = []): NameSet {
     const taken = new Set<string>();
     const fold = (name: string) => name.normalize('NFC').toLowerCase();
+    const sorted = paths.map(fold).sort();
+    const isFolder = (folded: string) => {
+        const inside = `${folded}/`;
+        let low = 0;
+        let high = sorted.length;
+        while (low < high) {
+            const mid = (low + high) >>> 1;
+            if (sorted[mid] < inside) low = mid + 1;
+            else high = mid;
+        }
+        return low < sorted.length && sorted[low].startsWith(inside);
+    };
     return {
-        has: (name) => taken.has(fold(name)),
+        has: (name) => {
+            const folded = fold(name);
+            return taken.has(folded) || isFolder(folded);
+        },
         add: (name) => taken.add(fold(name)),
     };
 }
@@ -270,8 +291,10 @@ function foldedNames(): NameSet {
  * given, one entry per item.
  *
  * Names that differ only in letter case count as one (foldedNames), so the
- * second is numbered. Sanitizing comes BEFORE de-duplicating, and that order
- * is load-bearing.
+ * second is numbered. All paths are sanitized before naming starts, allowing
+ * foldedNames to detect a file whose name is another entry's folder no matter
+ * which entry comes first. Entries are still named in the original order.
+ * Sanitizing comes BEFORE de-duplicating, and that order is load-bearing.
  * Reversed, `a:b.txt` and `a?b.txt` are blessed as distinct and then both
  * collapse to `a_b.txt`, so the archive holds two entries of one name and
  * extracting it keeps only one of them.
@@ -284,9 +307,10 @@ function foldedNames(): NameSet {
 export function buildZipEntries(
     items: readonly { fileName: unknown; blob: Blob }[]
 ): { name: string; blob: Blob }[] {
-    const used = foldedNames();
-    return items.map((item) => ({
-        name: dedupeFileName(sanitizeZipEntryName(item.fileName), used),
+    const names = items.map((item) => sanitizeZipEntryName(item.fileName));
+    const used = foldedNames(names);
+    return items.map((item, i) => ({
+        name: dedupeFileName(names[i], used),
         blob: item.blob,
     }));
 }

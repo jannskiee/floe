@@ -446,3 +446,212 @@ describe('buildZipEntries', () => {
         ])).toEqual(['_proto_', 'a.txt', 'f/nested.bin']);
     });
 });
+
+// No unpacker keeps a file and a folder of one name in one place, so a file
+// whose whole path is a folder of another entry is numbered like any other
+// taken name, and the folder stays as the sender named it. Which of the two
+// comes first makes no difference.
+describe('buildZipEntries, a file beside a folder of its name', () => {
+    const text = (s: string) => new Blob([s]);
+    const names = (...fileNames: unknown[]) =>
+        buildZipEntries(fileNames.map((fileName) => ({ fileName, blob: text('x') }))).map((e) => e.name);
+    const fold = (name: string) => name.normalize('NFC').toLowerCase();
+    // Every folder of a path: a and a/b for a/b/c.txt.
+    const foldersOf = (name: string) => name.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+    // A path without its last segment: a/b/ for a/b/c.txt, nothing for c.txt.
+    const folderPart = (name: string) => name.slice(0, name.lastIndexOf('/') + 1);
+
+    it('numbers the file and keeps the folder, whichever comes first', () => {
+        expect(names('notes', 'notes/todo.txt')).toEqual(['notes (1)', 'notes/todo.txt']);
+        expect(names('notes/todo.txt', 'notes')).toEqual(['notes/todo.txt', 'notes (1)']);
+    });
+
+    it('numbers it when the two differ only in letter case', () => {
+        expect(names('Notes', 'notes/todo.txt')).toEqual(['Notes (1)', 'notes/todo.txt']);
+        expect(names('NOTES/todo.txt', 'notes')).toEqual(['NOTES/todo.txt', 'notes (1)']);
+    });
+
+    it('numbers it when the two differ only in how an accent is written', () => {
+        const composed = 'caf\u00e9';
+        const decomposed = 'cafe\u0301';
+        expect(names(composed, `${decomposed}/menu.txt`)).toEqual([`${composed} (1)`, `${decomposed}/menu.txt`]);
+        expect(names(`${composed}/menu.txt`, decomposed)).toEqual([`${composed}/menu.txt`, `${decomposed} (1)`]);
+    });
+
+    it('counts every folder of a path, the first, the last and those between', () => {
+        expect(names('a/b', 'a/b/c.txt')).toEqual(['a/b (1)', 'a/b/c.txt']);
+        expect(names('a/b/c/d.txt', 'a')).toEqual(['a/b/c/d.txt', 'a (1)']);
+        expect(names('a/b/c/d.txt', 'a/b')).toEqual(['a/b/c/d.txt', 'a/b (1)']);
+        expect(names('a/b/c/d.txt', 'a/b/c')).toEqual(['a/b/c/d.txt', 'a/b/c (1)']);
+        // A file can be inside one folder and named as another.
+        expect(names('a', 'a/b', 'a/b/c')).toEqual(['a (1)', 'a/b (1)', 'a/b/c']);
+        // However deep the folder is: 30 folders down here.
+        const deep = Array.from({ length: 30 }, (_, i) => `d${i}`).join('/');
+        expect(names(deep, `${deep}/f.txt`)).toEqual([`${deep} (1)`, `${deep}/f.txt`]);
+    });
+
+    it('numbers before the extension, and a dotfile at its end, as for any taken name', () => {
+        expect(names('notes.d', 'notes.d/x.txt')).toEqual(['notes (1).d', 'notes.d/x.txt']);
+        expect(names('.config', '.config/app.toml')).toEqual(['.config (1)', '.config/app.toml']);
+        expect(names('src/v1.2', 'src/v1.2/main.go')).toEqual(['src/v1 (1).2', 'src/v1.2/main.go']);
+    });
+
+    it('never numbers it onto another folder or another file', () => {
+        expect(names('notes', 'notes/a.txt', 'notes (1)/b.txt')).toEqual(['notes (2)', 'notes/a.txt', 'notes (1)/b.txt']);
+        expect(names('notes (1)', 'notes', 'notes/a.txt')).toEqual(['notes (1)', 'notes (2)', 'notes/a.txt']);
+        // A second a.txt is numbered past a folder named "a (1).txt" too.
+        expect(names('a.txt', 'a.txt', 'a (1).txt/b.txt')).toEqual(['a.txt', 'a (2).txt', 'a (1).txt/b.txt']);
+    });
+
+    it('numbers each of two files that meet one folder', () => {
+        // The folder's name is taken before any entry is named, so the two
+        // files take their numbers in the order given.
+        expect(names('notes', 'Notes', 'notes/a.txt')).toEqual(['notes (1)', 'Notes (2)', 'notes/a.txt']);
+    });
+
+    it('finds the folder whatever else is in the list', () => {
+        // Names that sort on either side of "notes/": a space, "(", "-" and
+        // "." come before the slash; digits, "_", letters and accents after.
+        const around = [
+            'notes (2)', 'notes-old', 'notes.txt', 'notes0', 'notes_1', 'notes_2', 'notes_3', 'notes_4',
+            'notes\u00e9', 'n\u00f4tes', 'notesz',
+        ];
+        expect(names('notes', ...around, 'notes/todo.txt')).toEqual(['notes (1)', ...around, 'notes/todo.txt']);
+        const plain = ['b.txt', 'z1.txt', 'z2.txt', 'z3.txt', 'z4.txt', 'z5.txt'];
+        expect(names('\u00e9t\u00e9', '\u00e9t\u00e9/menu.txt', ...plain)).toEqual(['\u00e9t\u00e9 (1)', '\u00e9t\u00e9/menu.txt', ...plain]);
+        // A folder that differs by an accent is another folder, and a
+        // dictionary would put its files between those of this one.
+        expect(names('notes', 'n\u00f4tes/a.txt', 'notes/b.txt')).toEqual(['notes (1)', 'n\u00f4tes/a.txt', 'notes/b.txt']);
+    });
+
+    it('compares the names as the archive will hold them, not as the sender wrote them', () => {
+        expect(names('a:b', 'a?b/c.txt')).toEqual(['a_b (1)', 'a_b/c.txt']);
+        expect(names('notes', 'notes\\todo.txt')).toEqual(['notes (1)', 'notes/todo.txt']);
+        expect(names('notes.', 'notes /todo.txt')).toEqual(['notes (1)', 'notes/todo.txt']);
+        expect(names('../notes', './notes/todo.txt')).toEqual(['notes (1)', 'notes/todo.txt']);
+        expect(names('aux', '_aux/driver.sys')).toEqual(['_aux (1)', '_aux/driver.sys']);
+        expect(names('__proto__', '_proto_/a.txt')).toEqual(['_proto_ (1)', '_proto_/a.txt']);
+        expect(names(42, 'received_file/a.txt')).toEqual(['received_file (1)', 'received_file/a.txt']);
+    });
+
+    it('writes both into the archive, each with its own bytes', async () => {
+        const { archive } = await writeZip(buildZipEntries([
+            { fileName: 'notes', blob: text('the file') },
+            { fileName: 'notes/todo.txt', blob: text('inside the folder') },
+        ]));
+        const unzipped = unzipSync(new Uint8Array(await archive.arrayBuffer()));
+        expect(Object.keys(unzipped).sort()).toEqual(['notes (1)', 'notes/todo.txt']);
+        expect(new TextDecoder().decode(unzipped['notes (1)'])).toBe('the file');
+        expect(new TextDecoder().decode(unzipped['notes/todo.txt'])).toBe('inside the folder');
+    });
+
+    it('leaves no entry named as a folder of another, in any order of a mixed list', () => {
+        const mixed = [
+            'notes', 'notes/todo.txt', 'Notes', 'notes (1)/x', 'a/b', 'a/b/c.txt', 'A', 'a/B/C/d',
+            'readme.md', 'notes/todo.txt', 'x/y/z', 'X/Y',
+        ];
+        for (const list of [mixed, [...mixed].reverse(), [...mixed].sort()]) {
+            const out = names(...list);
+            // One entry per file, each folder as the sender named it.
+            expect(out.map(folderPart)).toEqual(list.map(folderPart));
+            const folded = out.map(fold);
+            expect(new Set(folded).size).toBe(folded.length);
+            const folders = new Set(folded.flatMap(foldersOf));
+            expect(folded.filter((name) => folders.has(name))).toEqual([]);
+        }
+    });
+
+    it('finds the folder among 50,000 files, without going through the list for each of them', () => {
+        const blob = text('x');
+        // The list grows, so a walk of it for each name fails within seconds.
+        for (const size of [5_000, 10_000, 25_000, 50_000]) {
+            // Each folder holds two files sent as cover.jpg, so half of the
+            // names are numbered, and one file is named as a folder.
+            const covers = Array.from({ length: size }, (_, i) => `photos/album-${i % (size / 2)}/cover.jpg`);
+            const list = ['photos/album-7', ...covers];
+            const wanted = ['photos/album-7 (1)', ...covers.map((name, i) => (i < size / 2 ? name : name.replace('.jpg', ' (1).jpg')))];
+            // Processor time, not the clock: other programs do not add to it.
+            const before = process.cpuUsage();
+            const out = buildZipEntries(list.map((fileName) => ({ fileName, blob })));
+            const { user, system } = process.cpuUsage(before);
+            expect(out[0].name).toBe(wanted[0]);
+            expect(out.findIndex((entry, i) => entry.name !== wanted[i])).toBe(-1);
+            // 50,000 names took 140 to 520 ms before the change and with it.
+            // A walk of the list for each name took 4.9 s or more (Node 22,
+            // 2026-12-21).
+            expect((user + system) / 1_000, `milliseconds for ${size} names`).toBeLessThan(3_000);
+        }
+    }, 60_000);
+
+    // The five below pass before the change too.
+    it('leaves a tree with no such pair exactly as it is', () => {
+        const tree = [
+            // Files that only begin like a folder, or share a name with a
+            // folder that is somewhere else.
+            'notes.txt', 'notes/todo.txt', 'notes/sub/a.txt', 'note', 'notes-old', 'notes (1)', 'Notes.TXT.bak',
+            'docs/notes', 'docs/notes.d/x', 'a/b/c.txt', 'a/b/d.txt', 'a/e.txt', 'b', 'sub',
+            // Names a pattern would read as more than their letters.
+            'v1.2', 'v1x2/readme.txt', 'c++', '[draft', 'a (b', 'x$', '^y',
+            // Names that are one only under a wider fold than the page's: an
+            // accent dropped, a sharp s read as ss, a raised 2 read as 2.
+            'cafe', 'caf\u00e9/menu.txt', 'strasse', 'stra\u00dfe/haus.txt', 'm2', 'm\u00b2/plan.txt',
+        ];
+        expect(names(...tree)).toEqual(tree);
+        // A folder of that name inside another folder is another folder.
+        expect(names('todo', 'work/todo/list.txt')).toEqual(['todo', 'work/todo/list.txt']);
+        // A name is a folder only when another entry is inside it: a slash
+        // at its own end, or a path part that sanitizing drops, makes none.
+        expect(names('docs/', './readme.md', '/abs/x.txt', 42)).toEqual(['docs', 'readme.md', 'abs/x.txt', 'received_file']);
+    });
+
+    it('keeps one name for each entry, not one for each folder of each entry', () => {
+        // 40 files, each 30 folders deep in folders of its own.
+        const tree = Array.from({ length: 40 }, (_, i) => `set-${i}/${'d/'.repeat(29)}f.bin`);
+        const blob = text('x');
+        // Count what the naming puts into any Set or Map.
+        const setAdd = Set.prototype.add;
+        const mapSet = Map.prototype.set;
+        let kept = 0;
+        Set.prototype.add = function (this: Set<unknown>, value: unknown) {
+            kept++;
+            return setAdd.call(this, value);
+        };
+        Map.prototype.set = function (this: Map<unknown, unknown>, key: unknown, value: unknown) {
+            kept++;
+            return mapSet.call(this, key, value);
+        };
+        let out: { name: string }[] = [];
+        try {
+            out = buildZipEntries(tree.map((fileName) => ({ fileName, blob })));
+        } finally {
+            Set.prototype.add = setAdd;
+            Map.prototype.set = mapSet;
+        }
+        expect(out.map((entry) => entry.name)).toEqual(tree);
+        // 40 before the change and with it, each entry's own name; the limit
+        // leaves room for a set or two more. A set of every folder of every
+        // entry puts 1,240 in.
+        expect(kept).toBeLessThanOrEqual(3 * tree.length);
+    });
+
+    it('still numbers every name it numbered before', () => {
+        expect(names(
+            'a.txt', 'A.TXT', 'caf\u00e9.txt', 'cafe\u0301.txt', 'a:b.txt', 'a?b.txt', 'con', '_con',
+            '.env', '.env', 'dir.v2/README', 'dir.v2/README',
+        )).toEqual([
+            'a.txt', 'A (1).TXT', 'caf\u00e9.txt', 'cafe\u0301 (1).txt', 'a_b.txt', 'a_b (1).txt', '_con', '_con (1)',
+            '.env', '.env (1)', 'dir.v2/README', 'dir.v2/README (1)',
+        ]);
+        // A number is not kept free for a file that comes later in the list.
+        expect(names('a.txt', 'a.txt', 'a (1).txt')).toEqual(['a.txt', 'a (1).txt', 'a (1) (1).txt']);
+    });
+
+    it('still takes folders that differ only in letter case as one folder', () => {
+        expect(names('Docs/a.txt', 'docs/b.txt', 'DOCS/a.txt')).toEqual(['Docs/a.txt', 'docs/b.txt', 'DOCS/a (1).txt']);
+    });
+
+    it('takes no name as a folder only because every object has a property of that name', () => {
+        const plain = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'd/constructor', 'd/e/toString'];
+        expect(names(...plain)).toEqual(plain);
+    });
+});
