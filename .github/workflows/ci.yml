@@ -239,12 +239,15 @@ jobs:
         # check their rules get before they go live. Here rather than in Skill
         # test suites because neither bot is a skill, and here rather than in a
         # heavy job because they need no install and take under a second. They
-        # also read CONTRIBUTING.md's headings, which the bots' texts link. A
-        # quoted glob (Node 22 refuses a directory argument), and a glob that
-        # matches nothing passes, so each file's presence is checked first.
+        # also read CONTRIBUTING.md's headings, which the bots' texts link.
+        # release.yml's winget step (winget-publish.mjs) is tested here for the
+        # same reason: only a release runs it. A quoted glob (Node 22 refuses a
+        # directory argument), and a glob that matches nothing passes, so each
+        # file's presence is checked first.
         run: |
           test -f .github/scripts/claim.test.mjs || { echo 'claim.test.mjs is missing' >&2; exit 1; }
           test -f .github/scripts/pr-intake.test.mjs || { echo 'pr-intake.test.mjs is missing' >&2; exit 1; }
+          test -f .github/scripts/winget-publish.test.mjs || { echo 'winget-publish.test.mjs is missing' >&2; exit 1; }
           node --test ".github/scripts/*.test.mjs"
 
   skills:

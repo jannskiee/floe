@@ -107,10 +107,12 @@ scoops:
     license: MIT
 
 # Winget (Windows): the winget-pkgs community repository, not the Microsoft Store.
-# Pushes a branch to jannskiee/winget-pkgs, the fork of microsoft/winget-pkgs,
-# and opens a pull request against microsoft/winget-pkgs, with the same
-# TAP_GITHUB_TOKEN. Those PRs are auto-validated and typically merged within a
-# few hours.
+# GoReleaser only writes the manifests, to dist/winget. The next step of
+# release.yml (.github/scripts/winget-publish.mjs) pushes them to a branch of
+# jannskiee/winget-pkgs, the fork of microsoft/winget-pkgs, and opens the pull
+# request against microsoft/winget-pkgs, because GoReleaser does not retry the
+# 403 that failed v1.12.12. Those PRs are auto-validated and typically merged
+# within a few hours.
 # Install: winget install jannskiee.floe
 # Update:  winget upgrade jannskiee.floe
 winget:
@@ -120,17 +122,12 @@ winget:
     license: MIT
     homepage: "https://floe.one"
     short_description: "Secure peer-to-peer file transfer CLI"
+    skip_upload: true
+    # Read even though nothing is uploaded: without a name GoReleaser skips the
+    # block and writes no manifests.
     repository:
       owner: jannskiee
       name: winget-pkgs
-      branch: "floe-{{ .Version }}"
-      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
-      pull_request:
-        enabled: true
-        base:
-          owner: microsoft
-          name: winget-pkgs
-          branch: master
 
 # Optional Tier 2: Linux native packages (.deb, .rpm, .apk).
 # Uncomment and set maintainer email to enable. No extra token needed.

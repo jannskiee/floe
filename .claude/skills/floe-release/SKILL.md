@@ -84,9 +84,9 @@ It is a classic personal access token with an expiry, kept only as a secret
 of the `release` environment since 2026-10-26. The owner reads its expiry on
 github.com/settings/tokens, and GitHub emails before it runs out. If it
 expires within 14 days, the owner regenerates it and replaces the
-environment secret before the tag. A missing or expired token fails the
-Homebrew, Scoop and winget steps after the GitHub release is already
-published, and no rerun can finish that (step 4).
+environment secret before the tag. A missing or expired token fails
+Homebrew, Scoop and winget after the GitHub release is already published,
+and no rerun can finish that (step 4).
 
 ### 1a. The live server runs `main` before anything is tagged
 
@@ -417,13 +417,40 @@ If a workflow fails, read why before touching the tag (`gh run view <id>
 - A rerun completes a `v*` release only when GoReleaser failed before it
   published (build, archive, or the upload to its draft). Once the GitHub
   release is published, GoReleaser's rerun stops at the first asset upload
-  (the asset exists), before the Homebrew, Scoop and winget steps, and since
-  releases became immutable no asset can be deleted to get around it. So a failure in those three steps, which run after
-  the publish, is fixed by hand in jannskiee/homebrew-tap,
-  jannskiee/scoop-bucket or the winget-pkgs PR, or by the next number. A
-  rerun after a failure in the draft stage creates a fresh draft and leaves
-  the old one behind: delete that orphan draft by hand once the rerun has
-  shipped (drafts are not immutable).
+  (the asset exists), before Homebrew, Scoop and winget, and since releases
+  became immutable no asset can be deleted to get around it. So a failure in
+  those three, which come after the publish, is fixed by hand (next two
+  bullets) or by the next number. A rerun after a failure in the draft stage
+  creates a fresh draft and leaves the old one behind: delete that orphan
+  draft by hand once the rerun has shipped (drafts are not immutable).
+- Homebrew and Scoop are GoReleaser's: fix them in jannskiee/homebrew-tap or
+  jannskiee/scoop-bucket. The job's winget step still runs after a failure
+  there.
+- winget has a step of its own after GoReleaser's,
+  `.github/scripts/winget-publish.mjs`. When GitHub's answer means "not now", it
+  waits up to about ten minutes for each part (the branch, each file, the pull
+  request) and 15 in all. One such answer failed v1.12.12, because GoReleaser
+  does not retry it: `403 Timed out validating the rule`. A run that fails
+  keeps its manifests as the artifact `winget-manifests-<attempt>`. Take
+  the attempt that published the release; the script refuses the manifests of
+  any other, whose hashes are not the release's. Look first, then run the same
+  line without `--check`. That opens a public pull request at
+  microsoft/winget-pkgs, so say so before it:
+
+  ```text
+  gh run download <id> -R jannskiee/floe -n winget-manifests-<attempt> -D <new empty folder>
+  node .github/scripts/winget-publish.mjs --check X.Y.Z <folder>/manifests/j/jannskiee/floe/X.Y.Z
+  ```
+
+- The run page of a release finished by hand stays red, and so does
+  `release` on the repository's front page until the next release. Once
+  everything is out, a deployment status clears the front page (done for
+  v1.12.12 on 2026-12-22):
+
+  ```text
+  gh api 'repos/jannskiee/floe/deployments?environment=release&per_page=1' --jq '.[0].id'
+  gh api -X POST repos/jannskiee/floe/deployments/<id>/statuses -f state=success -f description='<what finished it>' -F auto_inactive=false
+  ```
 - A failure that needs new code: for `desktop-v*`, delete the tag
   (`git push origin :refs/tags/desktop-vX.Y.Z`, then `git tag -d` locally) and
   re-cut the same number on the fixed merge commit. The owner's bypass on
