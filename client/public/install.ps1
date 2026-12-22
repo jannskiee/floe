@@ -95,13 +95,24 @@ try {
     }
     Copy-Item -Path $ExtractedBinary -Destination (Join-Path $InstallDir $Binary) -Force
 
-    # Add install directory to user PATH (idempotent)
-    $CurrentPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    if ($CurrentPath -notlike "*$InstallDir*") {
-        $NewPath = ($CurrentPath.TrimEnd(";") + ";$InstallDir").TrimStart(";")
-        [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+    # Add install directory to user PATH (idempotent). The registry is read and
+    # written directly because [Environment]::GetEnvironmentVariable returns the
+    # value with every %VARIABLE% in it already replaced, and saving that text
+    # back would freeze those entries for good. A user with no Path at all is
+    # read as an empty one.
+    $EnvKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Environment")
+    $StoredPath = [string]$EnvKey.GetValue("Path", "", "DoNotExpandEnvironmentNames")
+    $Folders = [Environment]::ExpandEnvironmentVariables($StoredPath) -split ";"
+    if ($Folders.TrimEnd("\") -notcontains $InstallDir) {
+        $NewPath = ($StoredPath.TrimEnd(";") + ";$InstallDir").TrimStart(";")
+        $EnvKey.SetValue("Path", $NewPath, "ExpandString")
+        # Windows tells open programs about a change only when it is made through
+        # SetEnvironmentVariable. Removing a variable that nobody has changes
+        # nothing and sends that message.
+        [Environment]::SetEnvironmentVariable("FLOE_PATH_CHANGED", [NullString]::Value, "User")
         Write-Host "Added $InstallDir to your PATH."
     }
+    $EnvKey.Close()
 
     Write-Host ""
     Write-Host "Installed floe $Version to $InstallDir\$Binary"
