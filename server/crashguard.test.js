@@ -348,11 +348,15 @@ test('a literal null frame is ignored and the socket keeps working', async (t) =
 // size, so the figure differs between Node majors and machines. Measured 2235 on
 // Node 22.18 here, a 4.4 KB frame. The test asserts the premise instead of
 // assuming it, so a future runtime that changes either half fails loudly rather
-// than passing for the wrong reason.
+// than passing for the wrong reason. It measures the message as the server sends
+// it, { type, signal, sender }, not the nest on its own: Node 26 writes a bare
+// nest without running out of stack, but still overflows once the message
+// carries a sender id from randomUUID(). The id is made fresh for every depth,
+// because Node can flatten the text of an id that is reused.
 function stringifyOverflowDepth() {
     for (let depth = 512; depth <= 262144; depth *= 2) {
-        const value = JSON.parse('['.repeat(depth) + ']'.repeat(depth));
-        try { JSON.stringify(value); } catch (err) {
+        const signal = JSON.parse('['.repeat(depth) + ']'.repeat(depth));
+        try { JSON.stringify({ type: 'signal', signal, sender: randomUUID() }); } catch (err) {
             if (err instanceof RangeError) return depth;
             throw err;
         }
