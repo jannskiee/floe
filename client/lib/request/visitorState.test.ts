@@ -656,6 +656,48 @@ describe('visitor state: Sending rows', () => {
     });
 });
 
+describe('visitor state: a file this page can no longer read', () => {
+    // The page has to say that it stopped, as Cancel does. After a close with
+    // no word before it, the owner reads what a lost connection gives.
+    const reading: [VisitorModel, number][] = [
+        [modelIn('V6', { channelOpen: true, sendStarted: true }), 1],
+        [modelIn('V7'), 1],
+        [modelIn('V10'), 1],
+        [modelIn('V10', { ackIndex: 2 }), 2],
+    ];
+    for (const [model, index] of reading) {
+        it(`${model.state} + an unreadable file ${index} tells the host first, as Cancel does`, () => {
+            const r = step(model, { type: 'UNREADABLE', index });
+            // The card names the file, and every count stays as it was.
+            expect(r.model).toEqual({ ...model, state: 'V11', stop: null, unreadableIndex: index });
+            // With the stop, and no destroyPeer ahead of it, which would close the
+            // connection before the stop is written.
+            expect(r.effects).toContain('sendCancelAbort');
+            expect(r.effects.slice(0, r.effects.indexOf('sendCancelAbort'))).not.toContain('destroyPeer');
+            expect(r.effects).toEqual(expect.arrayContaining(['clearTimers', 'disconnectSocket', 'releaseWakeLock']));
+        });
+    }
+
+    it('an ending that is not this page\'s own sends no stop', () => {
+        const others: VisitorEvent[] = [
+            { type: 'CHANNEL_CLOSED' },
+            { type: 'ACK_TIMEOUT', index: 1 },
+            { type: 'SEND_SETTLED_SILENT' },
+            { type: 'INCOMPATIBLE', refusal: 'stopped', savedCount: 0, rangeOverlaps: true },
+        ];
+        for (const [model] of reading) {
+            for (const event of others) {
+                const { effects } = step(model, event);
+                expect(effects, `${model.state} + ${event.type}`).not.toContain('sendCancelAbort');
+                expect(effects, `${model.state} + ${event.type}`).toContain('destroyPeer');
+            }
+        }
+        // Nor does a report that comes with no send running.
+        const idle = modelIn('V6', { channelOpen: true });
+        expect(step(idle, { type: 'UNREADABLE', index: 1 })).toEqual({ model: idle, effects: [] });
+    });
+});
+
 describe('visitor state: visibility and hash rows', () => {
     for (const s of ['V6', 'V7', 'V10'] as VisitorState[]) {
         it(`${s} + E28 visible goes to ${s}`, () => {

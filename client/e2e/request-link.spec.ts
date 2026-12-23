@@ -432,6 +432,32 @@ const everyLink = () => {
         expect(await stats()).toBe(0);
     });
 
+    test('request-link: a file that is gone by its turn stops the drop, and the host is told', async ({ page, context }) => {
+        const stats = await guard(context);
+        await watchChannel(context);
+        const sent = makeFiles({ 'a.bin': 64 * 1024, 'b.bin': 64 * 1024 });
+        const h = host({ decide: 'accept' });
+        await page.goto(await requestLink(h));
+        await pickFiles(page, ['a.bin', 'b.bin']);
+        // The page reads a file only once the host has taken it, so a.bin
+        // arrives and b.bin is what it cannot read.
+        rmSync(join(scratch.sendDir, 'b.bin'));
+        await send(page);
+        await expect(page.getByRole('heading', { name: visitorCopy.unreadableTitle })).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByText(/^"b\.bin" may have been moved or renamed/)).toBeVisible();
+        expect(await h.exited).toBe(1);
+
+        // One stop, the one Cancel sends, and nothing behind it.
+        const frames = (await channelText(page)).map((frame) => JSON.parse(frame));
+        expect(frames.filter((frame) => frame.type === 'incompatible')).toEqual([
+            { type: 'incompatible', reason: 'The sender stopped.', pv: expect.any(Number), pvMin: expect.any(Number) },
+        ]);
+        expect((await channelSent(page)).at(-1)).toBe('incompatible');
+        // The first file was saved and stays; nothing of the second is kept.
+        expect(Object.values(sha256Manifest(scratch.outDir))).toEqual([sent['a.bin']]);
+        expect(await stats()).toBe(0);
+    });
+
     test('request-link: folder delivered intact with SHA-256', async ({ page, context }) => {
         const stats = await guard(context);
         const sent = makeFiles({
@@ -1714,6 +1740,33 @@ test.describe('request-link: the link key', () => {
             await send(page);
             await expect(page.getByRole('heading', { name: 'The drop stopped on their computer.' })).toBeVisible({ timeout: 60_000 });
             await expect(page.getByText(/nothing was sent/i)).toHaveCount(0);
+            expect(await stats()).toBe(0);
+        });
+
+        // The Go host ends the same way with a stop and without one, so this one says what
+        // reached the other side, and that the page closed with nothing left to send.
+        test('a file that is gone by its turn: the host hears the stop before the close', async ({ browser, page, context }) => {
+            const stats = await guard(context);
+            await context.addInitScript(() => {
+                const close = RTCDataChannel.prototype.close;
+                RTCDataChannel.prototype.close = function (this: RTCDataChannel) {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    (window as any).__queuedAtClose = this.bufferedAmount;
+                    return close.call(this);
+                };
+            });
+            makeFiles({ 'a.bin': 64 * 1024, 'b.bin': 64 * 1024 });
+            const h = await scripted(browser, { proof: 'good', then: 'ack' });
+            await page.goto(h.link);
+            await pickFiles(page, ['a.bin', 'b.bin']);
+            rmSync(join(scratch.sendDir, 'b.bin'));
+            await send(page);
+            await expect(page.getByRole('heading', { name: visitorCopy.unreadableTitle })).toBeVisible({ timeout: FAST });
+            await expect.poll(async () => (await h.state()).closed, { timeout: FAST }).toBe(true);
+            const heard = (await typesFrom(h)).filter((type) => type !== 'file-data');
+            expect(heard).toEqual(['kc', 'metadata', 'end', 'metadata', 'incompatible']);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            expect(await page.evaluate(() => (window as any).__queuedAtClose)).toBe(0);
             expect(await stats()).toBe(0);
         });
 
