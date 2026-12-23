@@ -184,6 +184,10 @@ export const RULES: Array<[pattern: string, friendly: string]> = [
     // RX11: a receive holding a link's key, whose sender did not prove it. Its own
     // refusal and the sender's own stop end on this one sentence.
     ['receive stopped: the sender could not be confirmed, so nothing was saved', "Couldn't confirm who sent this link. Nothing was received"],
+  // A full drive, not a bad folder: this whole engine sentence must win
+      // over the generic 'write error' rule below, which would blame the save
+      // folder. First match wins, so the specific rule sits above it.
+      ['write error: the drive ran out of space, so the file was not kept', 'The drive ran out of space'],
     ['cannot create', "Can't write to the save folder"],
     ['write error', "Can't write to the save folder"],
     ['failed to send chunk', 'The connection dropped before the transfer finished'],
