@@ -2237,6 +2237,97 @@ describe('CORS refusal over HTTP', () => {
     });
 });
 
+// ---------------------------------------------------------------------------
+// A request body the parser refuses, through the real middleware chain
+// ---------------------------------------------------------------------------
+
+describe('request bodies over HTTP', () => {
+    // express.json reads a body before any route does, and hands what it refuses
+    // to errorHandler. Its limit is the library's own default, which the docs
+    // state, so only a real request shows when an update of the library or a
+    // change in server.js moves it. /api/code keeps what it makes in memory.
+    // Never post to /api/stats/report here: a report that gets past the parser is
+    // added to the public counter wherever server/.env holds the counter's keys.
+    const LIMIT = 102400;
+    const PAGE = 'http://localhost:3000';
+    const { format } = require('node:util');
+    const roomId = randomUUID();
+    let port;
+
+    before(async () => {
+        await new Promise((resolve, reject) => {
+            server.once('error', reject);
+            server.listen(0, '127.0.0.1', () => { server.off('error', reject); resolve(); });
+        });
+        port = server.address().port;
+    });
+
+    after(async () => {
+        await new Promise((resolve) => server.close(resolve));
+        codeToRoom.delete(roomToCode.get(roomId));
+        roomToCode.delete(roomId);
+    });
+
+    // A request for a code, padded to this many bytes. The first character of the
+    // padding takes two of them, so a limit that counts characters shows.
+    function bodyOf(bytes) {
+        const bare = JSON.stringify({ roomId, padding: '\u00e9' });
+        return JSON.stringify({ roomId, padding: '\u00e9' + 'x'.repeat(bytes - Buffer.byteLength(bare)) });
+    }
+
+    // Posts text as JSON from an allowed page. Resolves to the answer, with every
+    // line the server put on the console meanwhile.
+    async function post(text) {
+        const names = ['error', 'warn', 'log', 'info', 'debug', 'dir'];
+        const saved = names.map((name) => console[name]);
+        const lines = [];
+        for (const name of names) {
+            console[name] = (...args) => { lines.push(...format(...args).split('\n')); };
+        }
+        try {
+            return await new Promise((resolve, reject) => {
+                const headers = { 'Content-Type': 'application/json', Origin: PAGE };
+                const req = http.request({ host: '127.0.0.1', port, path: '/api/code', method: 'POST', headers, agent: false }, (res) => {
+                    let body = '';
+                    res.setEncoding('utf8');
+                    res.on('data', (chunk) => { body += chunk; });
+                    res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body, lines }));
+                });
+                req.on('error', reject);
+                req.end(text);
+            });
+        } finally {
+            names.forEach((name, i) => { console[name] = saved[i]; });
+        }
+    }
+
+    // The generic body, as JSON the page may read, and one line in the log.
+    function assertRefused(answer, status) {
+        assert.equal(answer.status, status);
+        assert.match(answer.headers['content-type'], /^application\/json/);
+        assert.deepEqual(JSON.parse(answer.body), { error: 'Bad request' });
+        assert.equal(answer.headers['access-control-allow-origin'], PAGE, 'an allowed page must be able to read the refusal');
+        assert.deepEqual(answer.lines, [`Refused a request with ${status}.`]);
+    }
+
+    it('takes a body of 102,400 bytes', async () => {
+        const answer = await post(bodyOf(LIMIT));
+
+        assert.equal(answer.status, 200);
+        assert.equal(codeToRoom.get(JSON.parse(answer.body).code).roomId, roomId);
+        assert.deepEqual(answer.lines, []);
+    });
+
+    it('refuses one byte more with 413', async () => {
+        assertRefused(await post(bodyOf(LIMIT + 1)), 413);
+    });
+
+    it('refuses malformed JSON with 400, and repeats none of it', async () => {
+        // What JSON.parse says of this one quotes it, the newline included.
+        assertRefused(await post('{"roomId": FORGED\nline two'), 400);
+    });
+});
+
 describe('Socket.IO client files', () => {
     // serveClient is off, so none of Socket.IO's client files is served from
     // here: engine.io owns the whole /socket.io/ path, and a request that names
