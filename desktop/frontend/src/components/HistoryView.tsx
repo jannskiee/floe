@@ -6,6 +6,7 @@ import {fmtWhen, histKey, REQUEST_NAMES_CAP, type HistEntry} from '../history';
 import {fmtBytes} from '../incoming';
 import {shortPath} from '../paths';
 import {ACCEPTED_AUTOMATICALLY_LINE, keptPartLine, NOTHING_SAVED, stoppedFull, verifiedAll} from '../requestCopy';
+import {useToday} from '../today';
 import {RenamedConfirm} from './RequestLinkView';
 import {VerifiedMark} from './TransferBits';
 
@@ -37,6 +38,7 @@ export default function HistoryView({history, setHistory, confirmClear, setConfi
     expandedRow: string | null;
     setExpandedRow: Dispatch<SetStateAction<string | null>>;
 }) {
+    useToday();
     // The folder a request row is asking to open (DN8), or null.
     const [confirmDir, setConfirmDir] = useState<string | null>(null);
     const clearRef = useRef<HTMLButtonElement>(null);

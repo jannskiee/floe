@@ -10,7 +10,7 @@
 import {act, useState} from 'react';
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import HistoryView from './HistoryView';
 import type {HistEntry} from '../history';
 
@@ -538,5 +538,57 @@ describe('request rows', () => {
         await openRow();
         const line = screen.getByText(short);
         expect(line.getAttribute('title')).toBeNull();
+    });
+});
+
+// Floe can stay open for days, and nothing draws History again while nobody
+// touches it. The clock starts at 11:53:20 PM: off the full minutes, so that a
+// check every five or ten minutes comes too late here.
+describe('the day on a row while Floe stays open past midnight', () => {
+    const MIN = 60_000;
+    const evening = () => new Date(2026, 8, 14, 19, 55).getTime();
+    beforeEach(() => {
+        vi.stubEnv('TZ', 'Asia/Tokyo'); // CI runs on UTC, where a day in UTC would pass for the local one
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']});
+        vi.setSystemTime(new Date(2026, 8, 14, 23, 53, 20));
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+    });
+
+    it('Today reads Yesterday a minute after midnight, and the date a day later', () => {
+        mount([{...sent, at: evening()}]);
+        act(() => { vi.advanceTimersByTime(6 * MIN + 39_000); }); // 11:59:59 PM
+        expect(screen.getByText('Today, 19:55')).toBeTruthy();
+        act(() => { vi.advanceTimersByTime(MIN + 1000); }); // 12:01 AM
+        expect(screen.getByText('Yesterday, 19:55')).toBeTruthy();
+        act(() => { vi.advanceTimersByTime(24 * 60 * MIN); });
+        expect(screen.getByText('Sep 14, 19:55')).toBeTruthy();
+    });
+
+    it('a clock that jumps ahead, as after a sleep, shows within a minute', () => {
+        mount([{...sent, at: evening()}]);
+        vi.setSystemTime(new Date(2026, 11, 14, 8, 0)); // a Monday and a 14th again: the whole date has to count
+        act(() => { vi.advanceTimersByTime(MIN); });
+        expect(screen.getByText('Sep 14, 19:55')).toBeTruthy();
+    });
+
+    it('midnight closes nothing: the open row, its question and keyboard focus stay', () => {
+        mount([{...received, via: 'request', renamed: 1, at: evening()}]);
+        const row = rowButton(/report\.pdf/);
+        fireEvent.click(row);
+        fireEvent.click(screen.getByRole('button', {name: 'Show in folder'}));
+        act(() => row.focus());
+        act(() => { vi.advanceTimersByTime(8 * MIN); });
+        expect(document.activeElement).toBe(row);
+        expect(row.getAttribute('aria-expanded')).toBe('true');
+        expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    it('leaves no timer behind', () => {
+        const {unmount} = mount([{...sent, at: evening()}]);
+        unmount();
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
