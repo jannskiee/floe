@@ -169,6 +169,9 @@ only dot is its first character, such as `.env`, has no extension, so the number
 If another program takes that name while the file is still arriving, the file is saved under the
 next number instead, and `floe receive` says so on a line such as `  Saved as report (2).pdf`.
 
+A folder gets a number only when a file already has its name. The number goes at the end, such as
+`notes (1)`, and every file of that folder goes in there.
+
 ### Files are written as `.part` first {#part-files}
 
 Each file is written under a temporary name ending in `.part` (a [.part file](/glossary#part-file)).

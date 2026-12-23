@@ -257,15 +257,20 @@ const maxDecollide = 100000
 // Per session, not per process: the desktop app runs for days, and a map that
 // outlived a transfer would keep numbering upward against a directory the
 // person may have emptied in between.
+//
+// dirs is the same memory for folders, kept apart because it holds another
+// thing: the number a folder took, which every later file of that folder
+// shares, and not the next one to try. See claimDir.
 type nameHints struct {
 	next map[string]int
+	dirs map[string]int
 	fold bool
 }
 
 // newNameHints reports whether to fold case from goos rather than a build tag,
 // matching sanitizeComponent, so every branch is exercised on every CI leg.
 func newNameHints(goos string) *nameHints {
-	return &nameHints{next: map[string]int{}, fold: goos == "windows" || goos == "darwin"}
+	return &nameHints{next: map[string]int{}, dirs: map[string]int{}, fold: goos == "windows" || goos == "darwin"}
 }
 
 // key folds case where the filesystem does. On NTFS and a default APFS volume
@@ -351,6 +356,71 @@ func claimPart(base string, hints *nameHints) (part *os.File, dest string, err e
 		// A live or stale .part blocks this candidate; advance.
 	}
 	return nil, "", fmt.Errorf("too many files named like %q", filepath.Base(base))
+}
+
+// candidateDir is candidatePath for a folder. A folder's name has no extension,
+// so the number goes at its end: "v1.2 (1)".
+func candidateDir(base string, i int) string {
+	if i == 0 {
+		return base
+	}
+	return fmt.Sprintf("%s (%d)", base, i)
+}
+
+// claimDir makes the folder an incoming file goes into and returns its path:
+// rel, the file's folder as sent and made safe ("." for a file with none),
+// under outputDir. A part of rel whose name is free is made, and one that is
+// already a folder is used as it is, a link to a folder included. A part whose
+// name anything else has takes a number, the first that is free or already a
+// folder: "notes (1)".
+//
+// The number is kept in hints until the receive ends. What has the name can go
+// away half way, and one folder must not come apart then; and without it every
+// file of the folder would walk the taken numbers again, the quadratic
+// nameHints exists to stop.
+//
+// outputDir itself is never numbered. An error is the disk's own answer, where
+// nothing has the name.
+func claimDir(outputDir, rel string, hints *nameHints) (string, error) {
+	parts := strings.Split(rel, string(filepath.Separator))
+	// With the numbers given so far, one call is all that nearly every file
+	// needs, however deep it goes.
+	dir := outputDir
+	for _, name := range parts {
+		base := filepath.Join(dir, name)
+		dir = candidateDir(base, hints.dirs[hints.key(base)])
+	}
+	err := os.MkdirAll(dir, 0755)
+	if err == nil || rel == "." {
+		return dir, err
+	}
+	// Something has the name of one of the folders, or the disk takes nothing.
+	dir = outputDir
+	for _, name := range parts {
+		if dir, err = claimDirPart(filepath.Join(dir, name), hints); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
+// claimDirPart is claimDir for one folder.
+func claimDirPart(base string, hints *nameHints) (string, error) {
+	key := hints.key(base)
+	for i := hints.dirs[key]; i < maxDecollide; i++ {
+		candidate := candidateDir(base, i)
+		err := os.MkdirAll(candidate, 0755)
+		if err == nil {
+			if i > 0 {
+				hints.dirs[key] = i
+			}
+			return candidate, nil
+		}
+		if _, lerr := os.Lstat(candidate); lerr != nil {
+			return "", err // nothing has the name, so a number would not help
+		}
+	}
+	return "", fmt.Errorf("too many folders named like %q", filepath.Base(base))
 }
 
 // renamePart is the rename commitPart retries. A seam: the lock an antivirus
