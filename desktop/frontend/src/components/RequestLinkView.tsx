@@ -15,7 +15,7 @@ import {Tooltip} from './Tooltip';
 import * as copy from '../requestCopy';
 import {
     autoAcceptShown,
-    DEFAULT_LIFETIME,
+    EMPTY_DRAFT,
     etaLines,
     guardActive,
     GUARD_MS,
@@ -24,6 +24,7 @@ import {
     showLaptopLine,
     type Lifetime,
     type Phase,
+    type RequestDraft,
     type RequestLinkSnapshot,
 } from '../requestLink';
 import {fmtEta, fmtSpeed, type Prog} from '../progress';
@@ -94,6 +95,10 @@ export interface RequestLinkViewProps {
     /** The base folder for the next link (localStorage floe:requestSaveDir). */
     saveDir: string;
     onSaveDirChange: (v: string) => void;
+    /** Label and Link ends, held by App so they outlive this view. Optional
+     *  for the view's own tests, which let the form keep its own state. */
+    draft?: RequestDraft;
+    onDraftChange?: (draft: RequestDraft) => void;
     /** Make link, with the form's Auto-accept check: true only while it is
      *  on (D-173). */
     onMake: (label: string, lifetime: Lifetime, autoAccept: boolean) => void;
@@ -148,12 +153,14 @@ export default function RequestLinkView(props: RequestLinkViewProps) {
 }
 
 // ---- Ready, making and error (DY-01 to DY-03, DE-01 to DE-08) --------------
-function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, onMake, onBrowse, onEdit}: RequestLinkViewProps) {
-    // View-local only: what the owner is typing and choosing. Auto-accept
-    // starts off on every mount, Make another link included, and is never
-    // stored anywhere (D-173, G2): the choice is this link's alone.
-    const [label, setLabel] = useState('');
-    const [lifetime, setLifetime] = useState<Lifetime>(DEFAULT_LIFETIME);
+function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, draft: draftProp, onDraftChange, onMake, onBrowse, onEdit}: RequestLinkViewProps) {
+    // The view's own tests render the form without App's draft, so it keeps one
+    // locally in that case. Auto-accept starts off on every mount, Make another
+    // link included, and is never stored anywhere (D-173, G2): the choice is
+    // this link's alone.
+    const [localDraft, setLocalDraft] = useState<RequestDraft>(EMPTY_DRAFT);
+    const draft = draftProp ?? localDraft;
+    const setDraft = onDraftChange ?? setLocalDraft;
     const [autoAccept, setAutoAccept] = useState(false);
     const [saveFocused, setSaveFocused] = useState(false);
     const making = phase === 'making';
@@ -173,8 +180,8 @@ function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, onMake, 
                     id={LABEL_INPUT_ID}
                     placeholder={copy.LABEL_PLACEHOLDER}
                     className="placeholder:text-zinc-400!"
-                    value={label}
-                    onChange={(e) => { setLabel(e.target.value); edited(); }}
+                    value={draft.label}
+                    onChange={(e) => { setDraft({...draft, label: e.target.value}); edited(); }}
                     disabled={making}
                     maxLength={64}
                     autoComplete="off"
@@ -235,8 +242,8 @@ function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, onMake, 
                 <div className="relative">
                     <select
                         id="floe-request-lifetime"
-                        value={lifetime}
-                        onChange={(e) => { if (isLifetime(e.target.value)) setLifetime(e.target.value); edited(); }}
+                        value={draft.lifetime}
+                        onChange={(e) => { if (isLifetime(e.target.value)) setDraft({...draft, lifetime: e.target.value}); edited(); }}
                         disabled={making}
                         className="floe-select h-[38px] w-full rounded-md border border-white/10 bg-white/[0.03] px-3 pr-9 text-sm text-zinc-100 outline-none transition-[color,box-shadow] focus-visible:border-ice/50 focus-visible:ring-[3px] focus-visible:ring-ice/25 focus-visible:outline-hidden disabled:opacity-50"
                     >
@@ -309,7 +316,7 @@ function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, onMake, 
                     <Loader2 className="animate-spin"/> {copy.MAKING_LINK}
                 </Button>
             ) : (
-                <Button className="w-full" onClick={() => onMake(label.trim(), lifetime, autoAccept)}>{copy.MAKE_LINK}</Button>
+                <Button className="w-full" onClick={() => onMake(draft.label.trim(), draft.lifetime, autoAccept)}>{copy.MAKE_LINK}</Button>
             )}
             {phase === 'error' && (
                 <p role="alert" className="flex min-h-5 items-center justify-center gap-2 text-center text-xs text-red-400">
