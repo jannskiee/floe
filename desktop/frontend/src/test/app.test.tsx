@@ -2852,6 +2852,136 @@ describe('the request link in the app', () => {
         expect(await screen.findByText('Request links are off on this server')).toBeTruthy();
         expect(screen.queryByRole('button', {name: 'Copy link'})).toBeNull();
     });
+
+    // Label and Link ends stay as the person left them, whichever way the form
+    // left the screen, until a link is made or Start over. Save to is remembered
+    // through all of it, and Auto-accept is off on every new form.
+    const press = async (...names: string[]) => {
+        for (const name of names) await userEvent.click(screen.getAllByRole('button', {name})[0]);
+    };
+    const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+    const autoAccept = () => screen.getByRole('checkbox', {name: 'Auto-accept'}) as HTMLInputElement;
+    const form = () => ['Label', 'Save to', 'Link ends'].map((name) => field(name).value);
+    // The same for a form that has just come on screen: Auto-accept is off on it.
+    const newForm = () => {
+        expect(autoAccept().checked, 'Auto-accept').toBe(false);
+        return form();
+    };
+    const FILLED = ['Acme footage', 'D:\\Drops', '7d'];
+    const FRESH = ['', 'D:\\Drops', '24h'];
+    // Opens the form and fills it in, Label last, so that the form can go with
+    // the caret still in it. Make link is answered as Go answers it: "making" at
+    // once, and what became of the link later, as events.
+    async function fillForm() {
+        localStorage.setItem('floe:requestSaveDir', 'D:\\Drops');
+        wails.go.MakeRequestLink.mockImplementation(async () => lane('making', {link: ''}));
+        const app = mount();
+        await settled();
+        await press('Receive', 'Request link');
+        await userEvent.click(autoAccept());
+        await userEvent.selectOptions(field('Link ends'), '7d');
+        await userEvent.type(field('Label'), 'Acme footage');
+        expect(form()).toEqual(FILLED);
+        return app;
+    }
+
+    it.each<[string, () => unknown, string[]]>([
+        ['Settings', () => userEvent.keyboard('{Control>},{/Control}'), ['Back']],
+        ['Reset all settings', () => press('Settings', 'Reset', 'Reset all settings'), ['Back']],
+        ['Send', () => press('Send'), ['Receive', 'Request link']],
+        ['Code', () => press('Code'), ['Request link']],
+        ['History', () => press('History'), ['History', 'Request link']],
+        ['files opened with Floe', () => act(() => wails.emit('files:open', ['D:\\a.mov'])), ['Receive', 'Request link']],
+    ])('Label and Link ends outlive %s, and Make link uses them', async (_what, leave, back) => {
+        await fillForm();
+        await leave();
+        // The last step brings the form back, and no earlier one: Receive opens on Code.
+        for (const step of back) {
+            expect(screen.queryByRole('button', {name: 'Make link'})).toBeNull();
+            await press(step);
+        }
+        expect(newForm()).toEqual(FILLED);
+        await press('Make link');
+        expect(wails.go.MakeRequestLink).toHaveBeenCalledWith('Acme footage', 'D:\\Drops', '7d', false);
+    });
+
+    it('Label and Link ends outlive an error, also one behind Settings, and the edit that clears it', async () => {
+        await fillForm();
+        await press('Make link');
+        push(lane('error', {link: '', code: 'disabled'}));
+        // The form never left the screen, so Auto-accept is still on.
+        expect(autoAccept().checked, 'Auto-accept').toBe(true);
+        expect(form()).toEqual(FILLED);
+        await press('Make link', 'Settings');
+        push(lane('error', {gen: 2, link: '', code: 'disabled'}));
+        await press('Back', 'Settings', 'Back');
+        expect(newForm()).toEqual(FILLED);
+        expect(screen.getByRole('alert')).toBeTruthy();
+        // In the middle, where a field that is filled in late loses the caret.
+        await userEvent.type(field('Label'), ' 2', {initialSelectionStart: 4, initialSelectionEnd: 4});
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(form()).toEqual(['Acme 2 footage', 'D:\\Drops', '7d']);
+    });
+
+    // An error that ends an open link shows the form at once, with no Make
+    // another link to press.
+    it.each<[string, string[], string, string, string[]]>([
+        ['had a drop stop partway', [], 'stopped', 'disk-full', ['Make another link']],
+        ['was made and took a drop behind Settings', ['Settings'], 'done', '', ['Back', 'Make another link']],
+        ['ended in an error', [], 'error', 'disabled', []],
+        ['was made and ended in an error behind Send', ['Send'], 'error', 'disabled', ['Receive']],
+    ])('a link that %s leaves a fresh form', async (_what, leave, state, code, back) => {
+        await fillForm();
+        await press('Make link', ...leave);
+        push(lane('waiting'));
+        push(lane(state, {link: '', code}));
+        await press(...back);
+        expect(newForm()).toEqual(FRESH);
+    });
+
+    it('the form after a link keeps Label and Link ends too', async () => {
+        await fillForm();
+        await press('Make link');
+        push(lane('waiting'));
+        push(lane('ended', {link: '', code: 'expired'}));
+        await press('Make another link');
+        await userEvent.selectOptions(field('Link ends'), '3d');
+        // Go can send the end of that link a second time.
+        push(lane('ended', {link: '', code: 'expired'}));
+        await press('Settings', 'Back');
+        expect(newForm()).toEqual(['', 'D:\\Drops', '3d']);
+    });
+
+    it.each<[string, string[], string[]]>([
+        ['the form', [], []],
+        ['Send', ['Send'], ['Receive', 'Request link']],
+    ])('Start over on %s empties Label and Link ends', async (_where, leave, back) => {
+        await fillForm();
+        await press(...leave, 'Start over', ...back);
+        expect(form()).toEqual(FRESH);
+    });
+
+    it('Start over that asks first keeps Label and Link ends on Keep going, and empties them on Start over', async () => {
+        await fillForm();
+        await press('Send', 'Text');
+        await userEvent.type(screen.getByPlaceholderText('Type or paste text to send'), 'a note');
+        await press('Receive', 'Request link', 'Start over', 'Keep going');
+        expect(form()).toEqual(FILLED);
+        await press('Start over');
+        await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Start over'}));
+        expect(form()).toEqual(FRESH);
+    });
+
+    it('the next launch starts with a fresh form, and no storage holds the label', async () => {
+        const app = await fillForm();
+        await press('Settings');
+        expect(JSON.stringify([{...localStorage}, {...sessionStorage}])).not.toContain('Acme footage');
+        app.unmount();
+        mount();
+        await settled();
+        await press('Receive', 'Request link');
+        expect(newForm()).toEqual(FRESH);
+    });
 });
 
 describe('visitor names in the app', () => {

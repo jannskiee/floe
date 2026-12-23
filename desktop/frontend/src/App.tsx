@@ -68,6 +68,7 @@ import {friendlyError} from './errors';
 import {
     acceptedPrompt,
     autoAcceptShown,
+    EMPTY_DRAFT,
     errorCode as requestErrorCode,
     initialRequestUI,
     linkOpen,
@@ -79,6 +80,7 @@ import {
     RETRY_FOCUS_MS,
     stoppingDrop,
     type Lifetime,
+    type RequestDraft,
 } from './requestLink';
 import {
     ANNOUNCE_GUARD_LIFTED,
@@ -418,6 +420,9 @@ function App() {
     const [requestSaveDir, setRequestSaveDir] = useState(() => {
         try { return localStorage.getItem('floe:requestSaveDir') || ''; } catch { return ''; }
     });
+    // Label and Link ends stay in memory while the form is on screen, so
+    // another view does not clear them; Auto-accept stays with the form.
+    const [requestDraft, setRequestDraft] = useState<RequestDraft>(EMPTY_DRAFT);
 
     // Ctrl+O, files that arrive, Ctrl+Z and a Start over that asks nothing
     // change the card with no tab pressed, so the control the keyboard is on
@@ -1832,6 +1837,8 @@ function App() {
 
         // Receive
         setCode('');
+        // Start over also empties the request form's Label and Link ends.
+        setRequestDraft(EMPTY_DRAFT);
         setPastedRequestLink('');
         setRecvStatus(INITIAL_RECV_STATUS);
         setReceiving(false);
@@ -1908,6 +1915,13 @@ function App() {
     // The lane, derived for display only; never part of `busy`.
     const reqPhase = requestPhase(reqUI);
     reqPhaseRef.current = reqPhase;
+    // Once the phase leaves ready, making and error, a link was made; put the
+    // next form's Label and Link ends back to empty (Auto-accept stays local).
+    useEffect(() => {
+        if (reqPhase !== 'ready' && reqPhase !== 'making' && reqPhase !== 'error') {
+            setRequestDraft(EMPTY_DRAFT);
+        }
+    }, [reqPhase]);
     const dropMoving = reqUI.snap.state === 'receiving';
     const dropRelay = dropMoving && reqUI.snap.route === 'relay';
     const dropDirect = dropMoving && reqUI.snap.route === 'direct';
@@ -2905,6 +2919,8 @@ function App() {
                                             hideIP={hideIP}
                                             saveDir={requestSaveDir}
                                             onSaveDirChange={changeRequestSaveDir}
+                                            draft={requestDraft}
+                                            onDraftChange={setRequestDraft}
                                             onMake={makeRequestLink}
                                             onClose={() => { reqActed.current = Infinity; CloseRequestLink().catch(() => {}); }}
                                             onAnswer={answerRequest}
