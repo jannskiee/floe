@@ -1499,7 +1499,7 @@ describe('the progress label', () => {
             now += 10_000;
             act(() => wails.emit('send:progress', prog(5000)));
 
-            const label = await screen.findByText(/big\.bin/);
+            const label = await screen.findByText(/KB\/s/);
             // toFixed(0) on the KB branch printed "0 KB/s" here, while bytes
             // were still moving. The web and the CLI both print one decimal.
             expect(label.textContent).toContain('0.5 KB/s');
@@ -1508,6 +1508,59 @@ describe('the progress label', () => {
         } finally {
             clock.mockRestore();
         }
+    });
+
+    // The row on screen, from top to bottom: each text a person can see, with
+    // "…" if CSS may cut it, and the bar. jsdom has no layout, so what counts is a
+    // class that cuts or hides, on the text's element or around it in the card.
+    const CUTS = ['truncate', 'text-ellipsis', 'line-clamp-', 'overflow-hidden', 'overflow-x-hidden', 'overflow-clip']
+        .map((name) => 'main [class*="' + name + '"]')
+        .concat('main [style*="overflow"]')
+        .join(', ');
+    const HIDDEN = '.sr-only, .invisible, .hidden, .opacity-0, [aria-hidden="true"]';
+    const row = () => {
+        const bar = screen.getByRole('progressbar');
+        return screen.getAllByText((text, el) => /IMG|%|MB/.test(text) || el === bar)
+            .filter((el) => !el.closest(HIDDEN))
+            .map((el) => el === bar ? 'the bar' : el.textContent + (el.closest(CUTS) ? '…' : ''));
+    };
+
+    // The numbers used to stand at the end of the name's line, where a name of
+    // normal length pushed the time left and the speed out.
+    it.each([
+        ['Send', 'send:progress'],
+        ['Receive', 'recv:progress'],
+    ])('on %s the numbers have a line of their own that nothing cuts', async (tab, event) => {
+        mount();
+        await settled();
+        await userEvent.click(screen.getAllByRole('button', {name: tab})[0]);
+        const clock = vi.spyOn(Date, 'now');
+        // 84 seconds at 12,000,000 bytes a second.
+        const after = (seconds: number) => {
+            clock.mockReturnValue(1_700_000_000_000 + seconds * 1000);
+            act(() => wails.emit(event, {
+                fileName: 'Holiday/IMG_20260512_142233.jpg',
+                fileIndex: 57,
+                fileCount: 312,
+                fileBytes: 0,
+                fileSize: 4_000_000,
+                totalBytes: seconds * 12_000_000,
+                grandTotal: 1_008_000_000,
+                savedName: '',
+            }));
+            return row();
+        };
+        const name = '[57/312] Holiday/IMG_20260512_142233.jpg…';
+        // The line is there from the first event, so the card grows once.
+        expect([after(0), after(10), after(84)]).toEqual([
+            [name, '0%', 'the bar', '0 B / 961.3 MB'],
+            [name, '12%', 'the bar', '114.4 MB / 961.3 MB, 11.4 MB/s, ETA 1m 14s'],
+            [name, '100%', 'the bar', '961.3 MB / 961.3 MB, 11.4 MB/s'],
+        ]);
+        // No live region holds any of it: a screen reader would read out each
+        // change, about ten times a second.
+        const live = [...document.querySelectorAll('[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"], output')];
+        expect(live.map((el) => el.textContent).filter((text) => /IMG|%|MB/.test(text))).toEqual([]);
     });
 });
 

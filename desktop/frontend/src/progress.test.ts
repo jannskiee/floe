@@ -78,14 +78,14 @@ describe('track', () => {
         const first = track(ref, prog({fileBytes: 0}), () => t);
         expect(ref.current).toEqual({t: 1_000_000, bytes: 0});
         // No elapsed time yet, so no speed to report.
-        expect(first.label).not.toMatch(/KB\/s|MB\/s/);
+        expect(first.numbers).toBe('0 B / 1000 B');
 
         t += 2000; // two seconds later, 1024 bytes moved
         const second = track(ref, prog({fileBytes: 1024}), () => t);
         expect(second.pct).toBe(102 > 100 ? 100 : Math.round((1024 / 1000) * 100));
         // The marker is NOT re-seeded; speed is averaged since the start.
         expect(ref.current).toEqual({t: 1_000_000, bytes: 0});
-        expect(second.label).toContain('0.5 KB/s');
+        expect(second.numbers).toBe('1.0 KB / 1000 B, 0.5 KB/s');
     });
 
     it('prefers the batch totals when a grand total is announced', () => {
@@ -107,9 +107,9 @@ describe('track', () => {
 
     it('shows a file counter only for a multi-file batch', () => {
         const one: {current: Marker} = {current: null};
-        expect(track(one, prog({fileCount: 1}), () => 0).label).not.toContain('[');
+        expect(track(one, prog({fileCount: 1}), () => 0).name).toBe('report.pdf');
         const many: {current: Marker} = {current: null};
-        expect(track(many, prog({fileIndex: 2, fileCount: 3}), () => 0).label).toContain('[2/3]');
+        expect(track(many, prog({fileIndex: 2, fileCount: 3}), () => 0).name).toBe('[2/3] report.pdf');
     });
 
     it('names the file the receiver actually wrote', () => {
@@ -117,14 +117,13 @@ describe('track', () => {
         // "name (1).ext"; anything that opens the file must use savedName.
         const ref: {current: Marker} = {current: null};
         const r = track(ref, prog({savedName: 'report (1).pdf'}), () => 0);
-        expect(r.label).toContain('report (1).pdf');
-        expect(r.label).not.toContain('report.pdf -');
+        expect(r.name).toBe('report (1).pdf');
     });
 
     it('drops the ETA once the transfer is complete', () => {
         const ref: {current: Marker} = {current: {t: 0, bytes: 0}};
         const r = track(ref, prog({fileBytes: 1000, fileSize: 1000}), () => 1000);
         expect(r.pct).toBe(100);
-        expect(r.label).not.toContain('ETA');
+        expect(r.numbers).toBe('1000 B / 1000 B, 1.0 KB/s');
     });
 });

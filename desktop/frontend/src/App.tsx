@@ -105,7 +105,7 @@ import {
     stoppedCard,
 } from './requestCopy';
 import {formatIncoming, type IncomingPreview} from './incoming';
-import {track, type Marker, type Prog} from './progress';
+import {track, type Marker, type Prog, type TransferProgress} from './progress';
 import {baseName, mergePaths, normPath} from './paths';
 import {HISTORY_CAP, loadHistory, REQUEST_NAMES_CAP, requestHistoryEntry, type HistEntry} from './history';
 import {DOWNLOAD_URL, bareVersion, isNewerDesktopVersion} from './update';
@@ -259,7 +259,7 @@ function App() {
     const [sendLink, setSendLink] = useState('');
     const [sendStatus, setSendStatus] = useState(INITIAL_SEND_STATUS);
     const [sending, setSending] = useState(false);
-    const [sendProg, setSendProg] = useState<{pct: number; label: string} | null>(null);
+    const [sendProg, setSendProg] = useState<TransferProgress | null>(null);
     const [sendDone, setSendDone] = useState(false);
     // Whether the receiver's delivery report said every file matched its
     // SHA-256. Reduced to a boolean in the event handler; the counts never
@@ -326,7 +326,7 @@ function App() {
     reportStatsRef.current = reportStats;
     const [recvStatus, setRecvStatus] = useState(INITIAL_RECV_STATUS);
     const [receiving, setReceiving] = useState(false);
-    const [recvProg, setRecvProg] = useState<{pct: number; label: string} | null>(null);
+    const [recvProg, setRecvProg] = useState<TransferProgress | null>(null);
     const [recvDir, setRecvDir] = useState('');
     const [recvDone, setRecvDone] = useState(false);
     // Whether every file this receive committed passed its SHA-256 check.

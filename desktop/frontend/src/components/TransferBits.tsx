@@ -5,6 +5,7 @@ import {AlertCircle, ChevronDown, CircleCheck, Files, Folder, Loader2, UploadClo
 import {Button, cn} from './ui';
 import FileIcon from './FileIcon';
 import {baseName} from '../paths';
+import type {TransferProgress} from '../progress';
 import {VERIFIED_LINE} from '../requestCopy';
 import {ignoreRepeat} from './RequestLinkView';
 
@@ -24,20 +25,21 @@ export function VerifiedMark({className}: {className: string}) {
     );
 }
 
-export function ProgressRow({prog}: {prog: {pct: number; label: string}}) {
-    // The bar is named by the label beside it, as the web app's bars are.
-    // useId, not a fixed id like SUMMARY_LIST_ID below: App renders this row
+export function ProgressRow({prog}: {prog: TransferProgress}) {
+    // The bar is named by the file name and numbers beside it.
+    // useId, not fixed ids like SUMMARY_LIST_ID below: App renders this row
     // in two places, one for a send and one for a receive.
-    const labelId = useId();
+    const nameId = useId();
+    const numbersId = useId();
     return (
         <div className="animate-floe-in space-y-2">
             <div className="flex items-baseline justify-between gap-3 font-mono text-[11px] text-zinc-400">
-                <span id={labelId} className="truncate">{prog.label}</span>
+                <span id={nameId} title={prog.name} className="min-w-0 truncate">{prog.name}</span>
                 <span className="shrink-0 text-zinc-500">{prog.pct}%</span>
             </div>
             <div
                 role="progressbar"
-                aria-labelledby={labelId}
+                aria-labelledby={nameId + ' ' + numbersId}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={prog.pct}
@@ -48,6 +50,7 @@ export function ProgressRow({prog}: {prog: {pct: number; label: string}}) {
                     style={{width: `${prog.pct}%`}}
                 />
             </div>
+            <div id={numbersId} className="font-mono text-[11px] text-zinc-400">{prog.numbers}</div>
         </div>
     );
 }
