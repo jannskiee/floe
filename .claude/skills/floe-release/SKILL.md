@@ -48,10 +48,10 @@ and 8 are for.
   needs a new number.
 - A release that adds or changes a feature also changes the Store listing,
   not only What's new: the description, the feature list, the screenshots and
-  the certification notes (store-submit steps 5a and 5b; done for
-  desktop-v0.3.0 and desktop-v0.3.1). Decide it here, because the listing text and screenshots
-  have to exist before step 7, and the server has to offer the feature while
-  the Store reviews it (step 1a).
+  the certification notes (store-submit steps 5a and 5b; both done for
+  desktop-v0.3.0 and desktop-v1.0.0, 5a alone for desktop-v0.3.1). Decide it
+  here, because the listing text and screenshots have to exist before step 7,
+  and the server has to offer the feature while the Store reviews it (step 1a).
 
 Never reuse a `v*` number: the `release-tags` ruleset blocks deletion and
 update of `refs/tags/v*` for everyone, so a pushed CLI tag is permanent,
@@ -66,7 +66,8 @@ credentials can push a tag of any name: no installed app, and no workflow on its
 number ("If a workflow fails" under step 4), but only while the tag has no
 published release. Releases are immutable since 2026-10-26: once one is published
 its assets and tag are locked, and deleting it burns its tag name for good. A
-number the Store has accepted can never be reused or lowered either.
+number the Store has accepted can never be reused either, because every
+package needs a full name of its own.
 
 ## 1. Code merges
 
@@ -122,6 +123,15 @@ links are on, `[]` while they are off (`healthHandler` in `server/server.js`).
 An unexpected `[]` after a deploy is the release-day trap in the reference
 (a glued `.env` line), not a reason to tag anyway.
 
+Line 4 must also show `"relay":"cloudflare"` (`relayState` in
+`server/turn.js`, since server 1.12.5). `coturn` or `stun` right after the
+restart means that relayed transfers have lost their relay while `status`
+stays healthy. Either the server did not read both Cloudflare variables (the
+same trap), or its first mint has already failed, and its log then holds
+`Cloudflare TURN mint failed (<reason>)`. `cloudflare` on a server that has
+just started says nothing about the key, because the server mints only when a
+client asks. Open floe.one once, which asks, then read `/health` again.
+
 The request-link kill switch needs no deploy and no restart: the server
 re-reads the JSON file named by `POLICY_FILE` on every tick of its 60 s
 cleanup interval (`server/policy.js`), and only `{"requestLinks": true}`
@@ -143,9 +153,9 @@ The link key adds levers and a floor. Name these before the tag too:
 
 Each web lever is two lines, the constant and its pin in `protocol.test.ts`, and the specs stand aside by themselves (`ENFORCE_LINK_KEYS` off: 75 passed, 100 skipped; `MAKE_LINK_KEYS` off: 20 passed, 55 skipped, over the specs that read them). CI on main took 35 minutes when that was measured, so a lever is about 40.
 
-**The floor for a promote.** From the moment `desktop-v1.1.0` exists, no Vercel promote of a deployment older than `7399fea` (#876): the old page reads a request link's `#<room>.<k>` as incomplete, so every request link Floe Desktop 1.1 makes would open on the Link Invalid card. Below `6a1b9ed` (#871) a keyed share link also joins with no check, silently, and web links lose their key.
+**The floor for a promote.** Since `desktop-v1.1.0` (2026-11-05), no Vercel promote of a deployment older than `7399fea` (#876): the old page reads a request link's `#<room>.<k>` as incomplete, so every request link Floe Desktop 1.1 and later makes would open on the card "This link looks incomplete". Below `6a1b9ed` (#871) a keyed share link also joins with no check, silently, and web links lose their key.
 
-No lever exists for a bad `v1.12.0` beyond the next number. Say so in the message before the tag.
+No lever exists for a bad `v*` beyond the next number. Say so in the message before the tag.
 
 ## 2. One prep PR: changelog + pins
 
@@ -154,13 +164,15 @@ No lever exists for a bad `v1.12.0` beyond the next number. Say so in the messag
   moment they are published (`release.footer` in `.goreleaser.yml`, the
   `Publish release` step of `.github/workflows/desktop-release.yml`), and that
   anchor exists only when an entry is labeled with the tag. A label that
-  arrives after the tag leaves the link at the top of the page. DESKTOP.md
-  step g still words this as "relabel at tag time"; the prep PR is that time.
+  arrives after the tag leaves the link at the top of the page.
   (#507 is the precedent: both entries labeled, both tags on its merge
   commit.)
-- The entry is usually there already, as the standing `Unreleased` entry
-  (CONTRIBUTING.md has every user-visible PR add its bullet to it). Rename it,
-  do not write a second one:
+- The entry is usually there already, as the standing `Unreleased` entry, but
+  it can miss a bullet: CONTRIBUTING.md lets a contributor write "needs a
+  bullet" instead, and some are left for this PR (#1158 is one). List the
+  merges since the last tags, `git log --format='%h %s' <last v* tag>..origin/main`,
+  and check that each one a user can notice has its bullet, with the
+  contributor's credit. Then rename the entry, do not write a second one:
     - `label` is the tag verbatim.
     - `description` is the UTC date you will tag on (step 3 has the command
       for today's UTC date). Tag the same UTC day; if the day slips, correct
@@ -213,50 +225,68 @@ No lever exists for a bad `v1.12.0` beyond the next number. Say so in the messag
       end its clause, so "1.11.0 or later, ..." is a `FLOOR` and "version
       1.11.0 or earlier shows nothing" prints as `STALE`, and so does any
       version inside a code span or a fenced block. A floor it would not
-      vouch for is still a floor: you decide, line by line.
+      vouch for is still a floor: you decide, line by line. A floor worded
+      "In `floe` 1.11.0 and earlier, ..." always prints as `FLOOR`, so word a
+      new one that way. Many of these sentences name the release before this
+      one: bumped, each would say that the new release still has the old
+      behavior.
     - `WARN`: for example an `Unreleased` entry that has not been renamed.
 - Re-read every line that says "or earlier", under either label. The docs
   describe a web change that is live on floe.one but in no image yet in one
   place: the table "What an older web app shows" in
   docs/self-hosting/operations.mdx (`#older-web-app-versions`). Its third
-  column is headed "What version X.Y.Z or earlier shows", and a cell may
-  narrow that ("Version X.Y.Z only: ...", "Versions A to B: ..."). The
-  header and those cells print as `STALE`. Each is right exactly when X.Y.Z
-  is the last `v*` release WITHOUT the change, so when this tag is the first
-  to carry it, the text stands as written: bumping it to the new number
-  makes it false. A row added after this tag is about a later version than
-  the header names, so its cell says its own version. The pages the table
-  links to carry one pointer to it and no such clause of their own: a hit
-  for "self-hosted web app on version" outside the table and the changelog
-  is a clause that belongs in the table.
+  column is headed "What an older version shows", and a cell starts with the
+  versions it is about ("Version X.Y.Z or earlier: ...", "Version X.Y.Z
+  only: ...", "Versions A to B: ..."). A cell that names none is about
+  version 1.11.0 or earlier, as the line above the table says. The first and
+  the last shape print as `FLOOR`, the `only` shape as `STALE`. Each is right
+  exactly when X.Y.Z is the last `v*` release WITHOUT the change, so when
+  this tag is the first to carry it, the text stands as written: bumping it
+  to the new number makes it false. The pages the table links to carry one
+  pointer to it and no such clause of their own: a hit for "self-hosted web
+  app on version" outside the table and the changelog is a clause that
+  belongs in the table.
 - The known pin set, so a hit there is never mistaken for history: CLAUDE.md
   (the version example), `.github/ISSUE_TEMPLATE/bug_report.yml` (the
-  placeholder), DESKTOP.md (`Current release:` and the "Paired with" line
-  under it; on a `v*`-only release that line stays, because it records the CLI
-  the current desktop release shipped with, so its STALE line is left alone), `desktop/wails.json` (`productVersion`), `.env.docker.example`
+  placeholder), DESKTOP.md (the `Current release:` paragraph: the tag, its UTC
+  date, and the "Cut from the same commit as CLI" line, which says whether the
+  two are paired by need and why; on a `v*`-only release that line stays,
+  because it records the CLI the current desktop release shipped with, so its
+  STALE line is left alone), `desktop/wails.json` (`productVersion`),
+  `desktop/build/windows/installer/wails_tools.nsh` (`INFO_PRODUCTVERSION`: its
+  header says generated, but the file is tracked, and this number moves by
+  hand with `productVersion`), `.env.docker.example`
   and `docker-compose.yml` (the `FLOE_IMAGE_TAG` examples), SECURITY.md (the
   container images row), docs/self-hosting/images.mdx and
-  docs/self-hosting/configuration.mdx (image tag examples), docs/cli/installation.mdx
+  docs/self-hosting/configuration.mdx (image tag examples), docs/self-hosting/unraid.mdx
+  (the tag to pin), docs/self-hosting/operations.mdx (the tag to move to, inside
+  "Moving to 1.11.0"), docs/cli/installation.mdx
   (the install-script output blocks), docs/cli/version.mdx, docs/cli/flags.mdx
   (`--check` and `--version`), docs/cli/send.mdx and docs/cli/receive.mdx (the
   `Peer version:` examples), docs/reference/transfer-protocol.mdx (every
-  `ver` example and the sentences around them), docs/desktop/installation.mdx
+  `ver` example and the sentences around them, except the version-mismatch
+  `incompatible` example, which stays on `desktop-v1.0.4`, the last Floe
+  Desktop that speaks protocol 1 alone), docs/desktop/installation.mdx
   and docs/desktop/settings.mdx (the installer file name and the App version
-  example). The first four are what `MISSING` asserts; the sweep finds the
-  rest.
+  examples), docs/snippets/request-link-visibility.mdx (the `Peer version:`
+  example). `MISSING` asserts CLAUDE.md, bug_report.yml, DESKTOP.md and
+  wails.json; the sweep finds the rest.
 - Known history, which stays: the release history section of DESKTOP.md;
   docs/images/desktop/capture-manifest.json (the build the screenshots were
   taken on; it moves only with new screenshots); comments that name a past
-  release in `.goreleaser.yml`, `.github/workflows/desktop-release.yml`,
+  release in `.goreleaser.yml`, `.github/workflows/release.yml`,
+  `.github/workflows/desktop-release.yml`, `.github/scripts/winget-publish.mjs`,
   `client/lib/request/constants.ts`, `cli/engine/transfer/sender.go`,
   `desktop/savedir.go`, `client/app/how-it-works/page.tsx` and
   docs/desktop/request-links.mdx; the body of "Upgrading to 1.11.0" in
   SELF_HOSTING.md and of "Moving to 1.11.0" in
-  docs/self-hosting/operations.mdx; and
+  docs/self-hosting/operations.mdx, except the tag that section says to move
+  to, which is a pin (above); and
   `.claude/skills/docs-verify/references/claim-map.md`, which names changelog
   entries by their tag. docs/cli/update.mdx carries no pin since #594: its
-  Output blocks read `1.x.x`, and its `1.11.0 and earlier` sentences, with the
-  older output they quote, are floors that print as `STALE`; leave them.
+  Output blocks read `1.x.x`, and its `1.11.0 and earlier` and
+  `1.11.7 and earlier` sentences, with the older output they quote, are floors, which
+  print only when `--old-cli` names those tags; leave them.
 - Write the docs snapshot of the released apps' strings,
   `.claude/skills/docs-verify/references/released-strings.json`, at the commit
   the release is cut from: the head of `main` the prep branch starts from,
@@ -268,8 +298,16 @@ No lever exists for a bad `v1.12.0` beyond the next number. Say so in the messag
   and `captures` checks hold every CLI and Floe Desktop row and every desktop
   picture string to that file, so fix what they report in this PR: a row whose
   words left the app is reworded or removed (#598 removed twelve), and a new
-  line of `requestCopy.ts` or `sendto.go` gets its row. Step 6 writes the file
-  again at the tags.
+  line of `requestCopy.ts` or `sendto.go` gets its row. The check sees a new
+  line in those two files only. Nothing reports a message added anywhere else
+  since the last tag, so read
+  `git diff <last v* tag> origin/main -- cli desktop` for strings a person can
+  see and add their rows to `messages.json` (#895 added 18). On 2026-12-25 two
+  waited: the `--server` refusal (#1164) and `too many folders named like`
+  (#1187). Then run
+  `node .claude/skills/docs-verify/scripts/messages-index.mjs --write` and
+  write the snapshot again, because it holds only the strings that are rows
+  when it is written. Step 6 writes the file again at the tags.
 - Read Umami's live tracker against the pinned copy. floe.one runs a reviewed
   copy (`client/public/vendor/umami-<hash>.js`, which the browser checks
   against `UMAMI_INTEGRITY` in `client/lib/umamiPin.ts`), so nothing else
@@ -339,10 +377,12 @@ Manila at 08:00, so a tag pushed between midnight and 08:00 Manila carries
 yesterday's date.
 
 UTC date of the tag once it exists (this is the changelog date and
-`DESKTOP_RELEASE_DATE`):
+`DESKTOP_RELEASE_DATE`). Without `TZ=UTC` git prints the day in the time zone
+it runs in, Manila on this PC, which was the wrong day for desktop-v1.1.1,
+desktop-v1.1.2 and desktop-v1.1.5:
 
 ```text
-git for-each-ref --format='%(taggerdate:iso8601-strict)' refs/tags/desktop-vX.Y.Z
+TZ=UTC git for-each-ref --format='%(taggerdate:format-local:%Y-%m-%d)' refs/tags/desktop-vX.Y.Z     (Bash tool)
 ```
 
 ## 4. Watch (minutes, not seconds: read the run, never assume)
@@ -413,7 +453,11 @@ If a workflow fails, read why before touching the tag (`gh run view <id>
   behind the first; images.yml does the same). The MSIX artifact name
   carries the run NUMBER, not the attempt, so store-submit finds the rerun's
   artifact under the same name. desktop-v0.2.11 failed this way on
-  2026-09-09 and the rerun shipped it.
+  2026-09-09 and the rerun shipped it. One case has not been met yet: a run
+  that failed after `Upload MSIX artifact` already holds that artifact, and a
+  second upload under one name in one run is refused unless the step sets
+  `overwrite: true`, which desktop-release.yml does not. If the rerun stops at
+  that step, delete the artifact from the run and rerun again.
 - A rerun completes a `v*` release only when GoReleaser failed before it
   published (build, archive, or the upload to its draft). Once the GitHub
   release is published, GoReleaser's rerun stops at the first asset upload
@@ -545,8 +589,12 @@ images. Image tags carry no leading `v`.
 Bump `DESKTOP_VERSION` and `DESKTOP_RELEASE_DATE` together; the date is the
 tag's UTC date as "Mon D, YYYY" (`desktopRelease.test.ts` rejects a future
 date against the runner's UTC clock; #324's second commit fixed exactly that).
-The changelog is not touched here except to correct a `description` whose day
-slipped: the label went in with the prep PR. Run the checker with
+The changelog gets one bullet here, in the `Unreleased` entry (start one above
+the tagged entries if there is none): "The floe.one download page now offers
+Floe Desktop X.Y.Z, with its installer, zip and checksums.", or "Web app: the
+download page now offers ..." when `Web` is not that entry's first tag (#1128).
+Otherwise it is touched only to correct a `description` whose day slipped: the
+label went in with the prep PR. Run the checker with
 `--phase follow-up`: it reads the tag's date from `git for-each-ref`, so the
 tag must exist locally (step 3, or `git fetch --tags`). Without it the checker
 stops with exit 2 and "tag desktop-vX.Y.Z is not known here: either run git
@@ -582,6 +630,13 @@ If the previous build is not installed, run
 `floe-desktop-<prev>-windows-amd64.zip` from the previous release page; the
 notice runs only unpackaged (`desktop/updatecheck.go` returns early for a
 packaged build), so the Store install can never show it.
+
+A healthy release can still show nothing, for three reasons to rule out first.
+One Floe Desktop runs at a time, the Store build included, so close any open
+one, or the previous build does not start. The check asks GitHub at most once
+in 24 hours and keeps the answer in `%APPDATA%\floe\desktop-update-check.json`,
+so start the build with `APPDATA` set to an empty folder. And it never asks
+with **Check for updates** off or `FLOE_NO_UPDATE_CHECK=1` set.
 
 ## Done means
 

@@ -52,18 +52,22 @@ references/dependency-prs.md before merging one.
 
 ## 3. Local checks
 
-On every lane, first: `node .claude/skills/docs-verify/scripts/docs-check.mjs all`.
-The gate runs it on every PR (the docs pre-flight step of `Repo guardrails`), and it
-reads code as well as docs: a changed server default, or a floe.one/docs link in Go,
-TypeScript, a workflow, .github Markdown or README.md, SELF_HOSTING.md, CONTRIBUTING.md,
-DESKTOP.md or SECURITY.md, fails it on a PR that touched no page. (For a
-docs change this is layer 1 of docs-verify; the claim walk is the author's job before
-this point.) Then run only the rows for touched areas. Skip what
-only CI can arbitrate and say so in the test plan: `E2E (browser + CLI interop, <os>)`
-x3, `Back-compat (HEAD vs latest release)`, the packaging steps of `Desktop (Wails,
-windows-latest)`, and `Docker (self-hosting stack)`. actionlint, shellcheck and zizmor are installed here
-(scoop shims), so workflow edits get `actionlint -color`, which runs shellcheck, and
-`zizmor --offline .` locally. After a `scoop update`, ci.yml's `ZIZMOR_VERSION` is the referee.
+On every lane, first: `node .claude/skills/docs-verify/scripts/docs-check.mjs all`. The
+gate runs it on every PR (the docs pre-flight step of `Repo guardrails`), and it reads
+code as well as docs, so a PR that touched no page can fail it: a changed server
+default; a floe.one/docs link that names no page, in Go, TypeScript, a workflow, .github
+Markdown or README.md, SELF_HOSTING.md, CONTRIBUTING.md, DESKTOP.md, SECURITY.md or
+AGENTS.md; a message of the web app, the website, the server or the install scripts
+reworded without its row in docs-verify's messages.json; an em or en dash in the root
+Markdown, in a `.md`, `.yml` or `.mjs` file under .github, in the unraid or desktop
+READMEs or in .goreleaser.yml. (For a docs change this is layer 1 of docs-verify; the
+claim walk is the author's job before this point.) Then run only the rows for touched
+areas. Skip what only CI can arbitrate and say so in the test plan:
+`E2E (browser + CLI interop, <os>)` x3, `Back-compat (HEAD vs latest release)`, the
+packaging steps of `Desktop (Wails, windows-latest)`, and `Docker (self-hosting stack)`. actionlint,
+shellcheck and zizmor are installed here (scoop shims), so workflow edits get
+`actionlint -color`, which runs shellcheck, and `zizmor --offline .` locally. After a
+`scoop update`, ci.yml's `ZIZMOR_VERSION` is the referee.
 
 ## 4. Commit (PowerShell tool only)
 
@@ -207,8 +211,9 @@ After a queued merge, also check what merged:
   from, and it must be the SHA you queued at. If it is not, a push the queue did not
   cancel landed (a bot's rebase, or an update from main), so read those commits now,
   and revert them in a PR if they need it.
-- `gh run list --commit <squash sha>` shows the push run of ci.yml on main, which
-  starts within seconds of the merge, and images.yml as well when the merge touched
+- `gh run list --commit <squash sha>` shows the push runs on main: ci.yml, which starts
+  within seconds of the merge or waits while an earlier main run is still going;
+  pr-intake.yml, a live intake sweep; and images.yml as well when the merge touched
   its paths (client/, server/, or the image pipeline's own files).
 - On a pull request from a branch of this repository, CodeQL's check on the merged
   head is green.
@@ -217,11 +222,15 @@ Done means merged, origin/main carries the squash commit, branch gone. CI green 
 gate, not proof: the test plan carries what you actually checked. A green run proves the
 suite passed on that SHA and nothing about behavior the suite does not cover.
 
-After a merge that touches .claude/skills/ or CLAUDE.md, one more thing: the project
-folder that sessions start in loads its own copy of both, so it needs
-`git pull --ff-only` before a new session sees the change. Until then every session
-opened there runs the old skill. That folder is the owner's: say so in the report and
-let them pull, or pull it yourself only when they have told you to.
+After a merge that touches .claude/skills/ or CLAUDE.md, one more thing: a session loads
+both from the project folder it starts in. That folder is the owner's, and since
+2026-11-04 it updates itself: a SessionStart hook on the owner's machine
+(`~/.claude/hooks/floe-checkout-stale.mjs`) runs `git merge --ff-only origin/main` there
+while the folder is on main, and tells the session which skills changed. So nobody pulls
+it by hand. Only when the hook says it could not update the folder (another branch, local
+commits, local changes in the way) is there something for the owner to do: say so in the
+report. A session that was already open keeps the old copies until it reads the files
+again.
 
 ## Pointers
 
