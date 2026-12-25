@@ -101,13 +101,13 @@ on the other device, or held by the receiving page, ready to save. It reads `Sen
 `floe send`, "Sent 3 items" in Floe Desktop, and "ALL 3 FILES ARRIVED" on a request link's page. On
 the two rows between, it means the data left your device, which is not the receiver's word.
 
-Where the sender waits for the receiver's word, the wait has no time limit of its own: it lasts
-as long as the connection does. If the receiving device vanishes instead of answering, `floe send`
-and Floe Desktop give the connection up about 30 seconds after its last packet. The send then ends
-as a failure, never as a success. See the troubleshooting entries for
-[the command line](/troubleshooting#the-connection-closed-before-the-receiver-confirmed-delivery)
-and
-[the desktop app](/troubleshooting#the-connection-dropped-before-the-transfer-finished).
+Where the sender waits for the receiver's word, the wait has no time limit of its own once
+everything has left the sending device: it lasts as long as the connection does. If the receiving
+device vanishes instead of answering, `floe send` and Floe Desktop give the connection up about 30
+seconds after its last packet. The send then ends as a failure, never as a success. See the
+troubleshooting entries for [the command
+line](/troubleshooting#the-connection-closed-before-the-receiver-confirmed-delivery) and [the
+desktop app](/troubleshooting#the-connection-dropped-before-the-transfer-finished).
 
 ## What you see in each app {#what-you-see-in-each-app}
 
@@ -132,9 +132,11 @@ it as "SHA-256 matched". A request link's page writes a sentence instead, and th
 
 On the sending side the mark is the receiver's report, not a check your own app made: your app
 sent the SHA-256, and the other side says every file matched it. Whoever is on the other end can say
-so, so it does not show who received the files. A [link key](/glossary#link-key) does not settle
-that on this side: your app only detects a wrong proof, and a party with no link key can still earn
-the mark. See
+so, so it does not show who received the files. A [link key](/glossary#link-key) narrows that down to
+someone who holds the link, but only where the sending side waits for a proof before it names a file.
+Those are a request link's page and `floe send --to`, on a link that holds a link key, and
+`floe send --link-only` in `floe` 1.12 and later. Everywhere else your app only detects a wrong proof,
+and a party with no link key can still earn the mark. See
 [What the link key checks](/how-it-works/known-limitations#the-signaling-server-is-trusted-to-introduce-you-honestly).
 The web app's Send page says
 "All Files Sent!" as soon as the last byte leaves, before that report, so its check mark is gray
@@ -173,7 +175,8 @@ without the mark when:
 ## If a file fails a check {#if-a-file-fails-a-check}
 
 The receiving side names the check that failed. Files that finished before the one named are kept
-in every app.
+in every app. On a request link, Floe Desktop's card names only a failed SHA-256: a file that fails
+the size check stops the drop with the count alone, such as "4 of 12 files saved".
 
 | Message | What it means | What to do |
 | --- | --- | --- |

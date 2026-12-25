@@ -66,10 +66,15 @@ What that order does not show:
 ### When the other side closes {#when-the-other-side-closes}
 
 Every wait of a Go sender, and a Go receive between frames, watches for the channel closing and
-gives up at once. So does the browser sender's wait for an ack, which then shows "Connection lost.
-The other device may have closed the tab." A peer that goes away without closing, such as a killed
-process or a lost network, sends no close, and the deadlines under [Timeouts](#timeouts) are what
-end the transfer.
+gives up at once. So does a browser sender's wait for an ack. floe.one's send page then shows
+"Connection lost. The other device may have closed the tab." The request-link page shows "Connection
+lost. Nothing was sent." before the first ack, and how many files arrived after it.
+
+A peer that goes away without closing, such as a killed process or a lost network, sends no close.
+`floe send`, **Send** in Floe Desktop, a request link's host and a browser then close the connection
+themselves when [ICE](/glossary#ice) gives up on it, on the Go side about 30 seconds after the last
+packet. That ends whatever wait they are in. `floe receive` and a receive by link or code in Floe
+Desktop do not watch for it, so for them the deadlines under [Timeouts](#timeouts) end the transfer.
 
 `floe receive`'s `Accept? [Y/n]` prompt is the one wait that does not watch. It notices a sender
 that left only once it is answered, and then ends with
@@ -88,12 +93,14 @@ A Go sender reads the receiver's promise from the first file's ack (see [`confir
 
 | The receiver's first ack | The send succeeds on | The send fails on |
 |---|---|---|
-| Carries `"confirms": true`, as a current receiver's does | `received` only | A refusal, which ends the send with that refusal, or a close before either |
-| Has no promise, as an older receiver's has none | `received`, or its own send buffer reaching zero, whichever comes first | 60 seconds in which the buffer did not shrink at all, or a close while bytes are still in the buffer |
+| Carries `"confirms": true`, as a current receiver's does | `received` only | A refusal, which ends the send with that refusal, a close before either, or 60 seconds in which a buffer that still holds bytes did not shrink at all |
+| Has no promise, as an older receiver's has none | `received`, or its own send buffer reaching zero, whichever comes first | A refusal, 60 seconds in which the buffer did not shrink at all, or a close while bytes are still in the buffer |
 
-A close while bytes are still in the buffer ends the send with
+After a promise, a close before `received` ends the send with
+`the connection closed before the receiver confirmed delivery`, whatever the buffer holds. Without
+one, a close while bytes are still in the buffer ends it with
 `connection closed before delivery was confirmed (N bytes unacknowledged)`, where `N` is the
-number still waiting. A close with an empty buffer is a success. The request-link page and
+number still waiting, and a close with an empty buffer is a success. The request-link page and
 `floe send --to` wait for `received` whatever the ack says.
 
 ## How a frame is classified
@@ -123,16 +130,22 @@ A few more rules decide close cases the same way on both sides:
 
 - The key is `type`, exactly, in lowercase. A frame whose only type key is `TYPE` is not a control
   message.
-- Any bytes after the JSON object make the frame something other than a control message.
+- Anything but JSON whitespace after the JSON object makes the frame something other than a control
+  message.
 - A key that appears twice keeps its last value.
 - A receiver also ignores a binary frame or an `end` that arrives while no file is open, and an
   `ack` or a `received`, which flow the other way.
 
-One case is decided differently: the other keys of a `metadata` frame. The Go engine reads them
-with Go's JSON decoder, which matches a key whatever its letter case, so `FileName` counts as
-`fileName`. The browser reads the exact keys. A `metadata` frame whose keys differ from the real
-ones only in case is accepted by a Go receiver and refused by a browser. Floe's own senders always
-write the keys exactly as listed below, and the parity table below records the difference.
+Two cases are decided differently. The first is the letter case of the other keys of a `metadata`, an
+`ack` or an `incompatible` frame. The Go engine reads most of them with Go's JSON decoder, which
+matches a key whatever its letter case, so `FileName` counts as `fileName`. The browser reads the
+exact keys. A `metadata` frame whose keys differ from the real ones only in case is accepted by a Go
+receiver and refused by a browser, and the parity table below records that.
+
+The second is a whole number written as `1.0`. The browser takes it as 1. The Go engine takes it for
+a size, and for the counts `verified` and `saved`. It refuses a `metadata` with such an `index` or
+`total`, and ignores an `ack` with such an `offset`. Floe's own peers always write the keys exactly
+as listed below, and whole numbers with no decimal point.
 
 Both implementations are held to one table of literal frames, each with the decision the Go engine
 makes and the decision the browser makes. `cli/engine/transfer/parity_test.go` and
@@ -462,7 +475,7 @@ already saved under their final names, or, in a browser, handed to the page.
 | `stopped` | The person at the receiver stopped the transfer: Ctrl+C on `floe receive`, or **Cancel drop** or **Close link** in Floe Desktop. A request link's host also sends it to a sender that announces no file within 30 seconds. | `floe receive`, and Floe Desktop for a request link |
 | `time-limit` | A drop through a request link ran for 24 hours. | Floe Desktop, for a request link |
 | `unverified` | This side holds the link key, and the other side's [`kc`](#kc) failed or never came where one was owed, or this side could not read the connection's certificates. The one code either side may send. | Browser receivers and senders, and Go receivers and senders of `floe` 1.12 and Floe Desktop 1.1 and later |
-| `write-failed` | The receiver could not create a file or finish writing one, for a reason other than a full drive. A browser receiver sends it when the tab runs out of memory or an internal error stops it. | Go receivers and browser receivers |
+| `write-failed` | The receiver could not create a file or finish writing one, for a reason other than a full drive. A browser receiver sends it when the tab runs out of memory, when the browser has no room left for the files it holds, or when an internal error stops it. | Go receivers and browser receivers |
 
 `over-approved` covers each way a request-link drop can stray from its first `metadata`:
 
@@ -499,8 +512,9 @@ Three receiver stops carry a `reason` and no `code`:
 
 - A file description the receiver cannot read: the reason starts
   `receiver rejected the file description:` (see [metadata](#metadata)).
-- A file whose byte count did not match the size announced: a Go receiver sends a reason that
-  starts `receiver discarded a file: incomplete file`, followed by the name and both byte counts.
+- A file whose byte count did not match the size announced: the reason starts
+  `receiver discarded a file: incomplete file`, followed by the name and both byte counts. A browser
+  receiver writes `Incomplete` with a capital, and sends this for too many bytes as well.
 - A sender that kept sending past that size: a Go receiver sends a reason that starts
   `receiver stopped the transfer: sender exceeded the announced size of`, followed by the name.
 
@@ -529,8 +543,10 @@ Whichever side displays the reason caps it again, at 300 characters.
 Both Go peers wait for the send buffer to drain, up to 2 seconds, before closing, and so does a
 browser sender. Without that wait the frame is routinely lost: closing a Pion connection aborts
 the SCTP association and discards whatever was still queued. The peer would then see the close and
-report a lost connection rather than the reason. A browser receiver sends without waiting,
-because it does not close the connection afterward.
+report a lost connection rather than the reason. A browser receiver sends without waiting. It closes
+the connection 2 seconds later after an `unverified` stop, and after a `write-failed` one when the
+sender's `metadata` carried no `ver`, as a browser's does not. After any other stop it leaves the
+connection open.
 
 ```json incompatible from a receiver that stopped
 {
@@ -561,9 +577,9 @@ the code. A peer that speaks only version 1 misses it and prints its own update 
 
 Two released peers can miss each other's ranges this way. `floe send --link-only` from `floe` 1.12
 or later sends this frame to a receiver that shows no proof. A `floe receive` from 1.10.8 to 1.11.7
-then prints `Cannot transfer: your floe is too old for this peer.` and the update remedy. Before
-1.10.8 it prints
-`connection closed before any file arrived (the sender canceled, or the transfer was blocked)`.
+then prints `Cannot transfer: your floe is too old for this peer.` and the update remedy. One from
+1.8.0 to 1.10.7 prints a line that starts `connection closed before any file arrived`, and one from
+1.7.2 to 1.7.6 prints nothing. An older `floe` cannot read the link at all.
 
 A receiver would answer a `metadata` in the same way, in place of the ack. No released sender gives it
 cause, since every release still accepts version 1. A Floe Desktop 1.0.4 receiver that was offered a
@@ -633,9 +649,9 @@ If the buffer has not shrunk at all after 60 seconds, the Go sender gives up on 
 A wait that is merely slow does not trigger it; only a buffer that never moves does. The browser
 sender has no such deadline: its wait ends when the buffer drains or the connection goes away.
 
-The browser adds two drains the Go engine does not have. It waits for the buffer to fall below
-64 KB before sending each file's metadata, and it drains to zero before declaring the batch
-complete.
+The browser adds one drain the Go engine does not have: it waits for the buffer to fall below 64 KB
+before sending each file's metadata. It also drains to zero before declaring any batch complete, which
+a Go sender does only when the receiver gave no promise: see [How a send ends](#how-a-send-ends).
 
 A Go receiver reads through an SCTP receive buffer of 16 MB. While its loop is busy elsewhere, at
 the prompt, during a decision, or while it retries a move, its connection holds at most 256 frames
@@ -679,8 +695,9 @@ size as `0` and stops at the first chunk. No Floe sender omits the field. A `fil
 present but is not a byte count is refused by both.
 
 Receivers that write to disk stage each file under a name ending in `.part` and rename it only
-after those checks pass, so a killed transfer never leaves a file sitting under its final name.
-See [Known limitations](/how-it-works/known-limitations).
+after those checks pass, so a killed transfer never leaves a partial file under its final name. On
+macOS and Linux, a crash at the moment of that rename can leave an empty file there, beside the whole
+`.part`. See [Known limitations](/how-it-works/known-limitations).
 
 ## Timeouts
 
@@ -702,11 +719,17 @@ before.
 | Server answering a `request-join` | 10 s | `floe send --to` ends with `Request links are not available on this Floe server.` |
 | An enforcing sender waiting for the receiver's [`kc`](#kc), in `floe` 1.12 and later | 15 s | `Couldn't confirm the receiver. They may need to run floe update, or open the link in a browser.` from `floe send --link-only`, or `Couldn't confirm their computer. Nothing was sent.` from `floe send --to` |
 
-Two setup failures are not timeouts. When ICE or DTLS fails before the channel opens, the engine
+Some setup failures are not timeouts. When ICE or DTLS fails before the channel opens, the engine
 reports `connection failed (state: failed)`, with `closed` in place of `failed` as the case may be.
 The CLI prints it as `WebRTC setup failed: connection failed (state: failed)`. A few seconds of
 silence does not end the wait, because ICE recovers from it when the path comes back.
-A setup that this side closed itself ends with `closed before the connection was established`.
+
+Three more end the wait at once, and the CLI prints them with no `WebRTC setup failed:` in front:
+
+- The other peer left the room: `the other side left before the connection was established`.
+- This side lost its own connection to the server:
+  `the connection to the server was lost before the peer connected`.
+- This side closed the setup itself: `closed before the connection was established`.
 
 ### While sending {#while-sending}
 
@@ -749,6 +772,7 @@ Every other Go receive tries that move 5 times, 200 ms apart, before it sends `s
 | The byte-count report | 5 s | Abandoned; never affects the files |
 | Fetching [STUN](/glossary#stun) and [TURN](/glossary#turn) credentials over HTTP | 30 s | Falls back to STUN only; the CLI prints a warning |
 | Registering or resolving a room code over HTTP | 30 s | `could not register code` or `could not reach signaling server` |
+| Opening the connection to `/ws` | 45 s, or sooner when the system reports the address unreachable | `failed to connect to signaling server`, or "Can't reach the server" in Floe Desktop |
 
 One deadline sits outside the engine. `floe send` and `floe receive` give the server 20 seconds
 to answer `join-room` before failing with `timed out waiting for the server to assign a role`.

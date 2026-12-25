@@ -49,12 +49,14 @@ interface. Windows 11 includes it, and the vast majority of Windows 10 machines 
 normally need to do anything about it.
 
 If the runtime is missing, Floe offers to download and install it when you start the app, then carries on once
-that finishes. Decline, and Floe closes and asks again next time. The installer from GitHub also installs it
-during setup, by downloading it from Microsoft, so that step needs an internet connection.
+that finishes. Decline, and Floe says that it could not start, closes, and asks again next time. The installer
+from GitHub also installs it during setup, by downloading it from Microsoft, so that step needs an internet
+connection.
 
 One case needs care. If the machine cannot reach Microsoft's download at that moment, because it is offline or
 behind a filtering proxy, the runtime cannot install and Floe cannot start. It shows a message that begins
-"Floe could not start." and names the runtime. Install
+"Floe could not start." and names either the runtime or the address it could not reach, which starts with
+`https://go.microsoft.com/fwlink/`. Install
 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) yourself, then start Floe again.
 
 ## Choose a channel
@@ -116,6 +118,10 @@ behind a filtering proxy, the runtime cannot install and Floe cannot start. It s
   </Tab>
 </Tabs>
 
+The first time Floe connects to another device, Windows can ask, in a **Windows Security** dialog, whether to let
+it use your networks. Allow it: see
+[What a firewall has to allow](/how-it-works/relay-connection#what-a-firewall-has-to-allow).
+
 ## Verify a download
 
 Every GitHub release ships `SHA256SUMS.txt`. To check a file you downloaded:
@@ -155,9 +161,9 @@ changelog, use `desktop-v1.1.9`.
 
 | Channel | How to update |
 |---|---|
-| Microsoft Store | Automatic. The Store updates the app in the background. To force a check, open the Store, go to **Library**, then **Get updates**. |
+| Microsoft Store | Automatic. The Store updates the app in the background. To force a check, open the Store, go to **Downloads** and click **Check for updates**. In older versions of the Store app, that is **Library** and **Get updates**. |
 | Installer from GitHub | Close Floe, then download the new installer and run it over your existing install. The installer does not check whether Floe is running, and cannot replace the app while it is open. |
-| Portable zip from GitHub | Unzip the new build and run it in place of the old one. |
+| Portable zip from GitHub | Close Floe, unzip the new build and run it in place of the old one. Only one Floe runs at a time, so starting the new build while the old one is open only brings the old window forward. |
 
 Nothing from GitHub installs by itself, but from Floe Desktop 0.2.3 on, the app tells you when there is
 something to get: see [Check for updates](/desktop/settings#check-for-updates). Earlier builds do not, so
@@ -173,23 +179,24 @@ You never need the same version as the person on the other end of a transfer. Se
 `desktop-vX.Y.Z` version numbers, separate from the `vX.Y.Z` tags that release the CLI and the server, and
 the two lines never need to match. A feature still needs a release that has it:
 [request links](/desktop/request-links) need Floe Desktop 0.3.0 or later, and a
-[link key](/glossary#link-key) is made and checked by Floe Desktop 1.1 and later. Floe Desktop from the
-Microsoft Store updates on its own, so if you run your own server, update its web image first: see
+[link key](/glossary#link-key) is made and checked by Floe Desktop 1.1 and later. If you run your own server, keep
+its web image at 1.12.0 or later. An older one cannot open a [request link](/glossary#request-link) that holds a
+link key, and does not check the one on a [share link](/glossary#share-link). See
 [Keep the client and server on one version](/self-hosting/request-links#matching-versions).
 
 ## Uninstall
 
-Open **Settings** in Windows, go to **Apps**, and uninstall it. The installer build is listed as **Floe**; the
-Store build is listed under its Store name, **Floe Desktop**, and can also be uninstalled by right-clicking it
-in the Start menu.
+Close Floe, then open **Settings** in Windows, go to **Apps**, and uninstall it. The installer build is listed as
+**Floe**; the Store build is listed under its Store name, **Floe Desktop**, and can also be uninstalled by
+right-clicking it in the Start menu.
 
 What is removed depends on the channel:
 
 | Channel | What uninstalling removes |
 |---|---|
-| Installer from GitHub | The app, its shortcuts and the File Explorer right-click entry. It deletes only the files it installed, and the install folder only when nothing else is left in it. |
+| Installer from GitHub | The app, its shortcuts and the File Explorer right-click entry. It deletes only the files it installed, and the install folder only when that leaves it empty. If Floe is still running, the program file stays behind. |
 | Portable zip from GitHub | There is no uninstaller: delete the files you unzipped. Turn off the right-click entry first, as below. |
-| Microsoft Store | Windows removes the package. A Store uninstall runs none of Floe's own code. |
+| Microsoft Store | Windows removes the package, and with it any private copy of Floe's folder (see below). A Store uninstall runs none of Floe's own code. |
 
 The portable build adds **Send with Floe** to File Explorer only if you turned on
 [Show in right-click menu](/desktop/settings#show-in-right-click-menu). If you did, turn it off in Floe first,
@@ -204,26 +211,37 @@ left off:
 - Your transfer history and save folders, in `%APPDATA%\floe\webview`.
 - The update check's once-a-day cache, in `%APPDATA%\floe\desktop-update-check.json`. Only the builds from
   GitHub write it.
-- If Floe was closed during a request-link drop and has not started since, that drop's record, in
-  `%APPDATA%\floe\quit-drop.json`.
+- If Floe was closed during a request-link drop that had saved a file, and has not started since, that drop's
+  record, in `%APPDATA%\floe\quit-drop.json`.
 
 To remove those as well, paste `%APPDATA%\floe` into File Explorer's address bar and delete what you find.
 The `floe` CLI keeps its own files in that same folder, so only delete the whole folder if you are removing
 both.
 
-The builds from GitHub leave two more things that are not in that folder: the per-user registry entry that
-names Floe on its Windows notifications, and a small icon file in your temp folder.
+Windows can give a Store app a private copy of `%APPDATA%`. When the Store build is the first Floe on a PC, its
+settings, history and save folders can therefore be under `%LOCALAPPDATA%\Packages` instead, in the folder with
+`FloeDesktop` in its name, inside `LocalCache\Roaming\floe`. Uninstalling the app deletes that folder.
+
+The builds from GitHub leave a few more things that are not in `%APPDATA%\floe`:
+
+- The per-user registry entries behind their Windows notifications. One names Floe, and the others hold the path
+  to the program.
+- A small icon file in your temp folder.
+- If you pasted an image the last time you used Floe, the temporary folder that holds it, whose name starts with
+  `floe-paste-`.
+
 [Security and privacy](/security-privacy#on-your-device-desktop) lists everything Floe Desktop keeps on a PC.
 
 ## Run alongside the CLI
 
-The desktop app and the `floe` CLI share the `%APPDATA%\floe` folder, and both talk to the same signaling
-server by default, so a transfer started in one can be received by the other. Point either at a different
-server and they still interoperate as long as both use the same one. See [Settings](/desktop/settings#server).
+The desktop app and the `floe` CLI share the `%APPDATA%\floe` folder, unless Windows gave the Microsoft Store build
+a [private copy](#uninstall) of it. Both talk to the same signaling server by default, so a transfer started in one
+can be received by the other. Point either at a different server and they still interoperate as long as both use the
+same one. See [Settings](/desktop/settings#server).
 
 ## If something goes wrong
 
-- [Floe will not start](/troubleshooting#floe-will-not-start): the WebView2 runtime is missing and
-  Floe could not download it.
+- [Floe will not start](/troubleshooting#floe-will-not-start): the WebView2 runtime is missing, and
+  Floe could not download it or you declined the download.
 - [There is no right-click menu setting](/troubleshooting#there-is-no-right-click-menu-setting):
   that is the Microsoft Store build, which hides the **Windows** section of Settings.

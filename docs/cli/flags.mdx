@@ -32,8 +32,8 @@ Every command accepts these, but only `send` and `receive` act on them. `floe ve
 hostname such as `floe.example.com`, `floe send` and `floe receive` stop before they contact
 anything, with
 `Error: --server (or FLOE_SERVER) needs a full address that starts with https:// or http://, such as https://floe.example.com`,
-and exit with status 1. `floe` 1.12.12 and earlier do not check the address, and end on lines that
-point at the network instead: `floe send`, for example, prints
+and exit with status 1. In `floe` 1.12.12 and earlier, nothing checks the address, and the command ends
+on lines that point at the network instead: `floe send`, for example, prints
 `Warning: could not reach signaling server for TURN credentials. Using STUN only.` and then
 `Error: failed to connect to signaling server:` with the cause. `floe` trusts the certificates your
 system trusts and has no option to skip that check.
@@ -108,6 +108,8 @@ Specific to the `update` command.
 
 **`--check`.** On an up-to-date binary the flag changes nothing: `floe update` prints
 `Already up to date (1.12.12)` and stops either way (the installed version carries no leading `v`).
+The exit status is `0` whether or not a newer release exists, so a script has to read the output: a
+line that starts with `Update available:` prints only when there is one.
 On a [package manager](/glossary#package-manager) install the update guard runs first, so `--check`
 stops with the upgrade command for your package manager instead of a version report. On a build
 compiled from source, it stops with `Error: Cannot update a dev build.` See
@@ -165,7 +167,7 @@ While `FLOE_SERVER` names your own server, a link made on floe.one, whose [room]
 on floe.one's server, is refused before any network call, by `floe receive` and by
 `floe send --to`. Pass `--server https://api.floe.one` for that one command. See [Use a self-hosted server](/cli/self-hosted-server#links-carry-no-server).
 
-A flag always beats its variable, so you can override the setting for a single command without unsetting anything:
+A typed flag beats `FLOE_SERVER`, `FLOE_WEB` and `FLOE_RELAY_ONLY`, so you can override the setting for a single command without unsetting anything. `FLOE_NO_STATS=1` has no such override: `--no-report=false` does not turn the report back on. For example, with `FLOE_SERVER`:
 
 ```bash macOS and Linux
 export FLOE_SERVER=https://floe.example.com
@@ -189,6 +191,12 @@ apply to its connection to the signaling server and to every web request it make
 the relay details, the byte-count report, and the update check and download. The files themselves
 travel over the [WebRTC](/glossary#webrtc) connection between the two devices, which does not go
 through such a proxy.
+
+Only these variables count, in capitals or in lowercase letters. `floe` does not read a proxy set in the
+Windows or macOS network settings, which a browser uses. On such a network the web app can open while
+`floe` ends with `failed to connect to signaling server`, or with `could not reach signaling server` when
+it looks up a code. Set the variable in the terminal first, for example
+`$env:HTTPS_PROXY = "http://proxy.example.com:8080"` in PowerShell.
 
 `floe` turns off some log lines of Pion, the WebRTC library inside it: lines that are only noise,
 and lines that can quote text a stranger chose. Setting a `PION_LOG_` variable that turns a log level
@@ -223,7 +231,7 @@ on, such as `PION_LOG_TRACE=ice`, brings all of them back, so set one only while
   `--no-progress` to `floe send` or `floe receive` to leave it out, in `floe` 1.12.1 and later. An
   older `floe` has no such flag, so a script that reads its stdout has to skip those frames.
 - **Error text.** An error line is cut at 2,000 characters. A control character in text that Floe
-  did not write, such as a server's message, prints as a visible escape like `\x0a`.
+  did not write, such as a name in a server's certificate, prints as a visible escape like `\x0a`.
 
 ## Opting out of the global counter
 
@@ -267,7 +275,7 @@ On `130`, Floe prints `Canceled.` to stderr and removes the `.part` file it was 
 most 5 seconds for that before it exits. Once connected, a plain `floe send` first tells the
 receiver that the sender stopped, and `floe receive` tells the sender, each within about a second.
 `floe send --to` prints its own line instead, `Canceled. Nothing was sent.` or
-`You stopped this drop.` with how many files were saved.
+`You stopped this drop.`, with how many files were saved when any were.
 
 On macOS and Linux, a hangup counts as an interrupt. Closing the terminal window, losing the SSH
 session, or sending `SIGHUP` stops `floe` the same way as `Ctrl+C`, as described above. A closed
@@ -278,6 +286,9 @@ terminal cannot show the line, but the exit status and the notice to the other s
 ```bash Terminal
 nohup floe send ./backup.tar > floe.log 2>&1 &
 ```
+
+On Windows, closing the terminal window counts as an interrupt too. `floe` tells the other side and
+removes the `.part` file it was writing, as far as the few seconds Windows gives it allow.
 
 A mistake in a command's arguments or flags prints one `Error:` line and no usage text, and exits `1`. For example,
 `floe send` with no file prints `Error: requires at least 1 arg(s), only received 0`, and
@@ -296,6 +307,7 @@ meet:
 
 | Phase | Limit |
 |-------|-------|
+| Opening the connection to the server | 45 seconds, or sooner when your system reports that the address cannot be reached, then [`failed to connect to signaling server`](/troubleshooting#failed-to-connect-to-signaling-server) |
 | Waiting for the server to answer the join | 20 seconds, then `timed out waiting for the server to assign a role`. With `--to`, 10 seconds, then `Request links are not available on this Floe server.` |
 | Sender waiting for the other side to join | No limit while its connection to the server lasts |
 | Waiting for the other side's offer or answer | 30 seconds, then [`timed out waiting for the peer's offer`](/troubleshooting#timed-out-waiting-for-the-peers-offer), or `timed out waiting for the peer to answer` on the sender |
@@ -328,7 +340,7 @@ floe send photo.jpg --server http://localhost:3001
 floe receive olive-tiger-castle --server http://localhost:3001
 ```
 
-Disable relay fallback (direct connections only):
+Stop your side offering the relay:
 
 ```bash Terminal
 floe send photo.jpg --no-relay

@@ -99,13 +99,19 @@ send it:
 - A file or folder you added that is gone, for example one you moved or deleted after you added it:
   `Error: cannot read <path>: <reason>`.
 - A file Floe cannot open, added directly or inside a folder, for example one another program has locked:
-  `Error: cannot read <path>: <reason>`.
+  `Error: cannot read <path>: <reason>`. In Floe Desktop 1.1.9 and earlier, the click does not open the files: Floe
+  makes the code, sends the files before that one once the other person joins, then stops at it with
+  `Error: transfer failed: error sending <name>: open <path>: <reason>`.
 - A pipe, a socket or a device you added directly:
   `Error: cannot send <path>: it is a pipe, a socket or a device, not a file`. Inside a folder, such an entry is
   left out.
 
 A link to a file inside a folder is sent as that file, at the file's own size. A folder you add directly
 that is itself a link is walked like any folder.
+
+Floe walks your selection again when the other person joins, so a file you put into the folder in between goes
+too. After that, leave the folder as it is until the send has finished. A file that is moved or deleted before
+its turn, or that grows or shrinks while it is read, stops the send.
 
 ### Clear and Undo {#clear-and-undo}
 
@@ -133,7 +139,7 @@ and Receive tabs back the way they were when Floe opened. You land on whichever 
 settings, your save folder and your history are kept. So are an open [request link](/glossary#request-link)
 and a drop arriving through it. Clicking **Floe** at the left of the title bar does the same.
 
-It asks first only when something would be lost, and the dialog says what:
+It asks first in three cases, and the dialog says which:
 
 - A transfer that is already moving data: "Starting over cancels the transfer".
 - A note in the text box that has not been sent: "Starting over clears your unsent text".
@@ -141,8 +147,8 @@ It asks first only when something would be lost, and the dialog says what:
   text you can still undo".
 
 A send that is still connecting or waiting for the other person gets the same prompt when it carries a note
-that has not been delivered. **Keep going** keeps both the note and the send. With nothing to lose, Start
-over stays a one-click way out of a stuck connection.
+that has not been delivered. **Keep going** keeps both the note and the send. In every other case, Start over
+stays a one-click way out of a stuck connection.
 
 A note counts as sent only while the box still holds exactly what went out. So typing a new note after a
 send asks again, and so does a note you typed and then left for a file send. With a request link open, the
@@ -226,8 +232,9 @@ What happens on their side depends on the app they use:
 
 If they answer no at the `floe receive` prompt, your status line reads
 `Error: They declined. Nothing was sent`. If their `floe` is 1.11.0 or earlier, a no reads
-`Error: The receiver left or declined` instead. If they press `Ctrl` `C` at the prompt, it reads
-`Error: They stopped the transfer`.
+`Error: The receiver left or declined` instead. If they press `Ctrl` `C` at the prompt in `floe` 1.11.0 or later,
+it reads `Error: They stopped the transfer`. If they leave the prompt unanswered for 2 minutes, it reads
+`Error: Both people need Floe open at the same time`.
 
 ## While it sends
 
@@ -348,3 +355,6 @@ list is in [Keyboard shortcuts](/desktop/keyboard-shortcuts).
 - [`Error: Couldn't confirm who opened your link. Nothing was sent`](/troubleshooting#could-not-confirm-who-opened-your-link):
   in Floe Desktop 1.1 and later, the other side's proof of the link key was wrong, or it could not
   confirm yours. Make a new link with **Send**.
+- `Error: transfer failed: error sending <name>: error reading file: <reason>`: a file could not be read
+  partway through, for example because its drive was unplugged. The files before it were delivered. Check that
+  file, then send what did not arrive.

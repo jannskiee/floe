@@ -74,9 +74,15 @@ one-domain [reverse proxy](/glossary#reverse-proxy) setup ([Run behind one domai
   means the last two attempts to get new Cloudflare credentials failed while the last good copy is
   still handed out, which lasts up to about 23 hours. `"stun"` means clients get no relay at all,
   so a transfer between two networks that block a direct connection fails. Reading it never asks
-  Cloudflare for anything, so a monitor can poll it freely: watch for `"relay":"cloudflare"` (or
-  `"coturn"`) to hear about a broken relay key before it runs out. Every server from 1.12.5 on
+  Cloudflare for anything, so a monitor can poll it freely: watch for `"relay":"cloudflare"` to hear
+  about a broken relay key before the last good copy runs out. Every server from 1.12.5 on
   sends the field; an older one has no `relay` field, so a monitor that checks for it fails there.
+
+  Neither `"cloudflare"` nor `"coturn"` proves that the relay works. The server asks Cloudflare only
+  when a client asks for credentials, so right after a start `"cloudflare"` says nothing about the key.
+  To test a new key, call `GET /api/turn-credentials` once and read `/health` again: with a wrong key it
+  then reads `"coturn"` or `"stun"`. `"coturn"` says only that `TURN_SECRET` and `TURN_DOMAIN` are set,
+  because the server never contacts coturn.
 </ResponseField>
 
 Neither endpoint is rate limited, but both pass the same origin check as every other route (see
@@ -175,8 +181,8 @@ drawn, and every event that retires one, is in [Room codes](/reference/architect
 
 ### POST /api/code {#post-api-code}
 
-Registers a [room code](/glossary#room-code) for a [room](/glossary#room). Called by `floe send`
-and by Floe Desktop. The web app never calls it.
+Registers a [room code](/glossary#room-code) for a [room](/glossary#room). Called by `floe send`,
+except with `--link-only` or `--to`, and by Floe Desktop when it sends. The web app never calls it.
 
 <ParamField body="roomId" type="string" required>
   The room UUID, in canonical `8-4-4-4-12` form. Any UUID version is accepted, in either letter

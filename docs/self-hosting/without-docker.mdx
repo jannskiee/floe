@@ -1,7 +1,7 @@
 ---
 title: "Run without Docker"
 sidebarTitle: "Without Docker"
-description: "Run the Floe signaling server and web client directly with Node.js, pnpm, and Go instead of Docker Compose for custom self-hosted deployments."
+description: "Run the Floe signaling server and web client directly with Node.js and pnpm instead of Docker Compose, for custom self-hosted deployments."
 keywords: ["node", "pnpm", "manual install", "no docker"]
 ---
 
@@ -64,6 +64,8 @@ needs its own terminal, or a process supervisor such as pm2 or systemd.
 
 Serve the client from a production build: `pnpm build`, then `pnpm start`. `pnpm dev` is for development only, and it always dials `http://localhost:3001` unless `NEXT_PUBLIC_SOCKET_URL` is set, whatever `SOCKET_URL` says.
 
+`pnpm start` prints a warning that `"next start" does not work with "output: standalone" configuration`. Ignore it: the client starts and works all the same. The `node .next/standalone/server.js` it names serves the pages without their styles, scripts, and pictures, because only the Docker image build copies those files in beside it.
+
 To try the instance from a terminal, build the CLI and point it at the signaling server:
 
 ```bash Terminal
@@ -91,7 +93,7 @@ Both example files are written for one machine. Before the instance serves anyon
   Set `NEXT_PUBLIC_SITE_URL` to your own address before you run `pnpm build`, or your instance names another site as its home. The example value, `http://localhost:3000`, is written into every canonical link, share preview, and sitemap entry, and a build with the line removed or empty names `https://www.floe.one`. See [Container images](/self-hosting/images#share-previews-and-canonical-links).
 </Warning>
 
-Both client values are inlined when the client is built, so changing either one later means another `pnpm build`.
+The two `NEXT_PUBLIC_` values are inlined when the client is built, so changing either one later means another `pnpm build`.
 
 To change the signaling address later without rebuilding:
 
@@ -124,7 +126,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-A request link from Floe Desktop 1.1 or later needs a client built from 1.12.0 or later, and an older build reads it as an incomplete link, so rebuild the client before Floe Desktop 1.1 reaches your users.
+A request link from Floe Desktop 1.1 or later needs a client built from 1.12.0 or later. An older build reads it as an incomplete link, so do not leave the client on one.
 
 Then restart both processes with whatever supervises them (`pm2 restart <name>`, `systemctl restart <unit>`, or your own runner). `pnpm start` serves whatever `pnpm build` last produced, so skipping the client rebuild leaves the old client running with nothing to indicate it is stale. A server restart forgets every [room](/glossary#room) and [room code](/glossary#room-code), so pick a quiet moment; see [Operations](/self-hosting/operations#common-commands).
 
@@ -147,7 +149,8 @@ npm --prefix server ls <package-name>
 
 ## If something goes wrong
 
-- The server prints nothing after `npm start`, or only a line about `TRUSTED_PROXY_COUNT`: that is expected. See [The server logs nothing at all](/troubleshooting#the-server-logs-nothing-at-all).
-- The server prints a line starting `Only one of`, `TURN_DOMAIN holds` or `Upstash counter`: a setting may need fixing. See [The server logs very little](/self-hosting/operations#the-server-logs-very-little).
+- The server prints nothing after `npm start`, or only `request links: on`: that is expected. See [The server logs nothing at all](/troubleshooting#the-server-logs-nothing-at-all).
+- The server prints `TRUSTED_PROXY_COUNT is not set`: it was not started from `server/`, or `server/.env` is missing or leaves the variable out.
+- The server prints another line starting `TRUSTED_PROXY_COUNT`, `Only one of`, `TURN_DOMAIN holds`, `policy file` or `Upstash counter`, or one saying that a `MAX_*` variable `is not a whole number of at least 1`: a setting may need fixing. See [The server logs very little](/self-hosting/operations#the-server-logs-very-little).
 - The page loads and the [badge](/glossary#badge) stays on **Offline**: see [The browser cannot connect to my signaling server](/troubleshooting#the-browser-cannot-connect-to-my-signaling-server).
 - The server answers `403` to the browser: `CLIENT_URL` does not match the page's origin. See [Browser requests are blocked, and the server answers HTTP 403](/troubleshooting#browser-requests-are-blocked-and-the-server-answers-http-403).

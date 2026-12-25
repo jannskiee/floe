@@ -31,7 +31,9 @@ if you did and you trust the sender. See [Request links](/desktop/request-links#
 
 A file that Floe Desktop or the `floe` CLI is still receiving, named like `report.pdf.part`. It
 gets its real name only once it is complete and has passed its checks. Anything in the folder
-without `.part` is whole. See [Receiving files](/desktop/receiving#if-a-transfer-stops-partway).
+without `.part` is whole, except for an empty file that a crash of `floe` on macOS or Linux can leave.
+See [Receiving files](/desktop/receiving#if-a-transfer-stops-partway) and
+[floe receive](/cli/receive#part-files).
 
 ### Auto-accept {#auto-accept}
 
@@ -130,8 +132,9 @@ See [Receiving files](/web-app/receiving#if-floe-says-open-in-your-browser).
 ### IP address {#ip-address}
 
 The number that identifies your connection on the internet. It can show your internet provider and
-roughly where you are. On a direct connection the other person's device learns it. See
-[Known limitations](/how-it-works/known-limitations#the-other-person-learns-your-ip-address).
+roughly where you are. The other person's device learns it while the two connect. See
+[Known limitations](/how-it-works/known-limitations#the-other-person-learns-your-ip-address) and
+[Hide my IP](#hide-my-ip).
 
 ### link key {#link-key}
 
@@ -159,8 +162,8 @@ this one server: some name it, and some are the settings that allow or require i
 
 The private meeting point on Floe's server for one transfer. It holds two devices, one sender and
 one receiver, and turns a third away. Its room id is a long random code that the server knows, and
-a link carries it after the `#`. Whoever has the room id can join while the room has a free place,
-so keep the part of the link after the `#` private. It is not the [link key](#link-key), which sits
+a link carries it after the `#`. Until a receiver connects, whoever has the room id can take the free
+place, so keep the part of the link after the `#` private. It is not the [link key](#link-key), which sits
 beside it and which no server receives. See [How a transfer works](/how-it-works/signaling#a-room-holds-exactly-two-people).
 
 ### self-hosted {#self-hosted}

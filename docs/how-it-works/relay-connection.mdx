@@ -16,6 +16,8 @@ Some networks make a direct path impossible. Strict corporate and university fir
 deliberately. Some mobile carriers can do it as a side effect of carrier-grade [NAT](/glossary#nat),
 which puts many customers behind one shared address. Most mobile data still connects directly.
 
+## The short version {#the-short-version}
+
 Should you worry when the [badge](/glossary#badge) says Relay? No, unless your files total more
 than 2 GB. The relay cannot read your files. The transfer is usually slower, and the rest of what
 it costs is under [What it costs you](#what-it-costs-you).
@@ -52,8 +54,9 @@ means a relayed transfer does cross infrastructure Floe does not own. See
 
 ## Turning it off, and the opposite
 
-Each app has its own switches for the relay. Turning the relay off means only direct connections
-are attempted, and the transfer fails if none is possible. Using only the relay hides your IP
+Each app has its own switches for the relay. Turning the relay off stops your side from offering it.
+In the web app, the transfer then fails when no direct connection is possible. The CLI can still
+connect through a relay that the other side offers. Using only the relay hides your IP
 address from the other person, and caps every transfer at 2 GB while it is on.
 
 | Where | Turn the relay off | Use only the relay |
@@ -135,13 +138,28 @@ A firewall has to let a transfer on floe.one reach these addresses.
 | `stun.cloudflare.com` | UDP 3478 | STUN, for a [direct connection](/glossary#direct-connection) |
 | `turn.cloudflare.com` | UDP 3478 and TCP 443 | The relay, over TLS on TCP 443 where UDP is blocked |
 
-The CLI and Floe Desktop use a WebSocket on `api.floe.one/ws`, so a proxy in the way has to allow
-the WebSocket upgrade. The web app can fall back to ordinary HTTPS requests.
+The web app can fall back from its WebSocket to ordinary HTTPS requests. The CLI and Floe Desktop
+cannot: they join a [room](/glossary#room) only over the WebSocket on `api.floe.one/ws`, so a proxy in
+the way has to allow the WebSocket upgrade. They find a proxy only through the `HTTPS_PROXY`,
+`HTTP_PROXY` and `NO_PROXY` environment variables, not through the one set in the system's settings. So
+a browser can work on a PC where Floe Desktop reads
+[`Error: Can't reach the server`](/troubleshooting#could-not-reach-the-server).
 
 A direct connection normally sends UDP straight to the other device, on ports picked for each
 transfer. Where that is blocked, only the relay can carry the transfer.
 
-An app that cannot fetch its connection list from `api.floe.one` uses Google's public STUN servers
-on UDP 19302 instead. They, and the GitHub addresses that installs and updates reach, are listed
-under [Other services floe.one relies on](/security-privacy#other-services). A
+On Windows, the PC's own firewall has a say too. The first time `floe` or Floe Desktop connects to
+another device, Windows can ask, in a **Windows Security** dialog, whether to let it use your
+networks. Allow it, so that the other device can reach yours directly. If you cancel, Windows keeps a
+rule that blocks connections the other device starts. Most transfers still connect, because both
+sides reach out at once, but some then need the relay.
+
+To change the answer later, open the **Windows Security** app, choose **Firewall & network
+protection**, then **Allow an app through firewall**. Windows can ask again after an update that puts
+the app in a new folder.
+
+An app that cannot fetch its connection list from `api.floe.one`, or gets one with no relay in it,
+uses Google's public STUN servers on UDP 19302 instead. They, and the GitHub addresses that installs
+and updates reach, are listed under
+[Other services floe.one relies on](/security-privacy#other-services). A
 [self-hosted](/glossary#self-hosted) instance uses its own addresses.

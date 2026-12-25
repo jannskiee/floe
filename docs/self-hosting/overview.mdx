@@ -25,8 +25,8 @@ behind a single domain, so your users never see either one. See
 
 By default both images follow the newest release, and a running instance moves only when you pull.
 That is not what floe.one runs: floe.one serves the web app from the newest code, which is what the web-app pages of these docs describe. Until the next
-release, your instance can word some things differently, and
-[What an older web app shows](/self-hosting/operations#older-web-app-versions) lists each place.
+release, your instance can word some things differently: see
+[What an older web app shows](/self-hosting/operations#older-web-app-versions).
 
 ## What the web app on your domain serves
 
@@ -58,8 +58,9 @@ them can transfer with each other on your server.
 
 Both peers must be on the same server. Servers do not talk to each other.
 
-The CLI and Floe Desktop need no setting on the server: `CLIENT_URL` governs browsers only. A
-[reverse proxy](/glossary#reverse-proxy) in front of the server has to pass the `Host` header through for them, as
+The CLI and Floe Desktop need no setting of their own on the server. When they reach it at an address
+that is not your `CLIENT_URL`, as on two hostnames, a [reverse proxy](/glossary#reverse-proxy) in front
+of the server has to pass the `Host` header through, as
 [Origins the server accepts](/self-hosting/production#cors-note) explains.
 
 ## Off until you turn it on

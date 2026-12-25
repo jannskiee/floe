@@ -506,7 +506,7 @@ html:not(.dark) #content-area a.link {
 /* The changelog version pills (v1.10.0 and friends), neutral like every
    other selected-state chip (user call, 2026-08-09). The pill is
    bg-primary/10 text-primary dark:text-primary-light on
-   data-component-part="update-label", the same documented hook family as
+   data-component-part="update-label", the same undocumented hook family as
    the update-tag rule at the top of this file. The wash reads --primary in
    BOTH modes while the text switches variables, so dark needs its own
    --primary value: without it the wash composites black-on-black and
@@ -663,9 +663,10 @@ html:not(.dark) #content-area a.link {
    floe.one/docs, 2026-10-11: five tables on four pages).
 
    The docs' own rule is three columns at most, and the flag and component
-   tables were folded to three. This rule is for the table that cannot be:
-   the comparison grid on choosing-floe compares three products, so it has
-   four columns by nature. 6.5rem (104 px) lets four columns sit in 416 px.
+   tables were folded to three. This rule is for the two tables that cannot
+   be: the comparison tables on choosing-floe set three products side by
+   side, so they have four columns by nature. 6.5rem (104 px) lets four
+   columns sit in 416 px.
 
    It is scoped to wide tables on purpose. Lowering the floor everywhere made
    53 of the 61 tables that scroll sideways on a phone fit it, and made the

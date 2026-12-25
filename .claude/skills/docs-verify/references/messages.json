@@ -543,7 +543,7 @@
         "text": "receiver could not confirm the sender holds this link",
         "source": "client/lib/transfer/protocol.ts",
         "anchor": null,
-        "why_no_home": "The reason a browser receiver that holds a link key sends with its unverified code, when the sender's proof failed. No page sends it until a link carries a key, and every current sender reads the code and shows its own sentence."
+        "why_no_home": "The reason a browser receiver that holds a link key sends with its unverified code, when the sender's proof failed. Every current sender reads the code and shows its own sentence."
     },
     {
         "surface": "web",
@@ -949,7 +949,7 @@
         "text": "sender could not confirm the receiver holds this link",
         "source": "client/lib/transfer/protocol.ts",
         "anchor": null,
-        "why_no_home": "The reason a browser sender that holds a link key sends with its unverified code, when the receiver's proof failed. No page sends it until a link carries a key. A receiver that holds the key shows its own sentence. One without it, on a link cut before its key, shows this in the sender's cleaned words, as it does any stop, and only an enforcing sender gets that far."
+        "why_no_home": "The reason a browser sender that holds a link key sends with its unverified code, when the receiver's proof failed. A receiver that holds the key shows its own sentence. One without it, on a link cut before its key, shows this in the sender's cleaned words, as it does any stop, and only an enforcing sender gets that far."
     },
     {
         "surface": "web",
@@ -983,7 +983,7 @@
         "surface": "web",
         "text": "This browser cannot receive files through Floe because WebRTC is missing or turned off. Open the link in a current version of Chrome, Edge, Firefox or Safari.",
         "source": "client/components/P2PTransfer.tsx",
-        "anchor": "/faq#which-browsers-work",
+        "anchor": "/troubleshooting#this-browser-cannot-receive-files",
         "why_no_home": null
     },
     {
@@ -997,7 +997,7 @@
         "surface": "web",
         "text": "This browser cannot send files through Floe because WebRTC is missing or turned off. Use a current version of Chrome, Edge, Firefox or Safari.",
         "source": "client/components/P2PTransfer.tsx",
-        "anchor": "/faq#which-browsers-work",
+        "anchor": "/troubleshooting#this-browser-cannot-receive-files",
         "why_no_home": null
     },
     {
@@ -5414,6 +5414,13 @@
         "surface": "cli",
         "text": "Error: binary not found after extraction.",
         "source": "client/public/install.sh",
+        "anchor": "/cli/installation#if-the-install-script-stops",
+        "why_no_home": null
+    },
+    {
+        "surface": "cli",
+        "text": "{binary} not found in archive.",
+        "source": "client/public/install.ps1",
         "anchor": "/cli/installation#if-the-install-script-stops",
         "why_no_home": null
     },

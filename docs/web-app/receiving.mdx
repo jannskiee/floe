@@ -82,7 +82,8 @@ to start" and "Files stream in below". It also offers one choice.
 The [badge](/glossary#badge) at the top right means what it does on the sending side: see
 [Watch the connection](/web-app/sending#watch-the-connection). Two things differ on this page.
 There is no ping beside it. And it turns **Offline** once the connection to the sender has closed,
-which is how a finished transfer from `floe send` or Floe Desktop ends.
+which is how a finished transfer from `floe send` or Floe Desktop ends. When the sender stopped with a
+reason, or your page stopped the transfer itself, it goes back to **Ready** instead.
 
 The transfer starts by itself once the connection is established. A sender in the browser checks
 the route first, and when they turned relay fallback off or queued more than 2 GB, that takes about
@@ -155,8 +156,10 @@ it reads "Downloading: report.pdf" for each file. For **Download ZIP** it reads
 while. It cannot be canceled.
 
 The two buttons differ in more than convenience. A ZIP keeps any folder structure the sender used
-and numbers duplicate names inside the archive. Saving files one at a time flattens the structure
-and leaves duplicate names to your browser.
+and numbers duplicate names inside the archive, such as `report (1).pdf`. Names that differ only in
+letter case count as duplicates. When a file has the same name as a folder in the archive, the file
+gets the number, such as `photos (1)`, and the folder keeps its name. Saving files one at a time
+flattens the structure and leaves duplicate names to your browser.
 
 A single-file transfer shows only that file's own button, and no bulk options. That also means a
 folder that held one file arrives without its folder.
@@ -171,6 +174,10 @@ The names in the list are made safe to save, so they can differ from what the se
 - Only the file's own name shows, without its folders. Two files of the same name from different
   folders look the same in the list.
 - Characters that Windows does not allow in a name, such as `:` and `?`, become `_`.
+- Control characters and text-direction marks are removed, and so is a dot or a space at the end of a
+  name.
+- A name longer than 200 characters is shortened, with an extension such as `.pdf` kept. See
+  [Limits](/reference/limits#files-and-paths).
 - A name that is a reserved Windows device name, such as `NUL`, or that begins with one and a dot,
   such as `aux.h`, gets `_` in front (`_aux.h`) on every system. So does a folder name such as
   `nul.d` inside a ZIP.
@@ -189,23 +196,23 @@ make it safe to open and says nothing about who sent it. See
 [Known limitations](/how-it-works/known-limitations#floe-does-not-scan-received-files).
 
 <Warning>
-Files stay with the browser until you save them, so closing or reloading the tab discards anything
-you have not saved. Opening a different Floe link in the same tab reloads it too. One case is
-different: a link from `floe` or Floe Desktop opened in a tab that holds another such link. While a
-receive is under way or a file that arrived is unsaved, your browser asks about leaving if you have
-clicked on the page. If you have not, the page opens the new link only once that is over.
+Files stay with the browser until you save them. Closing or reloading the tab discards anything you
+have not saved, and so can opening a different Floe link in it. Your browser asks first only if you
+have clicked on the page, and on an iPhone or iPad it never asks. Save every file before you leave.
 </Warning>
 
 While a receive is under way, or a file that arrived has not been saved yet, your browser asks
 before the tab is closed or reloaded, or Back leaves the page. It also asks before the Floe button
-or one of the page's own links takes you away. A file counts as saved once its own download button,
-**Download All** or **Download ZIP** has handed it to your browser. For that same time, the line at
-the foot of the card reads "Keep this tab open and in front. Closing it interrupts the download."
-Chrome and Edge can unload a tab in the background to save memory, and that discards the files as
-closing it would. For that same time the page does not reload by itself after Floe's web app is
-updated: see [The page reloaded by itself](/troubleshooting#the-page-reloaded-by-itself). Once every
-file has arrived and been saved, the line reads "End-to-end encrypted. Files are never stored on a
-server."
+or one of the page's own links takes you away. Browsers ask only on a page you have clicked on or
+typed in, so one you have not touched closes or reloads without a question. A file counts as saved
+once its own download button, **Download All** or **Download ZIP** has handed it to your browser.
+
+Until then, the line at the foot of the card reads "Keep this tab open and in front. Closing it
+interrupts the download." Chrome and Edge can unload a tab in the background to save memory, and that
+discards the files as closing it would. For that same time the page does not reload by itself after
+Floe's web app is updated: see
+[The page reloaded by itself](/troubleshooting#the-page-reloaded-by-itself). Once every file has
+arrived and been saved, the line reads "End-to-end encrypted. Files are never stored on a server."
 
 From the moment the two devices connect until every file has arrived or the transfer stops, the page
 asks your browser to keep the screen on, where the browser supports it. Browsers let go of that
@@ -226,12 +233,13 @@ What you see when the sender leaves depends on how far things had got:
 
 In the second case the banner can also read "The sender ended the transfer. Ask them to start it
 again." When the sender's side stopped with a reason, the banner shows that reason instead. A
-sender in the browser gives one when it stops by itself or refuses a relayed path, and a `floe send` or
-Floe Desktop gives one for a file it can no longer read. See
+sender in the browser gives one when it stops by itself or refuses a relayed path. `floe send` and
+Floe Desktop give one for a file they can no longer read, and `floe send` 1.11.1 or later also says
+"The sender stopped." when someone presses `Ctrl+C` there. See
 [Troubleshooting](/troubleshooting#the-sender-ended-the-transfer).
 
-In the third case the badge goes back to **Offline**, the progress row goes away, and the files
-that arrived stay listed. See
+In the third case the badge goes back to **Offline**, or to **Ready** when a red banner gives the
+reason, the progress row goes away, and the files that arrived stay listed. See
 [Troubleshooting](/troubleshooting#the-transfer-ended-before-the-rest-arrived). The rest needs a new
 transfer: Floe [cannot resume](/how-it-works/known-limitations#no-resume) one that stopped.
 

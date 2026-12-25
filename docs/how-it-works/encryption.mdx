@@ -31,7 +31,9 @@ has no way to open.
 **Self-hosting does not change any of this.** The encryption is a property of the connection
 between the two devices, not of who runs the server. If you run your own instance you get the same
 guarantee, and the introduction then runs on a server you operate. [What the link key cannot see](/how-it-works/known-limitations#what-the-link-key-cannot-see)
-says what that does and does not settle.
+says what that does and does not settle. Serve your instance over `https://`. At a plain `http://`
+address the introduction crosses the network unencrypted, so someone on the way can take the
+receiver's place.
 
 ## What it does not protect against
 
@@ -50,11 +52,12 @@ byte. A server in the middle does not hold the link key, so it cannot pass.
 
 <Warning>
   That check does not cover everything, and the server is still part of what you rely on. A
-  [room code](/glossary#room-code) carries no link key, and neither does an older link. The web app's Send page, `floe send`
-  1.12 and later and **Send** in Floe Desktop 1.1 and later only detect, so a server playing a
-  receiver with no link key gets the whole file. Whoever serves the web app's JavaScript, and anyone
-  who held the whole link, can pass the check. Where it matters, encrypt the file yourself before
-  you send it.
+  [room code](/glossary#room-code) carries no link key, and neither does an older link. The web app's
+  Send page, a plain `floe send` 1.12 and later and **Send** in Floe Desktop 1.1 and later only detect,
+  so a server playing a receiver with no link key gets the whole file.
+  [`floe send --link-only`](/cli/send#link-only) waits for the receiver's proof first. Whoever serves
+  the web app's JavaScript, and anyone who held the whole link, can pass the check. Where it matters,
+  encrypt the file yourself before you send it.
 </Warning>
 
 Read [Known limitations](/how-it-works/known-limitations) for that and the
@@ -83,6 +86,12 @@ an HMAC, a hash made with a secret key, over the [room](/glossary#room) id and t
 certificates DTLS actually used. A server in the middle runs two DTLS connections with certificates
 of its own. A proof from one of them fails on the other, and it cannot make a new one without the
 link key. The exact frame is under [`kc`](/reference/transfer-protocol#kc).
+
+An attacker on the network path is kept out only when the server is reached over `https://`, as
+floe.one is. At a plain `http://` address the connection setup crosses the network unencrypted. Anyone
+on the way can read the room id and take the receiver's place. Anyone who can change the traffic can do
+what a signaling server could, and can change the web app's own page too. Use `https://` on any network
+you do not trust.
 
 Keys are short-lived and per-session. They are created when the connection is created and
 discarded when it closes.

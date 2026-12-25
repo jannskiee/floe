@@ -77,7 +77,7 @@ Then open the app at `http://192.168.1.x:3000` on the sending machine too, not `
 
 No rebuild: the client reads its server address at runtime. `CLIENT_URL` matters as much as the socket URL, because it tells the server which web address may connect to it. Without it the page loads and never connects.
 
-A page opened at a plain `http://` address other than `localhost` runs without the screen wake lock, the clipboard API, and service workers, so the screen may sleep during a long transfer. That is fine for a test. For anything more, serve the app over HTTPS: see [Production deployment](/self-hosting/production).
+A page opened at a plain `http://` address other than `localhost` runs without the screen wake lock, the clipboard API, and service workers, so the screen may sleep during a long transfer. The connection setup also crosses your network unencrypted, so someone on that network could take the receiver's place. That is fine for a test on a network you trust. For anything more, serve the app over HTTPS: see [Production deployment](/self-hosting/production).
 
 The CLI and Floe Desktop on another device take the server's address on port 3001. They turn exactly `http://localhost:3001` into `http://localhost:3000` for the links they hand out, and no other address. For any other address, give them the web app's address as well, as `--web` or **Share link address**, or their links open the signaling server instead of the web app.
 

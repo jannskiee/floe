@@ -51,11 +51,12 @@ differently: see [What an older web app shows](/self-hosting/operations#older-we
 | [“Floe couldn't confirm the person who opened your link”](#floe-could-not-confirm-the-person-who-opened-your-link), page you send from | The other side's proof of the link key was wrong. | Make a new link and send it again. |
 | [“The other side couldn't confirm this link”](#the-other-side-could-not-confirm-this-link), page you send from | The other side holds the link key and refused your page's proof. | Make a new link and send it again. |
 | [“This browser can't check this link”](#this-browser-cannot-check-this-link), either page | This browser could not read the connection's certificates. | Open the link or Floe in a current browser. |
+| [“This browser cannot receive files through Floe”](#this-browser-cannot-receive-files), or “cannot send files”, either page | The browser has no [WebRTC](/glossary#webrtc), or it is turned off. | Open the link or Floe in a current version of Chrome, Edge, Firefox, or Safari. |
 | [“The sender is not connected”](#the-sender-is-not-connected), page you receive on | Nobody is on the sending side of the link. | Wait a minute or two, reload once, then ask for a new link. |
 | [Refused after a network change](#a-device-that-changed-networks-is-refused), either page | Your device came back on a new network partway through. | Start a new transfer. |
 | [“Too many refreshes. Reconnecting”](#too-many-refreshes-reconnecting), either page | Too many connections from your network in a minute, or open at once. | Wait a minute without reloading. |
 | [“Connection failed. Ask the sender to try again.”](#could-not-connect-ask-the-sender-to-enable-network-relay-and-try-again), page you receive on | No network path, often because the sender turned the relay off. | Ask for a new link with the relay left on. |
-| [“This link was made with Network relay fallback off”](#connection-failed-enable-network-relay-to-connect-across-restrictive-networks), page you send from | Only a relayed path existed, and you had turned the relay off. | Reload, add the files, leave the box checked, share the new link. |
+| [“This link was made with Network relay fallback off”](#connection-failed-enable-network-relay-to-connect-across-restrictive-networks), page you send from | The connection failed, or only a relayed path came up, and you had turned the relay off. | Reload, add the files, leave the box checked, share the new link. |
 | [“Connection lost. The other device may have closed the tab.”](#connection-lost-the-other-device-may-have-closed-the-tab), page you send from | The recipient left or lost their network before the transfer started. | Ask them to open the same link again. |
 | [“Peer disconnected. Waiting for reconnection”](#peer-disconnected-waiting-for-reconnection), status line, page you send from | The recipient dropped off before the devices connected, the connection closed before your page began to send, or they left partway through a file. | Keep the page open and ask them to reload their page, or to close it and open the link again. |
 | [“Reconnecting to your link”](#reconnecting-to-your-link), status line, page you send from | Your own connection to the server came back. | Nothing. It clears within about a minute. |
@@ -69,7 +70,7 @@ differently: see [What an older web app shows](/self-hosting/operations#older-we
 | [“Incomplete file”](#a-file-did-not-appear-at-all), page you receive on | A file arrived shorter or longer than announced and was discarded. | Ask the sender to send it again. |
 | [“A file did not match what was sent”](#a-file-did-not-match-what-was-sent), either page | A file failed its SHA-256 check and was discarded. | Save what arrived, then ask for the rest. |
 | [“This browser ran out of memory while receiving”](#this-browser-ran-out-of-memory), page you receive on | The browser could not hold any more. | Receive with Floe Desktop or `floe receive`. |
-| [“This browser ran out of room for the files it is receiving”](#this-browser-ran-out-of-room), page you receive on | Chrome or Edge had nowhere left to keep what arrived, most often in a private window. | Close the tab, then open the same link in a normal window. |
+| [“This browser ran out of room for the files it is receiving”](#this-browser-ran-out-of-room), page you receive on | Chrome or Edge had nowhere left to keep what arrived, most often in a private window. | Save the files that finished, close the tab, then open the same link in a normal window. |
 | [“Something went wrong while receiving”](#something-went-wrong-while-receiving), page you receive on | An error Floe did not expect. | Ask for a new transfer. Report it if it repeats. |
 | [“Something went wrong while sending”](#something-went-wrong-while-sending), page you send from | An error Floe did not expect. | Reload and send again. Report it if it repeats. |
 | [A banner that starts with “receiver”](#a-banner-that-starts-with-receiver), page you send from | The receiving app stopped on purpose and said why. | Deal with the cause it names, then send again. |
@@ -236,6 +237,21 @@ name and size can have gone. The sentence depends on the page:
 
 Do what the sentence says, in another browser.
 
+### "This browser cannot receive files through Floe" {#this-browser-cannot-receive-files}
+
+On either page, as a red banner as soon as the page loads. The page you receive on says "This browser
+cannot receive files through Floe because WebRTC is missing or turned off. Open the link in a current
+version of Chrome, Edge, Firefox or Safari." The page you send from says "This browser cannot send
+files through Floe because WebRTC is missing or turned off. Use a current version of Chrome, Edge,
+Firefox or Safari." A request link's page shows a card that reads "This browser cannot send through
+Floe" instead.
+
+[WebRTC](/glossary#webrtc) is the browser feature that connects the two devices. Tor Browser comes
+without it, and Firefox has a setting that turns it off. The page you receive on does not join the
+transfer, so the link still works in another browser.
+
+Open the link, or Floe, in a current version of one of the browsers the page names.
+
 ### "The sender is not connected" {#the-sender-is-not-connected}
 
 On the page you receive on, as the second step of the card, with "Keep this page open if they are
@@ -352,8 +368,6 @@ their page says the link is already in use, ask them to wait a few seconds and o
 
 The page does not recover by itself in these cases:
 
-- The sender is `floe send` or Floe Desktop, which end the transfer as soon as the other side
-  leaves.
 - The recipient comes back on a new network, which the room
   [refuses](#a-device-that-changed-networks-is-refused).
 - A file has already arrived in full. The recipient's page then no longer rejoins by itself, so a
@@ -403,13 +417,11 @@ and adding the files again, as the notice says. See [File size limits](/how-it-w
 
 On the page you send from. Your page announced a file and the other side did not take it within
 2 minutes. The usual cause is a recipient on `floe receive` who did not answer its `Accept? [Y/n]`
-prompt in time. A connection that died without closing looks the same. The page then stops and
-tells the other side: "The sender stopped after waiting 2 minutes for this device to answer. Ask
-them to send again."
+prompt in time. The page then stops and tells the other side: "The sender stopped after waiting 2
+minutes for this device to answer. Ask them to send again."
 
 Keep the page open. Ask the recipient to be ready, then to open the same link again: your page
-starts the transfer over when they join. On `floe receive`, `-y` accepts without asking, and the
-link works where the code no longer does.
+starts the transfer over when they join. On `floe receive`, `-y` accepts without asking.
 
 ### "The sender ended the transfer before it finished." {#the-sender-ended-the-transfer}
 
@@ -608,8 +620,8 @@ rejected the transfer." These are the ones you are likely to meet:
 | “receiver ran out of disk space” | The drive they save to is full. | Send again once they have made room. |
 | “receiver could not finish writing a file” or “receiver could not create a file” | Their computer refused a write into the save folder. | Ask them to choose another folder, then send again. |
 | “receiver cannot store a file this large on its drive” | A file is 4 GB or larger, and their drive holds just under 4 GB per file, as FAT32 drives such as many USB sticks do. | Ask them to save to another drive. |
-| “receiver cannot store a file path this deep or long” | A file's name is too long for their computer to save. | Rename the file to something shorter, or zip it, then send again. |
-| “receiver rejected the file description: control message is ... bytes, limit 1000” | A file's name is so long that its description is over 1,000 bytes. | Rename the file to something shorter, then send again. |
+| “receiver cannot store a file path this deep or long” | A file's name or path is too long for their computer, or the file sits too many folders deep. One long file name is enough. | Shorten the name, or zip the file or the folder, then send again. |
+| “receiver rejected the file description: control message is ... bytes, limit 1000” | A file's name is so long that its description is over 1,000 bytes. Only a self-hosted web app of version 1.12.0 or earlier sends such a file. A newer page refuses it as you add it. | Rename the file to something shorter, then send again. |
 | “receiver could not move a finished file into place” | The file arrived whole, but another program on their computer was holding it. | Ask them to remove the `.part` ending from that file, then send the rest. |
 | “receiver discarded a file: Incomplete file ...” or “receiver discarded a file: incomplete file ...” | A file arrived shorter or longer than your page announced. | Send it again. If it was still being written, wait until it stops changing. |
 | “receiver cannot store a file path that is not relative to its save folder” | A file's name starts the way a drive or a top folder does, such as `C:\` or `\notes\a.txt`, so their app will not save it. | Rename the file, then send again. |
@@ -656,10 +668,12 @@ again. If it fails again, reload the page, add the files again, and share the ne
 
 On the page you send from, the status line under the share link reads "Connection failed" with this
 banner. It reads the same with
-["Connection failed. This link was made with Network relay fallback off."](#connection-failed-enable-network-relay-to-connect-across-restrictive-networks)
-and with
-["Connection lost. The other device may have closed the tab."](#connection-lost-the-other-device-may-have-closed-the-tab).
-The banner is the part that says what to do.
+["Connection failed. This link was made with Network relay fallback off."](#connection-failed-enable-network-relay-to-connect-across-restrictive-networks).
+With
+["Connection lost. The other device may have closed the tab."](#connection-lost-the-other-device-may-have-closed-the-tab)
+it reads "Connection failed" when the two devices never connected. When the recipient left while your
+page waited for them to take a file, it reads "Transfer failed" or "Peer disconnected. Waiting for
+reconnection". The banner is the part that says what to do.
 
 Do what the sentence says. If it repeats on a new link, report it: see [Still stuck](#still-stuck).
 
@@ -696,13 +710,12 @@ On either page, with no message. Floe's web app was updated while your tab was o
 asked for a part of the old version that no longer exists. It reloads once to fetch the new
 version, and not again within 10 seconds.
 
-For as long as your browser would ask before you leave the page, the tab is not reloaded at all. On
-the page you send from, that is from **Create secure link** until the send ends. On the page you
-receive on, it is while a receive is under way or a file that arrived is unsaved. On a request
-link's page, it is while the page connects, waits for an answer or sends. The tab keeps the version
-it loaded, which carries the transfer to its end, and reloads the next time it asks for a part of
-the old version after that. A reload clears files you had added but not sent, and a link the page
-had made stops working.
+While a transfer is under way, the tab is not reloaded at all. On the page you send from, that is
+from **Create secure link** until the send ends. On the page you receive on, it is while a receive is
+under way or a file that arrived is unsaved. On a request link's page, it is while the page connects,
+waits for an answer or sends. The tab keeps the version it loaded, which carries the transfer to its
+end, and reloads the next time it asks for a part of the old version after that. A reload clears
+files you had added but not sent, and a link the page had made stops working.
 
 If you were about to send, add the files again and share the new link.
 
@@ -757,7 +770,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`room is full`](#room-is-full-someone-else-may-already-be-receiving), from `floe receive` | Someone else already joined this transfer. | Ask for a transfer of your own. |
 | [`That link is for another Floe server`](#that-link-is-for-another-floe-server), from `floe receive` | The link and your `--server` setting disagree. | Do what the line says. |
 | [`unknown command` or `accepts 1 arg(s)`](#unknown-command-or-wrong-number-of-arguments) | The command is missing a word, or has too many. | Use `floe receive` and the code as one word. |
-| [`cannot create output directory`](#cannot-create-output-directory), from `floe receive -o` | The folder cannot be made or written. | Fix the path. The same code still works. |
+| [`cannot create output directory`](#cannot-create-output-directory), from `floe receive` | The folder cannot be made or written. | Fix the path, or pass `-o`. The same code still works. |
 | [`failed to connect to signaling server`](#failed-to-connect-to-signaling-server) | The server address is wrong, the server is down, or something blocks it. | Check `--server` and your network. |
 | [`the server is limiting connections from this network`](#the-server-is-limiting-connections-from-this-network-cli) | Too many new connections from your network in a minute, or too many open from it at once. | Wait a minute, then run it again. |
 | [`connection closed before the server assigned a role`](#connection-closed-before-the-server-assigned-a-role) | The server closed the connection for another reason. | Run it again. If it repeats, check the server. |
@@ -765,6 +778,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`Warning: could not generate short code`](#warning-could-not-generate-short-code), from `floe send` | The server gave no room code. | Share the link instead. |
 | [`--relay-only needs a TURN relay`](#relay-only-needs-a-turn-relay) | The server offers no relay. | Drop the flag, or add a relay to the server. |
 | [`--iface matches no network interface`](/cli/flags#global-flags) | No network interface on this computer has a name you gave. | Check the name, or drop the flag. |
+| [`--server (or FLOE_SERVER) needs a full address`](/cli/flags#global-flags) | The server address has no `https://` or `http://` in front, or no hostname. In `floe` 1.12.12 and earlier, `floe send` ends on `failed to connect to signaling server` instead, and `floe receive` with a code on `could not reach signaling server`. | Give the full address, such as `https://floe.example.com`. |
 | [`timed out waiting for the peer's offer`](#timed-out-waiting-for-the-peers-offer) or its twin | The other side sent nothing for 30 seconds. | Ask them to bring Floe to the front. |
 | [`timed out establishing a connection`](#timed-out-establishing-a-connection) | No network path worked within 30 seconds. | Allow the relay on both sides. |
 | [`the other side left before the connection was established`](#the-other-side-left-before-the-connection-was-established) | The other person left while connecting. | Run it again when they are ready. |
@@ -785,7 +799,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`timed out waiting for delivery confirmation from peer`](#timed-out-waiting-for-delivery-confirmation-from-peer), from `floe send` | The receiver went quiet after the last file. | Ask what arrived. |
 | [`the connection closed before the receiver confirmed delivery`](#the-connection-closed-before-the-receiver-confirmed-delivery), from `floe send` | The receiving app did not say every file was saved. | Ask what arrived. |
 | [`the file shrank while it was being sent`](#the-file-shrank-or-grew-while-it-was-being-sent), or `grew`, from `floe send` | A file changed on disk while it was read. | Send it again once it stops changing. |
-| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path does not exist or cannot be opened, is a link to a folder, or is a pipe, socket or device. | Check the path. |
+| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path is missing, cannot be opened, or is a pipe, socket or device, or a folder holds a link to another folder. In `floe` 1.12.12 and earlier, a file that cannot be opened fails only after the receiver joins. | Check the path. |
 | [`receive stopped: a file's path is too deep or too long`](#receive-stopped-path-too-deep-or-too-long), from `floe receive` | A path in the transfer is too deep or long to save. | Ask the sender to zip it first. |
 | [`receive stopped: a file is larger than the save drive can hold`](#receive-stopped-file-larger-than-save-drive), from `floe receive` | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 with `-o`. |
 | [`rejected the sender's file description`](#rejected-the-senders-file-description) and similar lines, from `floe receive` | The sending app sent something that cannot be right. | Ask the sender to send again or update Floe. |
@@ -829,9 +843,11 @@ code. A code stops working when:
 [How a transfer works](/how-it-works/signaling#code-and-link-lifetime).
 
 Looking a code up does not use it up, so a receive that failed before it joined can retry the same
-code. Capitalization does not matter either: `floe receive` and Floe Desktop lowercase what you
-type, so `Olive-Tiger-Castle` works. Surrounding spaces and one pair of quotes or angle brackets are
-removed, but a typo inside a word is not corrected.
+code. Capitals at the start of a word, or all through the code, do not matter either: `floe receive`
+and Floe Desktop lowercase what you type, so `Olive-Tiger-Castle` works. In `floe` 1.12 and later, a
+capital in the middle of a word, as in `oLive-tiger-castle`, ends with
+[`code not recognized`](#code-not-recognized). Surrounding spaces and one pair of quotes or angle
+brackets are removed, but a typo inside a word is not corrected.
 
 Ask the sender for the link from the same transfer, which still works while they are waiting for
 a receiver, or for a new code from a new transfer.
@@ -862,9 +878,9 @@ back. Floe Desktop says ["That link is incomplete"](#that-link-is-incomplete).
 
 In `floe` 1.12 and later the same goes for a link's [link key](/glossary#link-key). That covers a link
 cut in its link key or at its `&`, a line break in a copied link, a link key that lost its `k=`, and
-a link key pasted on its own. `floe send --to` in 1.11.7 prints this line for any request link from Floe Desktop 1.1 or later,
-because it cannot read the link key behind the dot, and the whole link does not help there. Run
-`floe update`.
+a link key pasted on its own. `floe send --to` in `floe` 1.11.0 to 1.11.7 prints this line for any
+request link from Floe Desktop 1.1 or later, because it cannot read the link key behind the dot. The
+whole link does not help there: run `floe update`.
 
 Copy the whole link again and put it in quotes, as the line says. See
 [Put the link in quotes](/cli/send#put-the-link-in-quotes).
@@ -942,8 +958,10 @@ signaling server.
 
 ### `this code or link is no longer active; ask the sender for a new one` {#this-code-is-no-longer-active-ask-for-a-new-one}
 
-From `floe receive`, and from Floe Desktop with the same words after `Error: `. `floe` 1.11.0 and
-earlier, and Floe Desktop 0.3.0, word it `this code is no longer active; ask for a new one`.
+From `floe receive`, and from Floe Desktop with the same words after `Error: `. `floe` 1.10.0 to
+1.11.0, and Floe Desktop 0.3.0 and earlier, word it
+`this code is no longer active; ask for a new one`. `floe` 1.9.1 and earlier print
+`expected receiver role, got "sender" (are you using the right code?)`.
 
 The room you joined was empty, so nobody is sharing on it: the sender finished, quit, or dropped.
 In practice this comes from a pasted link. A link never runs out by time, but it works only while
@@ -993,19 +1011,21 @@ From `floe`, before it does anything. The command is missing a word, or has one 
 | Line | What it means | What to do |
 |---|---|---|
 | `Error: unknown command "olive-tiger-castle" for "floe"`, then `Run 'floe --help' for usage.` | The word `receive` was left out. | Run `floe receive olive-tiger-castle`. |
-| `That looks like a link to receive from. To receive, use: floe receive <link>` | A room link was typed without `receive`. | Run `floe receive` with the link in quotes. |
-| `Error: accepts 1 arg(s), received 3` | `floe receive` got three words, usually a code typed with spaces. A link with a space in it, with no quotes, reads `received 2`. | Type the code with hyphens between the words, or copy the link again and put it in quotes. |
+| `That looks like a link to receive from. To receive, use: floe receive <link>` | A room link was typed without `receive`. In `floe` 1.12 and later, `floe send` prints it too, for a room link given where a file goes. | Run `floe receive` with the link in quotes. |
+| `Error: accepts 1 arg(s), received 3` | `floe receive` got three words, usually a code typed with spaces. A link with no quotes and a space inside it can read `received 2`. | Type the code with hyphens between the words, or copy the link again and put it in quotes. |
 | `Error: requires at least 1 arg(s), only received 0` | `floe send` was given nothing to send. | Name the files or folders to send. |
 | `Error: if any flags in the group [relay-only no-relay] are set none of the others can be; [no-relay relay-only] were all set` | `--relay-only` and `--no-relay` were both given. | Keep one of the two. |
 | `Error: if any flags in the group [to link-only] are set none of the others can be; [link-only to] were all set` | In `floe` 1.12 and later, `--link-only` and `--to` were both given. | Keep one of the two. |
 
 ### `cannot create output directory` {#cannot-create-output-directory}
 
-From `floe receive -o`, followed by the folder and the reason, before it joins the transfer. The
-folder you named cannot be made or written, for example one on a drive that does not exist, or one
-you have no permission to write to.
+From `floe receive`, followed by the folder and the reason, before it joins the transfer. The folder
+you named with `-o` cannot be made or written, for example one on a drive that does not exist, or one
+you have no permission to write to. With no `-o`, the folder is the one your terminal is in, and the
+line shows it as `.`.
 
-Fix the path and run the command again. Nothing was joined, so the same code still works.
+Fix the path, or pass `-o` with a folder you can write to, and run the command again. Nothing was
+joined, so the same code still works.
 
 ### `failed to connect to signaling server` {#failed-to-connect-to-signaling-server}
 
@@ -1015,7 +1035,9 @@ something in between refused it. With a code, `floe receive` usually stops one s
 code lookup, with `could not resolve "olive-tiger-castle": could not reach signaling server:` and
 the reason.
 
-Check `--server` and `FLOE_SERVER`, then your network.
+Check `--server` and `FLOE_SERVER`, then your network. The address has to start with `https://` or
+`http://`. In `floe` 1.12.12 and earlier, nothing checks that, so a bare hostname such as
+`floe.example.com` ends here.
 
 If you run the server, a reason of `websocket: bad handshake` means a server answered but would not
 upgrade the connection, and the status in brackets says why. `websocket: bad handshake (HTTP 403)`
@@ -1055,12 +1077,13 @@ Run the command again. If it repeats, check the server, or ask whoever runs it.
 From `floe send` or `floe receive`, as a warning before the transfer carries on. `floe` could not
 get the server's relay details, so it tries a direct connection only, through public
 [STUN](/glossary#stun) servers. On a network that blocks direct paths the transfer will then fail.
-Three warnings end `Using STUN only.`:
+These warnings end `Using STUN only.`:
 
 | Warning | What it means | What to do |
 |---|---|---|
 | `could not reach signaling server for TURN credentials` | The server was not heard from. | Check the server address, including `FLOE_SERVER` if you did not pass `--server`. |
-| `signaling server returned 429 for TURN credentials` | The server's limit on repeated requests, 20 a minute from one address by default. Another number is another error from the server. | For a 429, wait a minute before you run the command again. |
+| `signaling server returned 429 for TURN credentials` | The server's limit on repeated requests, 20 a minute from one address by default. | Wait a minute before you run the command again. |
+| `signaling server returned 404 for TURN credentials`, or another number | Something in front of the server answered in its place. A 404 is usually your web client, because the reverse proxy does not forward `/api/`. A 502 is a proxy that cannot reach the server. | Make the proxy forward `/api/` to the server, and check that the server is running. |
 | `could not read TURN credentials from the signaling server` | Something answered, but not with the relay details, usually a reverse proxy that answers `/api/` with a page of its own. | Make the proxy forward `/api/` to the server. |
 
 ### `Warning: could not generate short code` {#warning-could-not-generate-short-code}
@@ -1119,7 +1142,9 @@ missing when:
 
 - someone passed `--no-relay`, which takes the relay out of the list before connecting
 - a sender in the browser unchecked **Network relay fallback**
-- the server has no relay.
+- the server has no relay
+- `floe` could not get the relay details, and printed a
+  [warning that ends `Using STUN only.`](#warning-could-not-reach-signaling-server-for-turn-credentials-using-stun-only)
 
 Two more wordings have the same cause and the same fix:
 `connection failed (state: failed)`, which can print first for the same 30-second wait, and
@@ -1127,7 +1152,8 @@ Two more wordings have the same cause and the same fix:
 not end here. It stops at once with [`--relay-only needs a TURN relay`](#relay-only-needs-a-turn-relay).
 
 Drop `--no-relay` if you passed it, ask the other side to allow the relay too, and run the
-transfer again.
+transfer again. On Windows, check too that the PC's own firewall allows `floe`: see
+[What a firewall has to allow](/how-it-works/relay-connection#what-a-firewall-has-to-allow).
 
 ### `the other side left before the connection was established` {#the-other-side-left-before-the-connection-was-established}
 
@@ -1161,7 +1187,7 @@ Each line names the step that failed:
 |---|---|---|
 | `WebRTC setup failed: failed to set remote description` | The other app's connection details could not be used, and no current Floe app sends such details. Before `floe` 1.12 and Floe Desktop 1.1, the line goes on with the [WebRTC](/glossary#webrtc) library's words, which can quote the other side. | Ask the other person to update Floe, or to use another Floe app. |
 | `WebRTC setup failed: failed to send offer:` or `failed to send answer:`, and a reason | The connection to the server closed while `floe` was handing over its connection details. | Check your network, then run the command again. |
-| `WebRTC setup failed: failed to create data channel:`, `failed to create offer:`, `failed to create answer:` or `failed to set local description:`, and a reason | `floe` could not set up its own side of the connection. | Run the command again. If it repeats, report it. |
+| `WebRTC setup failed: failed to create data channel:`, `failed to create offer:` or `failed to set local description:`, and a reason, from `floe send`. From `floe receive`, `failed to create answer` or `failed to set local description`, with no reason after it in `floe` 1.12 and later | `floe` could not set up its own side of the connection. | Run the command again. If it repeats, report it. |
 | `failed to create peer connection:` and a reason, with no `WebRTC setup failed:` in front | `floe` could not set up its side of the connection, usually because a relay address the server handed out is not valid. | Run the command again. On your own server, check that `TURN_DOMAIN` is a bare hostname such as `turn.example.com`, with no `https://`: a server image of version 1.11.7 or earlier hands such a value out. |
 | `closed before the connection was established`, also with no `WebRTC setup failed:` in front | The connection was closed on this computer before the two devices finished connecting, for example because the other app opened a second channel, which no Floe app does. | Run the command again. If it repeats with the same person, ask them to update Floe. |
 
@@ -1202,7 +1228,9 @@ Ask the sender to start a new transfer.
 
 From `floe send`, after `error sending` and the file's name. The ack is the receiving app's reply
 that it is ready for the file, and none came within 2 minutes. On `floe receive` that is how long
-the person has to answer `Accept? [Y/n]`. A connection that died without closing looks the same.
+the person has to answer `Accept? [Y/n]`. A receiver that vanished without closing ends the send
+sooner, after about 30 seconds, with
+[`connection closed while waiting for the receiver`](#connection-closed-while-waiting-for-the-receiver-transfer-declined-or-receiver-exited).
 
 Ask the recipient to be ready at the prompt, or to pass `-y`, then send again.
 
@@ -1358,6 +1386,18 @@ when you click **Send**. Each line names the path:
 | `cannot walk` and a folder, then `cannot read` and a path | A link inside that folder points nowhere. | Remove the link, or restore what it pointed to. |
 | `cannot walk` and a folder, then another reason | A folder inside what you send could not be listed. | Check that you can open that folder. |
 
+`floe` 1.12.12 and earlier, and Floe Desktop 1.1.9 and earlier, look up each path before they connect
+but do not open the files. There, a file that exists but cannot be opened, such as one another
+program has locked, stops the send only when its turn comes, after the receiver has joined. The files
+before it have arrived, and the code and link no longer work. `floe send` ends with
+`Error: error sending notes.txt: open notes.txt:` and the reason. Floe Desktop shows
+`Error: transfer failed: error sending notes.txt: open` with the file's full path and the reason.
+Later versions end this way only when a file becomes unreadable after that first check.
+
+A path you named that is moved or deleted while the send waits for a receiver ends it with the
+`cannot read` line at that later moment too. A file deleted from inside a folder by then is left out
+without a message. See [`The sender stopped.`](#the-sender-stopped) for what the receiver sees.
+
 ### `receive stopped: a file's path is too deep or too long to save in this folder` {#receive-stopped-path-too-deep-or-too-long}
 
 From `floe receive`. A file in the transfer sits too many folders deep, or its name or its path
@@ -1417,6 +1457,11 @@ partial file was removed and the transfer stopped. A second wording,
 another reason, such as a folder you cannot write to or a drive that was unplugged. Files saved
 before it are kept.
 
+In `floe` 1.12.12 and earlier, the second wording also appears when a folder arrives and the save
+folder already holds a file with that folder's name. Before `floe` 1.11.0, that stop reads
+`cannot create directory` instead. Move or rename that file, or choose another folder with `-o`.
+A `floe` later than 1.12.12 saves the folder under a number instead, such as `notes (1)`.
+
 Free some space, or choose another folder with `-o`, then ask the sender to send again.
 
 The sender sees `Their computer ran out of space.` or `Their computer could not save a file.` The
@@ -1428,7 +1473,8 @@ fix is to receive with Floe Desktop or `floe receive`.
 From `floe receive`. The file arrived whole and passed its checks, but `floe` could not rename it
 into place after five tries, usually because another program such as an antivirus scanner was
 holding it. The transfer stopped there, and the complete file is still in the save folder under
-its name plus `.part`, a [.part file](/glossary#part-file).
+its name plus `.part`, a [.part file](/glossary#part-file). A sender on `floe send` sees
+`A file arrived but their computer blocked saving it.`
 
 Remove the `.part` ending from that file to use it, then ask the sender for any files that were
 still to come.
@@ -1440,8 +1486,9 @@ versions that do not overlap. A different release number is never the cause by i
 still accepts protocol 1, so an ordinary transfer does not produce it. One stop does, on purpose:
 `floe send --link-only`, in `floe` 1.12 and later, stops a receiver that cannot prove it holds the
 link, with a stop only protocol 2 can read. A `floe receive` from 1.10.8 to 1.11.7, or Floe Desktop
-1.0.x, then prints this. A `floe receive` older than 1.10.8 prints
-[`connection closed before any file arrived`](#connection-closed-before-any-file-arrived) instead.
+0.2.10 to 1.0.4, then prints this. A `floe receive` from 1.8.0 to 1.10.7 prints
+[`connection closed before any file arrived`](#connection-closed-before-any-file-arrived) instead,
+and one from 1.7.2 to 1.7.6 ends with no message.
 
 Each app words it its own way. Each form has a line with both sides as `You:` and `Peer:`, then
 the remedy:
@@ -1537,6 +1584,9 @@ servers never find each other:
 Error: That code wasn't recognized · Both people must use files.example.com:8443
 ```
 
+A send that Floe refuses as you click **Send**, for a file it cannot read or a folder with no files,
+does not name the server, because Floe has not contacted one yet.
+
 Request-link messages carry no prefix.
 
 | Where you see it | Why | What to do |
@@ -1568,12 +1618,13 @@ Request-link messages carry no prefix.
 | [“The connection dropped before the transfer finished”](#the-connection-dropped-before-the-transfer-finished), **Send** or **Receive** | The connection ended partway, with no closer reason. | Ask what arrived, then send the rest. |
 | [“They discarded a file that didn't match what was sent”](#they-discarded-a-file), **Send** | A file failed its SHA-256 check on their side. | Send it again. |
 | [“A file changed while sending and wasn't delivered”](#a-file-changed-while-sending), **Send** or **Receive** | A file changed on the sending computer while it was sent. | Send it again once it stops changing. |
-| [“Can't write to the save folder”](#cannot-write-to-the-save-folder), **Receive** | The folder in **Save to** cannot be made or takes no new file, or a write failed. | Choose another folder or free some space. |
+| [“Can't write to the save folder”](#cannot-write-to-the-save-folder), **Receive** | The folder in **Save to** cannot be made or takes no new file, or a write failed. | Choose another folder. |
+| [“The drive ran out of space”](#the-drive-ran-out-of-space), **Receive** | The drive you save to filled up. In Floe Desktop 1.1.9 and earlier, the line reads “Can't write to the save folder” instead. | Free some space or choose another folder, then ask the sender to send again. |
 | [“A file's path is too deep or too long to save in this folder”](#a-files-path-is-too-deep-or-too-long), **Receive** | A path in the transfer is too deep or long. | Ask the sender to zip it first. |
 | [“A file is larger than the save drive can hold”](#a-file-is-larger-than-the-save-drive-can-hold), **Receive** | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 in **Save to**. |
 | [“A received file couldn't be saved, so it was kept with a .part ending”](#a-received-file-could-not-be-saved), **Receive** | Another program held the finished file. | Remove the `.part` ending from it. |
 | [“The folders you chose have no files to send”](#no-files-to-send), **Send** | Every folder you picked is empty. | Add at least one file. |
-| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), **Send** | A file was moved or cannot be opened, or a folder holds a link to a folder. | Add the file again, or send the linked folder on its own. |
+| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), **Send** | A file was moved or cannot be opened, or a folder holds a link to a folder. In Floe Desktop 1.1.9 and earlier, a file that cannot be opened fails only after the receiver joins. | Add the file again, or send the linked folder on its own. |
 | [“Hide my IP needs a relay this server doesn't have”](#hide-my-ip-needs-a-relay) | The server has no relay. | Turn off **Hide my IP address**, or add a relay. |
 | [“Couldn't read this server's relay details for Hide my IP”](#relay-details-unreadable) | The server was not heard from, or answered with an error. | Check the **Server address** with **Test**. |
 | [`relay connections are capped at 2 GB`](#every-transfer-is-capped-at-2-gb), **Send** or **Receive** | The connection is relayed and the files total more than 2 GB. | Send 2 GB or less, or turn off **Hide my IP address**. |
@@ -1594,7 +1645,9 @@ On the **Receive** tab. The causes are those of the CLI's
 [`not found`](#code-olive-tiger-castle-not-found-or-expired-codes-expire-after-10-minutes):
 a typo, a code more than 10 minutes old, or a code already retired because a receiver joined or
 the sender left. It also appears when the code belongs to a different server from the one the app
-is set to, and when what you entered is neither a code nor a share link.
+is set to, and when what you entered is neither a code nor a share link. A code typed with spaces or
+underscores in place of its hyphens reads this way too. In Floe Desktop 1.1 and later, so does one
+with a capital in the middle of a word. Type it as `olive-tiger-castle`.
 
 Check the code with the sender, or paste their link instead. If you set a **Server address** in
 Settings, make sure the sender uses the same server.
@@ -1611,7 +1664,8 @@ Wait a minute, check the code with the sender, and try again.
 ### "That link is incomplete" {#that-link-is-incomplete}
 
 On the **Receive** tab. The link you pasted names a room id that is not complete, or, in Floe Desktop 1.1
-and later, a [link key](/glossary#link-key) that is not, usually because the end of the link was cut off when it was copied.
+and later, a [link key](/glossary#link-key) that is not. Usually the end of the link was cut off when it
+was copied.
 
 Copy the whole link again and paste it.
 
@@ -1849,14 +1903,27 @@ it again. On the **Receive** tab, ask the sender to do that.
 ### "Can't write to the save folder" {#cannot-write-to-the-save-folder}
 
 On the **Receive** tab. Floe could not create the folder in **Save to**, could not make a file in
-it, or a write into it failed while a file was arriving, which includes the drive running out of
-space. A folder that takes no new file, such as `C:\` or Program Files when Floe is not run as
-administrator, stops the receive before it connects, so the code or link still works.
-Floe Desktop 1.1.5 and earlier find that only when a file is written straight into the folder,
-after the code is used up.
+it, or a write into it failed while a file was arriving. In Floe Desktop 1.1.9 and earlier, that
+includes the drive running out of space, which later versions show as
+["The drive ran out of space"](#the-drive-ran-out-of-space). A folder that takes no new file, such as
+`C:\` or Program Files when Floe is not run as administrator, stops the receive before it connects,
+so the code or link still works. Floe Desktop 1.1.5 and earlier find that only when a file is written
+straight into the folder, after the code is used up.
 
-Choose another folder in **Save to**, or free some space. If the error came at once, before any
-file name showed, receive again with the same code or link; otherwise ask the sender to send again.
+In Floe Desktop 1.1.9 and earlier, it also appears when a folder arrives and the save folder holds a
+file with that folder's name. Move or rename that file, or choose another folder. Later versions save
+the folder under a number instead, such as `notes (1)`.
+
+Choose another folder in **Save to**. In Floe Desktop 1.1.9 and earlier, also check that the drive
+has free space. If the error came at once, before any file name showed, receive again with the same
+code or link; otherwise ask the sender to send again.
+
+### "The drive ran out of space" {#the-drive-ran-out-of-space}
+
+On the **Receive** tab. The drive you save to filled up while a file was arriving, so that file was
+deleted and the transfer stopped. Files saved before it are kept.
+
+Free some space, or choose another folder in **Save to**, then ask the sender to send again.
 
 ### "A file's path is too deep or too long to save in this folder" {#a-files-path-is-too-deep-or-too-long}
 
@@ -2041,8 +2108,10 @@ Send from the Floe window instead. The menu entry is only a shortcut into it.
 ### Floe will not start {#floe-will-not-start}
 
 A dialog titled "Floe" that begins "Floe could not start." When it goes on to name the Microsoft
-[WebView2](/glossary#webview2) runtime, the component that draws Floe's window, that runtime is
-missing. Floe could not download it, because the PC is offline or behind a filtering proxy.
+[WebView2](/glossary#webview2) runtime, the component that draws Floe's window, or an address that
+starts with `https://go.microsoft.com/fwlink/`, that runtime is missing. Either Floe could not
+download it, because the PC is offline or behind a filtering proxy, or you declined when Floe offered
+to download it.
 
 Install [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) yourself, then start
 Floe again. See [Install the desktop app](/desktop/installation).
@@ -2081,7 +2150,7 @@ a reload empties your file selection.
 | [“This link has already been used”](#this-link-has-already-been-used), sender's page or `floe send --to` | The link took its one drop, or is in use right now. | Ask for a new link. |
 | [“Request links are turned off right now”](#request-links-are-turned-off-right-now), sender's page or `floe send --to` | The server has request links turned off. | Click **Try again** later. |
 | [“Request links are not available on this Floe server.”](#request-links-are-not-available-on-this-floe-server), sender's page or `floe send --to` | The server does not answer request links. | Ask which server their Floe uses. |
-| [“They did not answer in time. Nothing was sent.”](#they-did-not-answer-in-time), sender's page | The person who made the link did not click **Accept** in time. | Ask them to be at their PC, then send again. |
+| [“They did not answer in time. Nothing was sent.”](#they-did-not-answer-in-time), sender's page or `floe send --to` | The person who made the link did not click **Accept** in time. | Ask them to be at their PC, then send again. |
 | [“Couldn't confirm their computer”](#could-not-confirm-their-computer), sender's page or `floe send --to` 1.12 and later | The computer that answered did not prove it holds the [link key](/glossary#link-key). | Ask for a new link. |
 | [“Their computer couldn't confirm this link”](#their-computer-could-not-confirm-this-link), sender's page or `floe send --to` 1.12 and later | Their Floe refused the sender's proof of the link key. | Ask for a new link. |
 | [“This browser can't check this link”](#this-browser-cannot-check-this-link), sender's page | This browser could not read the connection's certificates. | Open the link in another browser. |
@@ -2162,11 +2231,12 @@ own server, update it and see [Turn on request links](/self-hosting/request-link
 
 ### "They did not answer in time. Nothing was sent." {#they-did-not-answer-in-time}
 
-On the sender's page, with a **Back to files** button. The person who made the link did not click
-**Accept** or **Decline** within their window, which is 9 minutes 45 seconds. Nothing was saved on
-their computer, and a missed request does not close the link.
+On the sender's page, with a **Back to files** button, and from `floe send --to`. The person who made
+the link did not click **Accept** or **Decline** within their window, which is 9 minutes 45 seconds.
+Nothing was saved on their computer, and a missed request does not close the link.
 
-Ask them to be at their PC, then go back to your files and send again.
+Ask them to be at their PC, then go back to your files and send again. From `floe send --to`, run the
+command again.
 
 ### "Couldn't confirm their computer" {#could-not-confirm-their-computer}
 
@@ -2283,7 +2353,9 @@ page is dialing the wrong address for the signaling server, or one the browser c
     An empty `socketUrl` means the browser uses its own origin, which is correct only when both
     services sit behind [one reverse proxy](/self-hosting/reverse-proxy). Otherwise the address has
     to be reachable from your users' browsers: `http://localhost:3001` works only when the browser
-    is on the same machine as the server.
+    is on the same machine as the server. When the web app is opened over `https://`, the address has
+    to start with `https://` too, because browsers stop an `https://` page from calling an `http://`
+    server.
   </Step>
   <Step title="Set the address">
     The client reads it at runtime. With Compose, set `NEXT_PUBLIC_SOCKET_URL` in `.env`: Compose
@@ -2381,7 +2453,9 @@ No message of its own. Transfers that need the relay fail: the browser shows one
 "Connection failed" banners, `floe` prints
 [`timed out establishing a connection`](#timed-out-establishing-a-connection), and Floe Desktop
 says ["Couldn't connect the two devices"](#could-not-connect-the-two-devices). The **Test** button
-in Floe Desktop reports no relay. Ask the server what it hands out:
+in Floe Desktop reports no relay only when the server hands out no relay address. It never tries the
+relay, so a coturn that is stopped, blocked by a firewall or set up with another secret still reads
+"Connected". Ask the server what it hands out:
 
 ```bash Terminal
 curl http://localhost:3001/api/turn-credentials
@@ -2398,7 +2472,12 @@ instead.
 - Both variables are read once at startup. With only one of them set, the server logs a line starting `Only one of`. A server image of version 1.11.7 or earlier logs nothing.
 - An answer is reused for 5 minutes.
 - If Cloudflare stops answering, the server keeps serving the last good answer for up to about 23
-  hours after it was made.
+  hours after it was made. The early sign is the `relay` field of `GET /health`, which reads
+  `cloudflare-failing` once two requests to Cloudflare in a row have failed: see
+  [Health endpoints](/self-hosting/operations#health-endpoints). A server image of version 1.12.4 or
+  earlier has no such field.
+- A server image of version 1.10.11 or earlier reuses an answer for 12 hours. While Cloudflare fails,
+  it hands out the last one at any age and logs nothing.
 - Each failure logs `Cloudflare TURN mint failed` with a reason, such as `TimeoutError` or
   `status 401`, at most once every 5 minutes.
 
@@ -2406,7 +2485,12 @@ instead.
 public IP, a domain, and a TLS certificate (unless you set `TURN_TLS=off`). `TURN_SECRET` and
 `TURN_DOMAIN` have to match coturn's `static-auth-secret` and `realm`. With only one of the two set,
 the server offers no relay and logs a line starting `Only one of`. A `TURN_DOMAIN` with a scheme, a port
-or a path turns the relay off too, and logs a line starting `TURN_DOMAIN holds`. A server image of version 1.11.7 or earlier logs neither.
+or a path turns the relay off too, and logs a line starting `TURN_DOMAIN holds`. A server image of
+version 1.11.7 or earlier logs neither, and it hands such a `TURN_DOMAIN` out as it is: an app that
+refuses the address then starts no transfer at all, direct ones included.
+
+An answer that lists the relay does not prove that the relay works. To test it, run a transfer with
+`--relay-only`: see [Verify](/self-hosting/turn-relay#verify).
 
 Fix the variables, then restart the server so that it reads them: `docker compose up -d`, or a
 plain restart without Docker. See [TURN relay](/self-hosting/turn-relay).

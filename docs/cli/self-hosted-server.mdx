@@ -33,7 +33,8 @@ opens the web client at the same address.
 Write the address with its `https://`, or `http://` on a private network: a bare hostname fails
 before any transfer starts. `floe` trusts the certificates your system trusts and has no option to
 skip that check. A server with a self-signed certificate therefore fails before any transfer
-starts, with the certificate error at the end of the line. See
+starts, with the certificate error at the end of the line. `floe send --to` never shows that error. It
+ends on `Couldn't connect to their computer. Nothing was sent.` See
 [`--server`](/cli/flags#global-flags).
 
 If you always use the same server, set it once in your environment instead of
@@ -64,18 +65,22 @@ server, which serves no web app.
 ## Links carry no server {#links-carry-no-server}
 
 `floe` never reads the server from a link. The server is always `--server`, then `FLOE_SERVER`,
-then floe.one, so a link or a code works only when it belongs to the server in effect. A link from
-the wrong server is refused before any network call, so its room is never handed to a server that
-does not hold it:
+then floe.one, so a link or a code works only when it belongs to the server in effect.
+
+Two mismatches are refused before any network call, so the link's room never reaches a server that
+does not hold it: a floe.one link while another server is in effect, and any other link while neither
+`--server` nor `FLOE_SERVER` is set. `floe` cannot tell one self-hosted server from another, so a link
+from one goes to whichever server you named:
 
 | You have | Server in effect | What happens |
 |---|---|---|
 | A code or a link from your server | Your server | It works. |
 | A link from your server | floe.one, because neither `--server` nor `FLOE_SERVER` is set | Refused, with the first line below. |
 | A link from floe.one | Your server | Refused, with the second line below. |
+| A link from another self-hosted server | Any server you named, floe.one's included | Not refused. The server you named learns the link's room id, and `floe receive` ends with `Error: this code or link is no longer active; ask the sender for a new one`. |
 | A code | A server it was not made on | `floe receive` ends with `Error: could not resolve "olive-tiger-castle": code "olive-tiger-castle" not found: it was already used, the sender left, or it expired (a code lasts 10 minutes at most)`. |
 
-For a link from your server with floe.one in effect, `floe receive` prints:
+For a link from your server with no server set, `floe receive` prints:
 
 ```text Output
   That link is for another Floe server, but this Floe is set to use floe.one. Use --server with that server's address, then try again.
@@ -87,7 +92,7 @@ For a link from floe.one with your server in effect, `floe receive` prints:
   That link is for floe.one, but this Floe is set to use another server. Unset FLOE_SERVER or use --server https://api.floe.one, then try again.
 ```
 
-In both cases `floe send --to` prints `Couldn't connect to their computer. Nothing was sent.` and
+In these two cases `floe send --to` prints `Couldn't connect to their computer. Nothing was sent.` and
 exits with status 1, as `floe receive` does.
 
 `floe receive` in `floe` 1.11.0 and earlier did not refuse a link from your server when no server
@@ -144,7 +149,8 @@ under **Advanced**, and put your origin in **Server address**, then click **Test
 the app can reach it. Leave **Share link address** blank on a one-domain deployment:
 the app derives the share link from the server address using the same rule the CLI
 uses. Fill it in only when your web app has its own hostname. **Use default server**
-appears once a custom address is set and clears both fields back to `api.floe.one`.
+appears once a server address is set. It empties both fields, and the app goes back to
+`api.floe.one`.
 See [Desktop app settings](/desktop/settings#advanced) for what Test checks and what each
 result means.
 
@@ -153,7 +159,11 @@ result means.
 - A code from your server is `not found`: the command ran without `--server` or `FLOE_SERVER`, so it
   asked floe.one. See
   [`not found`](/troubleshooting#code-olive-tiger-castle-not-found-or-expired-codes-expire-after-10-minutes).
-- `Warning: could not reach signaling server for TURN credentials. Using STUN only.`, or `could not read TURN credentials`: the address after `--server` is wrong, the server is down, or a proxy in front of it does not pass `/api/` on. See
+- `--server (or FLOE_SERVER) needs a full address`: the address has no `https://` or `http://` in
+  front. In `floe` 1.12.12 and earlier, nothing checks it. `floe send` ends on the warning below and
+  [`failed to connect to signaling server`](/troubleshooting#failed-to-connect-to-signaling-server),
+  and `floe receive` with a code on `could not reach signaling server`.
+- `Warning: could not reach signaling server for TURN credentials. Using STUN only.`, `signaling server returned 404 for TURN credentials` or `could not read TURN credentials`: the address after `--server` is wrong, the server is down, or a proxy in front of it does not pass `/api/` on. See
   [`could not reach signaling server`](/troubleshooting#warning-could-not-reach-signaling-server-for-turn-credentials-using-stun-only).
 - `--relay-only needs a TURN relay`: your server offers no [relay](/glossary#relay). See
   [`--relay-only needs a TURN relay`](/troubleshooting#relay-only-needs-a-turn-relay).
