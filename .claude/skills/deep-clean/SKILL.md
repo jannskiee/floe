@@ -129,20 +129,20 @@ Four buckets come back, largest first:
 
 What the fence knows about received files, exactly, because "a received
 transfer can never be deleted" is more than it can promise: a
-`floe_transfer_*.zip` is refused by name wherever it is, and the
-request-link default folder at its usual place, `Downloads\Floe` under the
-home directory, is refused by path with everything in it. So is `Floe`
-directly under the home directory, which is where the app saves drops when it
-finds no Downloads folder (`defaultReceiveDir` in `desktop/reveal.go`); that
-second rule stands down only for a checkout that itself lives at that path,
-where it would fence the whole checkout. The fence does not follow a Downloads
-folder that was moved, to another drive for example, although the app does
-since Floe Desktop 1.1.0. Nothing else marks a file as
+`floe_transfer_*.zip` is refused by name wherever it is, and the request-link
+default folder at its usual place, `Downloads\Floe` under the home directory,
+is refused by path with everything in it. So is `Floe` directly under the home
+directory, which is where the app saves drops when it finds no Downloads
+folder (`defaultReceiveDir` in `desktop/reveal.go`); that second rule stands
+down only for a checkout that itself lives at that path, where it would fence
+the whole checkout. The fence follows a Downloads folder that is a link to
+another drive, but not one that was moved in Windows' own folder settings,
+although the app does since Floe Desktop 1.1.0. Nothing else marks a file as
 received. `cli/received*` is an `ask` item, and `--include` deletes it. A
 request-link drop saved to a folder the owner chose has ordinary names in an
-ordinary place: it is safe only as long as that place is outside the
-checkout and the temp directory, which are the only two roots this skill
-ever deletes under.
+ordinary place: it is safe only as long as that place is outside the checkout
+and the temp directory, which are the only two roots this skill ever deletes
+under.
 
 A `+` after a size means byte counting stopped and the figure is a lower
 bound. Sizes on a pnpm tree are misleading anyway: most of `node_modules` is
@@ -173,10 +173,11 @@ list, and no flag sweeps them: `--include` on one is a usage error. A clone
 can hold unpushed commits, a stash, or another session's work in progress.
 Removing one is the user's decision, by hand, after looking inside it.
 
-Exit codes: 0 no `safe` and no `ask` item (`held` and `fenced` items do not
-count, so read the `held` section too); 1 candidates found (survey), or
-something was removed or would be (sweep); 2 usage; 3 precondition; 4 fence
-tripped; 5 a removal failed.
+Exit codes: 0 no `safe` and no `ask` item (survey; `held` and `fenced` items
+do not count, so read the `held` section too), or nothing removed (sweep, even
+with `ask` items left); 1 candidates found (survey), or something was removed
+or would be (sweep); 2 usage; 3 precondition; 4 fence tripped; 5 a removal
+failed.
 
 ## 2. Sweep (dry run first, always)
 

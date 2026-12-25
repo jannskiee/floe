@@ -125,11 +125,12 @@ An unexpected `[]` after a deploy is the release-day trap in the reference
 
 Line 4 must also show `"relay":"cloudflare"` (`relayState` in
 `server/turn.js`, since server 1.12.5). `coturn` or `stun` right after the
-restart is the same trap: the server did not read both Cloudflare variables,
-and relayed transfers have lost their relay while `status` stays healthy.
-`cloudflare` on a server that has just started says nothing about the key,
-because the server mints only when a client asks. Open floe.one once, which
-asks, then read `/health` again.
+restart means that relayed transfers have lost their relay while `status`
+stays healthy. Either the server did not read both Cloudflare variables (the
+same trap), or its first mint has already failed, and its log then holds
+`Cloudflare TURN mint failed (<reason>)`. `cloudflare` on a server that has
+just started says nothing about the key, because the server mints only when a
+client asks. Open floe.one once, which asks, then read `/health` again.
 
 The request-link kill switch needs no deploy and no restart: the server
 re-reads the JSON file named by `POLICY_FILE` on every tick of its 60 s
@@ -237,13 +238,14 @@ No lever exists for a bad `v*` beyond the next number. Say so in the message bef
   column is headed "What an older version shows", and a cell starts with the
   versions it is about ("Version X.Y.Z or earlier: ...", "Version X.Y.Z
   only: ...", "Versions A to B: ..."). A cell that names none is about
-  version 1.11.0 or earlier, as the line above the table says. The first
-  shape prints as `FLOOR`. Each is right exactly when X.Y.Z is the last `v*`
-  release WITHOUT the change, so when this tag is the first to carry it, the
-  text stands as written: bumping it to the new number makes it false. The
-  pages the table links to carry one pointer to it and no such clause of
-  their own: a hit for "self-hosted web app on version" outside the table and
-  the changelog is a clause that belongs in the table.
+  version 1.11.0 or earlier, as the line above the table says. The first and
+  the last shape print as `FLOOR`, the `only` shape as `STALE`. Each is right
+  exactly when X.Y.Z is the last `v*` release WITHOUT the change, so when
+  this tag is the first to carry it, the text stands as written: bumping it
+  to the new number makes it false. The pages the table links to carry one
+  pointer to it and no such clause of their own: a hit for "self-hosted web
+  app on version" outside the table and the changelog is a clause that
+  belongs in the table.
 - The known pin set, so a hit there is never mistaken for history: CLAUDE.md
   (the version example), `.github/ISSUE_TEMPLATE/bug_report.yml` (the
   placeholder), DESKTOP.md (the `Current release:` paragraph: the tag, its UTC
@@ -375,8 +377,9 @@ Manila at 08:00, so a tag pushed between midnight and 08:00 Manila carries
 yesterday's date.
 
 UTC date of the tag once it exists (this is the changelog date and
-`DESKTOP_RELEASE_DATE`). Without `TZ=UTC` git prints the tagger's own day,
-which was the wrong one for desktop-v1.1.1, desktop-v1.1.2 and desktop-v1.1.5:
+`DESKTOP_RELEASE_DATE`). Without `TZ=UTC` git prints the day in the time zone
+it runs in, Manila on this PC, which was the wrong day for desktop-v1.1.1,
+desktop-v1.1.2 and desktop-v1.1.5:
 
 ```text
 TZ=UTC git for-each-ref --format='%(taggerdate:format-local:%Y-%m-%d)' refs/tags/desktop-vX.Y.Z     (Bash tool)

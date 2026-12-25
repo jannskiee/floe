@@ -301,9 +301,11 @@ Rules that keep biting (each cost a real PR):
   surface that states it: CONTRIBUTING.md (two tables), server/.env.example,
   client/.env.example, .env.docker.example, docker-compose.yml, unraid/\*.xml, and the
   prose that carries numbers too: CLAUDE.md, docs/reference/architecture.mdx,
-  docs/reference/limits.mdx "Server limits", docs/reference/http-api.mdx and
-  docs/troubleshooting.mdx. SELF_HOSTING.md and unraid omit some keys on purpose, and
-  compose carries no defaults for most of them.
+  docs/reference/limits.mdx "Server limits", docs/reference/http-api.mdx,
+  docs/troubleshooting.mdx, docs/desktop/settings.mdx,
+  docs/how-it-works/known-limitations.mdx, and operations.mdx, production.mdx and
+  without-docker.mdx in docs/self-hosting/. SELF_HOSTING.md and unraid omit some keys
+  on purpose, and compose carries no defaults for most of them.
 - A server default change gets a changelog line under the next `v*` entry only if a
   self-hoster can notice it (a limit, a port, a behavior); an internal constant does not.
 - Vale runs on Mintlify's side; `dashes` is the local proxy for EmDash.yml, and

@@ -234,12 +234,15 @@ half, which opens the Floe window (main session only, never a subagent):
 
 Every probe records a verdict object; a probe that throws records `error`.
 An answer that a probe could not get stays unknown, and the cells that depend
-on it run: the plan SKIPs a cell only on an answer that says no. Four failures
-do count as a no: no desktop probe found a window (every desktop cell is SKIP
-`desktop-unavailable`), P3 ran and did not end on a relay pair, a timeout
-included and a Security Checkpoint excepted (the browser-forced relay cells are
-SKIP `browser-relay-na`), `/health` could not be read (every request cell is
-SKIP `server-no-request-1`), and `wsl -l -v` failed (the WSL cells are SKIP
+on it run: the plan SKIPs a cell only on an answer that says no. Five failures
+do count as a no: no desktop probe ended with a window, one that threw after
+its window opened counting as none (every desktop cell is SKIP
+`desktop-unavailable`), P1 read no status line it knows within 10 seconds, its
+verdict `partial` (every desktop-receiver cell is SKIP `uia-setvalue`), P3 ran
+and did not end on a relay pair, a timeout included and a Security Checkpoint
+excepted (the browser-forced relay cells are SKIP `browser-relay-na`),
+`/health` could not be read (every request cell is SKIP
+`server-no-request-1`), and `wsl -l -v` failed (the WSL cells are SKIP
 `wsl-stopped`).
 
 ## 2. Versions (a stale binary passes cells and hides the bug the release fixed)
@@ -706,13 +709,13 @@ product bug; run `cleanup` and re-run the single cell with `--cells`.
 node .claude/skills/transfer-audit/scripts/audit.mjs cleanup --out <dir>
 ```
 
-A run that ends on its own or on Ctrl+C already stops
-the stack it started, purges the bytes it moved (section 3) and applies the
-next-dev hygiene; `cleanup` is the fallback after a crash or a killed process,
-and it is what removes a side-loaded binary. The run manifest stays, with
-`cleanedAt` and `cleanupRefused` written into it. It replays the newest run manifest under `--out`
-(`--last`, the default, or the one named by `--run <id>`): every pid the
-run recorded that still runs under the image it recorded is ended with
+A run that ends on its own or on Ctrl+C already stops the stack it started,
+purges the bytes it moved (section 3) and applies the next-dev hygiene;
+`cleanup` is the fallback after a crash or a killed process, and it is what
+removes a side-loaded binary. The run manifest stays, with `cleanedAt` and
+`cleanupRefused` written into it. It replays the newest run manifest under
+`--out` (`--last`, the default, or the one named by `--run <id>`): every pid
+the run recorded that still runs under the image it recorded is ended with
 `taskkill /PID <pid> /T /F` (no Cancel click and no `WM_CLOSE`: those belong
 to a leg's own stop, and `cleanup` has no driver on the window);
 `desktop.json` restored from the backup with both hashes printed;
@@ -720,18 +723,19 @@ to a leg's own stop, and `cleanup` has no driver on the window);
 client/next-env.d.ts` and the generated `client/AGENTS.md` and
 `client/CLAUDE.md` removed; the run's `fixtures` folder deleted, also after
 `--keep-data`; side-loaded binaries deleted unless `--keep` (a stable
-`--bin-dir` avoids the next firewall prompt). Two things stay, because the
+`--bin-dir` avoids the next firewall prompt). Three things stay, because the
 manifest does not name them: the files a killed run had received
 (`cells/<id>/attempt-<n>/out`, which only a run that reaches its own end
-purges), and the redirected `appdata` folders of portable and head legs (under
+purges), the redirected `appdata` folders of portable and head legs (under
 each attempt, a request host's under its `private`, a probe's in `--out`
-itself). Delete those with the run's own folder once its evidence is no longer
-needed. It never deletes an
-operator-supplied `--bin-dir` or any manifest path outside `--out`, refuses
-a recorded pid whose creation time changed (a recycled pid), and replays the
-`desktop.json` backup only into the path the fence allows. Ctrl+C needs no
-`cleanup` first: it runs the same end as a finished run (legs stopped,
-`desktop.json` restored, stack stopped, payloads purged, report written).
+itself), and the Linux CLI that a `--deep` run put into WSL
+(`/var/tmp/floe-lta/<tag>`). Delete the first two with the run's own folder
+once its evidence is no longer needed. It never deletes an operator-supplied
+`--bin-dir` or any manifest path outside `--out`, refuses a recorded pid whose
+creation time changed (a recycled pid), and replays the `desktop.json` backup
+only into the path the fence allows. Ctrl+C needs no `cleanup` first: it runs
+the same end as a finished run (legs stopped, `desktop.json` restored, stack
+stopped, payloads purged, report written).
 
 A hard kill (the node process ended before its `exit` hook ran) of a
 desktop-v0.3.0 or older exe can still leave
