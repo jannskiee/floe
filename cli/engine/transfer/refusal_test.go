@@ -236,8 +236,8 @@ func TestRefusedErrorSentencesAreFixed(t *testing.T) {
 		CodeStopped:               "receive stopped: the transfer was stopped on this computer",                    // RX-08
 		CodeSaveBlocked:           "receive stopped: a finished file could not be moved into place",                // RX-09
 		CodeUnverified:            "receive stopped: the sender could not be confirmed, so nothing was saved",      // RX-11
-		// Unchanged by D-123: the desktop maps the "write error" prefix to its
-		// save-folder sentence, and the hash sentences pass through.
+		// Unchanged by D-123: the desktop has a line for each "write error"
+		// sentence, and the hash sentences pass through.
 		CodeWriteFailed:  "write error: could not finish writing a file, so it was not kept",
 		CodeDiskFull:     "write error: the drive ran out of space, so the file was not kept",
 		CodeHashMismatch: "a file did not match the SHA-256 the sender computed, so it was not kept",

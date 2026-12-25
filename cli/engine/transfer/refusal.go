@@ -265,7 +265,7 @@ type RefusedError struct {
 
 // Error is one approved sentence per code (D-123: approved-copy-cli.txt RX-01
 // to RX-09 and RX-11, printed behind cobra's "Error: "). The desktop's friendlyError
-// matches each "receive stopped: " sentence whole to pick its own wording, so
+// matches some of them whole to pick its own wording, disk-full's included, so
 // a change here is a change there too (desktop/frontend/src/errors.ts).
 func (e *RefusedError) Error() string {
 	switch e.Code {
@@ -274,8 +274,8 @@ func (e *RefusedError) Error() string {
 		// already maps that to its save-folder sentence.
 		return "write error: could not finish writing a file, so it was not kept"
 	case CodeDiskFull:
-		// The same prefix, for the same reason: that sentence tells the person
-		// to check free space, which is exactly right here.
+		// The same prefix, but the desktop matches this sentence whole, ahead of
+		// that rule, and says that the drive ran out of space.
 		return "write error: the drive ran out of space, so the file was not kept"
 	case CodeHashMismatch:
 		// Neither sentence starts with "write error": the desktop maps that to

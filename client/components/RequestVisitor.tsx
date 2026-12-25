@@ -134,7 +134,7 @@ function createVisitorController(deps: ControllerDeps) {
     let linkKey: LinkKey | null = null;
     const backoff = createReconnectBackoff();
     const timers = new Map<TimerName, ReturnType<typeof setTimeout>>();
-    // Cancel reasons still on their way to the host; a reload waits for them.
+    // Stop reasons still on their way to the host; a reload waits for them.
     const flushes = createFlushTracker();
     // Set once a new fragment asked for a reload: the page is leaving, and no
     // Send or Try again may start an attempt to the old room meanwhile
@@ -304,9 +304,9 @@ function createVisitorController(deps: ControllerDeps) {
                 deps.wake.release();
                 return;
             case 'reload':
-                // A new fragment reloads the page, but only once a Cancel
-                // reason still flushing has reached the host, or its bound
-                // has passed (WP-W1 review R2-3).
+                // A new fragment reloads the page, but only once a stop reason
+                // still flushing has reached the host, or its bound has passed
+                // (WP-W1 review R2-3).
                 reloadPending = true;
                 void flushes.settled(CONTROL_FLUSH_MS + 1_000).then(() => window.location.reload());
                 return;
@@ -594,8 +594,9 @@ function createVisitorController(deps: ControllerDeps) {
             });
     }
 
-    /** Cancel with the channel open: the fixed reason, awaited, then the
-     *  destroy. The socket and timers go at once through the other effects. */
+    /** Cancel, or a file this page can no longer read, with the channel open: the
+     *  fixed reason, awaited, then the destroy. The socket and timers go at once
+     *  through the other effects. */
     function cancelWithReason() {
         const p = peer;
         peer = null;

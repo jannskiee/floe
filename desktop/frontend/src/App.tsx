@@ -420,7 +420,7 @@ function App() {
     const [requestSaveDir, setRequestSaveDir] = useState(() => {
         try { return localStorage.getItem('floe:requestSaveDir') || ''; } catch { return ''; }
     });
-    // Label and Link ends stay in memory while the form is on screen, so
+    // Label and Link ends stay in memory until a link is made or Start over, so
     // another view does not clear them; Auto-accept stays with the form.
     const [requestDraft, setRequestDraft] = useState<RequestDraft>(EMPTY_DRAFT);
 
@@ -1071,9 +1071,9 @@ function App() {
     }, [reqUI.snap.state, reqUI.snap.promptGen, reqUI.snap.gen]);
 
     // A full store makes setItem throw QuotaExceededError, and an effect that
-    // throws unmounts the whole app (there is no error boundary), title bar
-    // and Close included, so these three writes are guarded: a refused write
-    // is dropped and the screen stays.
+    // throws takes the whole app off the screen, title bar and Close included
+    // (ErrorBoundary's card stands in its place), so these three writes are
+    // guarded: a refused write is dropped and the screen stays.
     // Persist only the transfer tabs; relaunching into History would be odd.
     useEffect(() => { try { if (mode !== 'history') localStorage.setItem('floe:mode', mode); } catch { /* storage unavailable */ } }, [mode]);
     // Persists only what the app changed. loadHistory swallows a parse error

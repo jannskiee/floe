@@ -44,10 +44,11 @@ func abortReason(dc *webrtc.DataChannel, localVer, reason string, toReceiver boo
 
 // VisitorCancelReason is the one reason a Floe sender gives when the person
 // sending stops on purpose: VISITOR_CANCEL_REASON in
-// client/lib/request/constants.ts, which the /r page's Cancel sends, and
-// what Ctrl+C in floe send sends, on a request link and on a plain send. A
-// request-link host maps any abort to fixed copy of its own and never shows
-// it. TestVisitorCancelReasonMatchesTheWebPage pins the two together.
+// client/lib/request/constants.ts, which the /r page sends on Cancel (and for
+// a file it can no longer read), and what Ctrl+C in floe send sends, on a
+// request link and on a plain send. A request-link host maps any abort to
+// fixed copy of its own and never shows it.
+// TestVisitorCancelReasonMatchesTheWebPage pins the two together.
 const VisitorCancelReason = "The sender stopped."
 
 // UnreadableFileReason is what a Go sender tells its receiver when one of its
