@@ -125,6 +125,15 @@ export const metadata: Metadata = {
 // keeps nothing on the device, and counts Back and Forward as page views in the
 // same words as any other; umamiBeforeSend (lib/analyticsPath.ts) takes the
 // title out of every payload.
+// Rechecked on 2026-12-25: each side learns the other's address while the two
+// look for a path, whichever path then carries the files; Umami's policy of
+// 2026-10-19, which says that its own and its hosts' logs may hold addresses
+// and its analytics records do not; Share, which writes the clipboard where the
+// browser cannot open a share sheet (P2PTransfer.tsx handleShare); the
+// notification keys under CLSID (Wails and go-toast write one each when
+// desktop/app.go calls InitializeNotifications); and the private copy of the
+// profile folder that Windows can give the Microsoft Store build and deletes
+// with it.
 // Rechecked on 2026-11-01: a click breadcrumb holds no aria-label, title or alt
 // (lib/scrubUrl.ts dropSelectorWords, which also covers the page load's
 // lcp.element and cls.source attributes). The worker (public/sw.js, floe-cache-v7)
@@ -148,7 +157,7 @@ export default function PrivacyPolicy() {
         <LegalShell
             document="privacy"
             title="Privacy policy"
-            dates={[{ label: 'Last updated', iso: '2026-11', text: 'November 2026' }]}
+            dates={[{ label: 'Last updated', iso: '2026-12', text: 'December 2026' }]}
             historyHref="https://github.com/jannskiee/floe/commits/main/client/app/privacy/page.tsx"
             toc={toc}
             intro={
@@ -216,9 +225,10 @@ export default function PrivacyPolicy() {
                     .
                 </p>
                 <p>
-                    Peer-to-peer means the two devices connect to each other, so on a direct
-                    connection each learns the other&apos;s IP address, in the same way a video call
-                    does. A receiver page joins the room as soon as the link opens, with no click, and
+                    Peer-to-peer means the two devices connect to each other, so each learns the
+                    other&apos;s IP address, in the same way a video call does. They exchange addresses
+                    while they look for a path, so this holds even when the files then go through the
+                    relay. A receiver page joins the room as soon as the link opens, with no click, and
                     your browser begins exchanging its network addresses with the sender at that
                     point. If you would rather not reveal your address to the other person, turn on
                     &quot;Hide my IP address&quot; in Floe Desktop, or use the CLI&apos;s{' '}
@@ -523,15 +533,17 @@ export default function PrivacyPolicy() {
                         'Transfer outcomes: for a completed transfer, the number of files, the total size in bytes, whether you were sending or receiving, and whether the connection was direct or relayed; for a failure, your role, one of ten fixed labels (for example "ice-failed" or "out-of-memory"), and, when you were sending, the file count and total size',
                         "Which download button you clicked on the download page, the homepage, or the navigation bar, and, when Floe opens inside another app's built-in browser (such as Facebook or Instagram), the name of that app and whether it was Android or iOS",
                         'Standard page view data: the page path, referring site, browser, operating system, device type, screen size, and language',
-                        'Your approximate location (country, region, and city), derived from your IP address by Umami, which does not store the address',
+                        'Your approximate location (country, region, and city), which Umami works out from your IP address. Its analytics records do not hold the address',
                     ]}
                 />
                 <p>
-                    Umami does not use cookies and stores nothing on your device. It does not keep
-                    your IP address: the address and your browser signature are
+                    Umami does not use cookies and stores nothing on your device. Its analytics
+                    records do not hold your IP address: the address and your browser signature are
                     hashed with a salt that rotates on a schedule, so Umami can count a returning
-                    visitor for a while without keeping the address, and the hash is tied to
-                    floe.one, so it cannot follow you to other websites. File names and file contents
+                    visitor for a while without keeping the address there, and the hash is tied to
+                    floe.one, so it cannot follow you to other websites. Umami&apos;s policy says that
+                    Umami and its hosting providers may also record IP addresses in operational and
+                    security logs, apart from those records. File names and file contents
                     are never recorded. It is configured to drop the URL fragment and the query string
                     before reporting a page view, so the room link never reaches it, and Floe takes the
                     page title out of everything it sends. Umami does not
@@ -571,8 +583,9 @@ export default function PrivacyPolicy() {
                     it clears them when the drop ends; if the browser discarded the tab first, they
                     stay in that tab until it loads again or you close it. While a transfer is running
                     the app asks your browser to keep the screen awake and releases that when the
-                    transfer ends. The app writes to your clipboard only when you press Copy and never
-                    reads it, and it never asks for notification permission.
+                    transfer ends. The app writes to your clipboard only when you press Copy, or when
+                    you press Share and your browser cannot open its share sheet, and never reads it,
+                    and it never asks for notification permission.
                 </p>
             </LegalSection>
 
@@ -615,8 +628,8 @@ export default function PrivacyPolicy() {
                     updates them itself.
                 </p>
                 <p>
-                    It also adds one privacy switch the web app does not have. On a direct connection
-                    the other device learns your IP address, as in any peer-to-peer connection. Turn
+                    It also adds one privacy switch the web app does not have. The other device learns
+                    your IP address while the two connect, as in any peer-to-peer connection. Turn
                     on &quot;Hide my IP address&quot; in Settings and the app uses only the relay, so
                     the other person sees the relay&apos;s address instead; relayed transfers are
                     slower and capped at 2 GB.
@@ -663,8 +676,9 @@ export default function PrivacyPolicy() {
                                     gets its row; the file is deleted when the drop ends, or read and
                                     deleted the next time the app starts. It never leaves your device. Remove one entry
                                     with Remove inside its row, or all of them with Clear in the History
-                                    view. Reset in Settings and uninstalling the app both leave it in
-                                    place.
+                                    view. Reset in Settings leaves it in place. So does uninstalling the
+                                    app, except that Windows can delete it together with the Microsoft
+                                    Store build.
                                 </p>
                             ),
                         },
@@ -672,8 +686,9 @@ export default function PrivacyPolicy() {
                             term: 'Settings',
                             body: (
                                 <p>
-                                    Your preferences are stored locally in your user profile and are
-                                    not removed automatically when the app is uninstalled.
+                                    Your preferences are stored locally in your user profile.
+                                    Uninstalling the app does not remove them, except that Windows can
+                                    delete them together with the Microsoft Store build.
                                 </p>
                             ),
                         },
@@ -711,9 +726,13 @@ export default function PrivacyPolicy() {
                                     the sender chose. &quot;Notifications&quot; in Settings turns
                                     them off or makes them silent; a request then still flashes the
                                     taskbar button and shows in the window title. On the GitHub
-                                    build, Windows needs a per-user registry entry (under{' '}
+                                    build, Windows needs two per-user registry entries (under{' '}
                                     <InlineCode wrap>
                                         HKCU\<wbr />Software\<wbr />Classes\<wbr />AppUserModelId
+                                    </InlineCode>{' '}
+                                    and{' '}
+                                    <InlineCode wrap>
+                                        HKCU\<wbr />Software\<wbr />Classes\<wbr />CLSID
                                     </InlineCode>
                                     )
                                     and a small icon file in your temp folder to show Floe&apos;s name
