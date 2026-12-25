@@ -464,7 +464,8 @@ test('CliLeg sender: start gives link and code, then connects and completes', as
     assert.equal(ev.exit.code, 0);
     assert.equal(ev.version, '1.10.5-fake');
     assert.ok(existsSync(ev.transcript));
-    assert.ok(ev.markers.waiting < ev.markers.connected);
+    // Both lines can land in the same millisecond.
+    assert.ok(ev.markers.waiting <= ev.markers.connected);
     assert.ok(typeof ev.markers.progress === 'number');
     await leg.stop('done');
 });

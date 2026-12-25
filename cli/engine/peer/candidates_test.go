@@ -395,24 +395,39 @@ func sendCandidate(t *testing.T, s *setupWS, c webrtc.ICECandidateInit) {
 // The count must not depend on the runner's speed (review A R6): the engine's
 // two hand-offs ahead of addRemoteCandidate (the signaling client's and the
 // dispatcher's channels) drop a frame when full, so the candidates go in
-// batches smaller than either, each sent only once both channels have
-// drained. No frame can be dropped however slow the runner is.
+// batches smaller than either, each sent only once the engine has counted the
+// one before. An offer behind each batch says that its frames were read: it
+// takes the same way, and nobody else reads a sender's offers. Two empty
+// channels do not say so, they are empty before the first read as well, and on
+// a slow runner nearly every frame came in one burst and was dropped.
 func TestSignaledCandidatesAreCappedForTheConnection(t *testing.T) {
 	conn, s, buffered := connectedSender(t)
 	const sent, batch = 1000, 16
-	drained := func() {
-		for deadline := time.Now().Add(10 * time.Second); len(conn.sc.Signal) > 0 || len(conn.candidates) > 0; {
+	counted := func() int {
+		conn.mu.Lock()
+		defer conn.mu.Unlock()
+		return conn.remoteCandidates
+	}
+	start := counted()
+	taken := func(n int) {
+		sendSignal(t, s, "offer", "marker")
+		select {
+		case <-conn.offers:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the engine did not read the first %d candidates within 10 s", n)
+		}
+		want := min(start+n, remoteCountBound)
+		for deadline := time.Now().Add(10 * time.Second); counted() != want; time.Sleep(time.Millisecond) {
 			if time.Now().After(deadline) {
-				t.Fatal("the engine's hand-offs did not drain within 10 s")
+				t.Fatalf("the engine counts %d candidates after the first %d were sent, want %d", counted(), n, want)
 			}
-			time.Sleep(time.Millisecond)
 		}
 	}
 	most := 0
 	for i := 0; i < sent; i++ {
 		sendCandidate(t, s, hostCandidate(i)) // 192.0.2.x (TEST-NET-1), distinct ports
 		if i%batch == batch-1 || i == sent-1 {
-			drained()
+			taken(i + 1)
 			if n := len(signaledRemotes(conn.pc)); n > most {
 				most = n
 			}

@@ -14,11 +14,11 @@ type Progress struct {
 	GrandTotal int64  `json:"grandTotal"` // total bytes across all files (0 if unknown)
 
 	// SavedName is the on-disk name the receiver actually wrote, relative to the
-	// output directory, slash-separated. It differs from FileName when the name
-	// collided with an existing file (claimPart appends " (1)", " (2)", ...)
-	// or was sanitized by safeJoin. Empty on the send side, where no file is
-	// written. UIs that open or reveal the received file must use this, not
-	// FileName, or a collision makes them act on the pre-existing file.
+	// output directory, slash-separated. It differs from FileName when the name,
+	// or a folder's in front of it, was taken (claimPart and claimDir append
+	// " (1)", " (2)", ...) or was sanitized by safeJoin. Empty on the send side,
+	// where no file is written. UIs that open or reveal the received file must use
+	// this, not FileName, or a collision makes them act on the pre-existing file.
 	SavedName string `json:"savedName"`
 }
 

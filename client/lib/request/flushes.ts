@@ -1,12 +1,12 @@
 // Frames still on their way to the host when the page wants to go away.
 //
-// The visitor's Cancel sends the fixed "The sender stopped." and waits up to
-// CONTROL_FLUSH_MS for it to reach the wire before destroying the peer. The
-// page is already back in Ready (V6d) or Stopped (V11a) during that wait, and
-// a fragment change there reloads the page, which used to cut the flush: the
-// host saw a close instead of the reason (WP-W1 review R2-3). The page adds
-// each flush here and reloads only once they have settled, never later than
-// the cap.
+// A stop of this page's own (Cancel, a file it can no longer read, a failed
+// key check) sends one fixed sentence and waits up to CONTROL_FLUSH_MS for it
+// to reach the wire before destroying the peer. The page has already moved on
+// during that wait, to Ready (V6d) or to a card, and a fragment change there
+// reloads the page, which used to cut the flush: the host saw a close instead
+// of the reason (WP-W1 review R2-3). The page adds each flush here and reloads
+// only once they have settled, never later than the cap.
 
 export interface FlushTracker {
     /** A flush has started; it counts until it settles, either way. */

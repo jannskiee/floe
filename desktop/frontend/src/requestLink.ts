@@ -161,9 +161,9 @@ export const LIFETIMES: readonly {readonly key: Lifetime; readonly label: string
 
 export const DEFAULT_LIFETIME: Lifetime = '24h';
 
-/** What the Request link form holds while it is on screen: Label and Link
- *  ends. App keeps one in memory so another view does not clear them; it is
- *  not a setting. */
+/** What the owner put in the Request link form: Label and Link ends. App keeps
+ *  one in memory until a link is made or Start over, so another view does not
+ *  clear them; it is not a setting. */
 export interface RequestDraft {
     label: string;
     lifetime: Lifetime;

@@ -125,9 +125,9 @@ func receivedPath(dir, name string) (string, bool) {
 // RevealFile opens the OS file manager with the received file dir/name selected.
 // If the exact file is missing it falls back to opening the folder, so the
 // action is never broken. Live transfers pass the engine's SavedName (the real
-// on-disk name, de-collided by claimPart), so the fallback now covers only
-// history entries persisted before SavedName existed (those hold the sender's
-// name forever) and files moved/deleted after the transfer.
+// on-disk name, de-collided by claimDir and claimPart), so the fallback now
+// covers only history entries persisted before SavedName existed (those hold the
+// sender's name forever) and files moved/deleted after the transfer.
 func (a *App) RevealFile(dir, name string) error {
 	if dir == "" {
 		return fmt.Errorf("no folder to open")

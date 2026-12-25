@@ -306,10 +306,10 @@ describe('friendlyError', () => {
     });
 
     it('never maps a peer-stopped sentence to a wrong cause', () => {
-        // Nine of the twelve fixed sentences from PeerStoppedError.Error() in
+        // Ten of the thirteen fixed sentences from PeerStoppedError.Error() in
         // cli/engine/transfer/refusal.go, quoted because Go cannot be imported
-        // here. hash-mismatch has its own rule above, and stopped and the
-        // fallback have theirs below. These nine have no rule and must pass
+        // here. hash-mismatch has its own rule above, and stopped, unverified and
+        // the fallback have theirs below. These ten have no rule and must pass
         // through whole: since A8b-B3 desktop/transfer.go hands a peer's stop
         // to the status line bare, without the "transfer failed: " wrapper,
         // and a released build's wrapped form passes through as it did.
@@ -477,7 +477,7 @@ describe('a code receive this side stopped (D-123)', () => {
 
     it('never gives a sender-side sentence a receive line', () => {
         // What a desktop SENDER can be handed for the same events, quoted from
-        // Go and the browser: PeerStoppedError.Error() for all twelve codes
+        // Go and the browser: PeerStoppedError.Error() for all thirteen codes
         // and its fallback, and every reason a receiver puts on the wire
         // (RefusalCode.WireReason, the receive loop's own reasons, the
         // browser's HASH_*_REASON). All are written about the other side, so
@@ -495,6 +495,7 @@ describe('a code receive this side stopped (D-123)', () => {
             'A file arrived but their computer blocked saving it.',
             'They stopped this drop.',
             'This drop reached the 24-hour limit, so their Floe stopped it.',
+            "Their computer couldn't confirm this link.",
             'Their computer could not save a file.',
             'The drop stopped on their computer.',
             'receiver declined the transfer',
@@ -508,6 +509,7 @@ describe('a code receive this side stopped (D-123)', () => {
             'receiver could not move a finished file into place',
             'receiver stopped the transfer',
             'receiver stopped the transfer at the 24-hour limit',
+            'receiver could not confirm the sender holds this link',
             'receiver could not finish writing a file',
             'receiver could not create a file',
             'receiver cannot store a file path that is not relative to its save folder',

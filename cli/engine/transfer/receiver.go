@@ -845,13 +845,13 @@ func ReceiveFilesWithOptions(dc *webrtc.DataChannel, outputDir string, autoAccep
 						fmt.Errorf("refusing to write %s: not a regular file (%s)", name, st.Mode()))
 				}
 				// The FINAL name claimed for this file, which differs from the
-				// sender's whenever claimPart de-collided or safeJoin sanitized.
-				// Everything user-facing below reports this name, never the
-				// .part staging name, so progress lines and history read as the
-				// file the user will end up with. The fallback is the claimed
-				// path's own base name, never the sender's string: Rel fails
-				// only when the two paths are on different volumes, and the
-				// name is still whatever claimPart wrote.
+				// sender's whenever claimDir or claimPart de-collided or safeJoin
+				// sanitized. Everything user-facing below reports this name,
+				// never the .part staging name, so progress lines and history
+				// read as the file the user will end up with. The fallback is
+				// the claimed path's own base name, never the sender's string:
+				// Rel fails only when the two paths are on different volumes,
+				// and the name is still whatever claimPart wrote.
 				currentSavedName = filepath.ToSlash(filepath.Base(currentDest))
 				if rel, relErr := filepath.Rel(effectiveOutputDir, currentDest); relErr == nil {
 					currentSavedName = filepath.ToSlash(rel)

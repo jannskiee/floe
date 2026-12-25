@@ -21,6 +21,11 @@ import {AnswerRequest, GetRequestLink, MakeRequestLink, RequestLinkSupport} from
 import {REQUEST_BINDINGS, offSnapshot} from './requestFixtures';
 import {closingPeriods} from './punctuation';
 
+// App is drawn again for every key a test types, so a test that types a whole
+// link takes up to 3 s on CI's Windows runner and can go past vitest's 5 s on a
+// busy computer. A test that hangs still fails, only later.
+vi.setConfig({testTimeout: 20_000});
+
 // main.tsx wraps App in StrictMode, so the tests do too. Not ceremony:
 // StrictMode double-invokes effects, which is what turns the balance assertion
 // below from "counts 11" into "catches a handler registered twice and torn
