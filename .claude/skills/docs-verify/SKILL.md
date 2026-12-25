@@ -144,9 +144,9 @@ line saying how many it kept back; run one alone to see them all:
   language; a `mermaid` diagram; a heading or a `#fragment` link inside a snippet; a bare
   lower-case `<word>` outside code that is not closed on its line (the shape of a
   placeholder typed raw; an element with attributes, such as `<video controls src=...>`, or
-  one closed on its line is fine); a message table not headed `Message | What it means |
-  What to do`; and the standard's word list (`afterwards`, `e.g.`, `host name`, a
-  spelled-out number with a unit). The changelog is exempt, and the generated
+  one closed on its line is fine); a message table not headed
+  `Message | What it means | What to do`; and the standard's word list (`afterwards`,
+  `e.g.`, `host name`, a spelled-out number with a unit). The changelog is exempt, and the generated
   docs/messages.mdx is exempt from the word list and the message-table rule, because it
   only quotes the apps. Each line starts with the kind of finding (`callout:`,
   `frontmatter:`, `opening:`), so the output can be counted by kind.
@@ -172,8 +172,8 @@ line saying how many it kept back; run one alone to see them all:
   references/released-strings.json instead, because the docs describe the released apps and
   main runs ahead of them. Renaming a heading or a sidebarTitle that a row links to changes
   docs/messages.mdx too, so run `messages-index.mjs --write` in that PR. A text is found
-  whole, as a template where its placeholders sit in one literal (`Peer version: %s`, ``
-  `${size} in ${time}.` ``), or by its longer fragments when it is put together from
+  whole, as a template where its placeholders sit in one literal (`Peer version: %s`,
+  `` `${size} in ${time}.` ``), or by its longer fragments when it is put together from
   several (message-match.mjs says how).
 - The copy modules: `client/lib/request/visitorCopy.ts`, `desktop/frontend/src/requestCopy.ts`
   and `cli/cmd/floe/sendto.go` hold every sentence a request link shows (`COPY_FILES` in
@@ -303,7 +303,8 @@ Rules that keep biting (each cost a real PR):
   prose that carries numbers too: CLAUDE.md, docs/reference/architecture.mdx,
   docs/reference/limits.mdx "Server limits", docs/reference/http-api.mdx,
   docs/troubleshooting.mdx, docs/desktop/settings.mdx,
-  docs/how-it-works/known-limitations.mdx, and operations.mdx, production.mdx and
+  docs/how-it-works/known-limitations.mdx, and operations.mdx, production.mdx,
+  quickstart.mdx, request-links.mdx, reverse-proxy.mdx, unraid.mdx and
   without-docker.mdx in docs/self-hosting/. SELF_HOSTING.md and unraid omit some keys
   on purpose, and compose carries no defaults for most of them.
 - A server default change gets a changelog line under the next `v*` entry only if a

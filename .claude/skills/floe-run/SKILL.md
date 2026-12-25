@@ -92,8 +92,9 @@ request links off` when `POLICY_FILE` names a file that is not there, or
 number of at least 1. Using the default, <n>.` for a malformed `MAX_*` value;
 `TRUSTED_PROXY_COUNT is not a whole number, ...` for a malformed one of those;
 `Only one of <A> and <B> is set, so ...` when half of a pair of variables
-reaches it; `TURN_DOMAIN holds more than a host name, so the coturn relay is
-off. ...` when that value carries a scheme, a port or a path (READY then reads
+reaches it;
+`TURN_DOMAIN holds more than a host name, so the coturn relay is off. ...`
+when that value carries a scheme, a port or a path (READY then reads
 `turn: stun-only`); `Upstash counter read failed (<reason>)` at every start,
 which is the sentinel at work;
 and `Cloudflare TURN mint failed (<reason>)` when Cloudflare keys reach it and

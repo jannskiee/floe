@@ -59,12 +59,12 @@ default; a floe.one/docs link that names no page, in Go, TypeScript, a workflow,
 Markdown or README.md, SELF_HOSTING.md, CONTRIBUTING.md, DESKTOP.md, SECURITY.md or
 AGENTS.md; a message of the web app, the website, the server or the install scripts
 reworded without its row in docs-verify's messages.json; an em or en dash in the root
-Markdown, in a Markdown, workflow or script file under .github, in the unraid or desktop
+Markdown, in a `.md`, `.yml` or `.mjs` file under .github, in the unraid or desktop
 READMEs or in .goreleaser.yml. (For a docs change this is layer 1 of docs-verify; the
 claim walk is the author's job before this point.) Then run only the rows for touched
-areas. Skip what only CI can arbitrate and say so in the test plan: `E2E (browser + CLI
-interop, <os>)` x3, `Back-compat (HEAD vs latest release)`, the packaging steps of
-`Desktop (Wails, windows-latest)`, and `Docker (self-hosting stack)`. actionlint,
+areas. Skip what only CI can arbitrate and say so in the test plan:
+`E2E (browser + CLI interop, <os>)` x3, `Back-compat (HEAD vs latest release)`, the
+packaging steps of `Desktop (Wails, windows-latest)`, and `Docker (self-hosting stack)`. actionlint,
 shellcheck and zizmor are installed here (scoop shims), so workflow edits get
 `actionlint -color`, which runs shellcheck, and `zizmor --offline .` locally. After a
 `scoop update`, ci.yml's `ZIZMOR_VERSION` is the referee.

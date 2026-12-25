@@ -284,8 +284,8 @@ No lever exists for a bad `v*` beyond the next number. Say so in the message bef
   to, which is a pin (above); and
   `.claude/skills/docs-verify/references/claim-map.md`, which names changelog
   entries by their tag. docs/cli/update.mdx carries no pin since #594: its
-  Output blocks read `1.x.x`, and its `1.11.0 and earlier` and `1.11.7 and
-  earlier` sentences, with the older output they quote, are floors, which
+  Output blocks read `1.x.x`, and its `1.11.0 and earlier` and
+  `1.11.7 and earlier` sentences, with the older output they quote, are floors, which
   print only when `--old-cli` names those tags; leave them.
 - Write the docs snapshot of the released apps' strings,
   `.claude/skills/docs-verify/references/released-strings.json`, at the commit
