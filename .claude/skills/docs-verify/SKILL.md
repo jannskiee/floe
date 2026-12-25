@@ -28,13 +28,14 @@ or a snippet import that names a file which is not under docs/ (or names it in a
 letter case), a bare `/docs/...` path in client code that names no page, a nav entry
 without a file or a page outside the nav (or a docs.json the script cannot parse or walk),
 a page with no frontmatter block or missing title or description, two hyphens in a title,
-sidebarTitle or description, a `<` in a heading that MDX cannot read as a closed tag, a table whose
-delimiter row and header differ in cell count, a straight double quote that opens a table
-cell or closes one after punctuation, an em or en dash (in the docs and docs/docs.json,
-the root and unraid Markdown, every `.md`, `.yml` and `.mjs` file under .github,
-the desktop READMEs, `.goreleaser.yml` and `docs/style.css`), a
-documented server default that contradicts server/server.js, or one
-of the env self-checks failing (fewer keys than the server modules read, or a configuration
+sidebarTitle or description, a `<` in a heading that MDX cannot read as a closed tag, a
+table whose delimiter row and header differ in cell count, a straight double quote that
+opens a table cell or closes one after punctuation, an em or en dash (in the docs and
+docs/docs.json, the root and unraid Markdown, every `.md`, `.yml` and `.mjs` file under
+.github, the desktop READMEs, `.goreleaser.yml` and `docs/style.css`), a documented server
+default that contradicts the server's code (the `envLimit` and `process.env` reads of every
+module in server/), or one of the env self-checks failing (fewer keys than
+`SERVER_KEY_FLOOR`, a `MAX_*` key whose default the script cannot read, or a configuration
 page that yields no variable rows). And from the three promoted checks: a break of the page
 standard, a message row whose words left its file or whose anchor is gone, a line of a copy
 module with no row, docs/messages.mdx differing from the rows, and a picture's recorded
@@ -61,11 +62,12 @@ do not skim.
   renders as an opening mark. A
   table of five or more columns is a NOTE. The theme gives every cell a 150 px floor, and
   `docs/style.css` lowers it only for a table with a fourth header cell, so that the
-  four-column comparison grid on choosing-floe fits at 1280. Three columns is still the
-  rule for any other table.
+  two four-column comparison tables on choosing-floe fit at 1280. Three columns is still
+  the rule for any other table.
 - frontmatter: `--` in a title, sidebarTitle or description is HARD. Mintlify renders it
   as an em dash in the visible page, so a flag named there comes out wrong. A page with no
-  sidebarTitle is a NOTE (the sidebar falls back to the title).
+  sidebarTitle is a NOTE here (the sidebar falls back to the title), and it fails the run
+  under `pagestandard`, which asks every page but the changelog for one.
 - headings: nothing in this repo compiles MDX, here or in CI. A heading that quotes a
   string with a placeholder, `### Could not read <name>`, is a tag that never closes, and
   the page stops compiling on Mintlify while every check stays green (it happened on a
@@ -93,14 +95,15 @@ do not skim.
   noisy). The #338 rule: a term-like label names the page by its title or sidebarTitle,
   case-sensitive. Escapes: prose labels (lowercase first word, backticks, more than 12
   words) and changelog.mdx. Never tune the escapes until it says nothing.
-- env defaults: a contradiction is HARD in docs/self-hosting/configuration.mdx (the
-  Default column of a server row; the table is found by its Variable, Service and Default
-  column names, so it may gain, lose or reorder other columns, but renaming one of those
-  three makes the page yield no rows, which is HARD) and in the CONTRIBUTING.md tables (`default:` in
-  backticks); it is a NOTE in server/.env.example (the value line and the comment above
-  it), .env.docker.example, docker-compose.yml `:-` defaults and unraid/\*.xml. Presence
-  gaps are NOTEs; the deliberate subsets in SELF_HOSTING.md and unraid/ are one info
-  line each (the `CURATED` constant). When the server reads more keys than
+- env defaults: a contradiction is HARD in docs/self-hosting/configuration.mdx (the Default
+  column of a server row; the table is found by its Variable, Service and Default column
+  names, so it may gain, lose or reorder other columns, but renaming one of those three
+  makes the page yield no rows, which is HARD) and in the server table of CONTRIBUTING.md
+  (`default:` in backticks); it is a NOTE in server/.env.example (the value line and the
+  comment above it), .env.docker.example, docker-compose.yml `:-` defaults and
+  unraid/\*.xml. Presence gaps are NOTEs; the deliberate subsets are one info line each:
+  SELF_HOSTING.md and unraid/ (the `CURATED` constant), and the CONTRIBUTING.md client
+  table and client/.env.example (`CURATED_CLIENT`). When the server reads more keys than
   `SERVER_KEY_FLOOR`, a NOTE says the floor is behind: raise the constant in the PR that
   adds the key (fewer keys than the floor is the HARD above). Only the summary table of
   configuration.mdx is compared: the entry per variable under "Variable reference" states
@@ -132,19 +135,21 @@ line saying how many it kept back; run one alone to see them all:
   first three H2s. Prose is counted as a reader sees it: no frontmatter, code blocks, tags,
   comments or link targets, and an inline code span is one word. Every other page is
   counted in one info line and not listed.
-- `pagestandard`: the page standard, as far as a script can decide it. A callout other
-  than `<Warning>` or `<Info>`; any `<Accordion>`, `<AccordionGroup>`, `<Tooltip>`,
-  `<Badge>` or `<Expandable>`; frontmatter `icon` or `tag`; a missing `title`,
-  `sidebarTitle`, `description` or `keywords`; a description over 160 characters; a page
-  that starts on a heading or a table; a troubleshooting H3 with no `{#id}`; a heading with
-  nothing under it; two callouts under one H2 or one straight after another; a code fence
-  with no language; a bare lower-case `<word>` outside code that is not closed on its line
-  (the shape of a placeholder typed raw; an element with attributes, such as
-  `<video controls src=...>`, or one closed on its line is fine); a message table not headed
-  `Message | What it means | What to do`; and the standard's word list (`afterwards`,
-  `e.g.`, `host name`, a spelled-out number with a unit). The changelog is exempt. Each
-  line starts with the kind of finding (`callout:`, `frontmatter:`, `opening:`), so the
-  output can be counted by kind.
+- `pagestandard`: the page standard, as far as a script can decide it. A callout other than
+  `<Warning>` or `<Info>`; any `<Accordion>`, `<AccordionGroup>`, `<Tooltip>`, `<Badge>` or
+  `<Expandable>`; frontmatter `icon` or `tag`; a missing `title`, `sidebarTitle`,
+  `description` or `keywords`; a description over 160 characters; a page that starts on a
+  heading or a table; a troubleshooting H3 with no `{#id}`; a heading with nothing under
+  it; two callouts under one H2 or one straight after another; a code fence with no
+  language; a `mermaid` diagram; a heading or a `#fragment` link inside a snippet; a bare
+  lower-case `<word>` outside code that is not closed on its line (the shape of a
+  placeholder typed raw; an element with attributes, such as `<video controls src=...>`, or
+  one closed on its line is fine); a message table not headed `Message | What it means |
+  What to do`; and the standard's word list (`afterwards`, `e.g.`, `host name`, a
+  spelled-out number with a unit). The changelog is exempt, and the generated
+  docs/messages.mdx is exempt from the word list and the message-table rule, because it
+  only quotes the apps. Each line starts with the kind of finding (`callout:`,
+  `frontmatter:`, `opening:`), so the output can be counted by kind.
 - `glossary`: each H3 of docs/glossary.mdx is a term (its H2s are the page's groups, and
   one heading may give alternates, separated by ` / `). A user page that uses a term, as a
   whole word outside code and headings, with no link anywhere on it to `/glossary#<id>`
@@ -156,19 +161,20 @@ line saying how many it kept back; run one alone to see them all:
 - `messages`: references/messages.json is one row per message Floe can show: `surface`,
   `text` (with `{name}` where the app fills something in), `source` (the file that types
   it), `anchor` (the docs heading that explains it, or null) and `why_no_home` (why a row
-  with no anchor needs none: a button label, a heading that repeats the sentence under
-  it). It fails on a row whose text has left its source, a row whose anchor does not
-  exist, docs/messages.mdx differing from what the generator prints, and a copy line with
-  no row (below). Rows with no anchor and no reason fail nothing: the index lists them as
-  Not explained yet, and the closing info line counts them. A web, site or server row, and
-  a cli row typed in client/public (the install scripts, which floe.one serves from main),
-  is read from the working tree. Any other cli or desktop row is held to
-  references/released-strings.json instead, because the docs describe the released apps
-  and main runs ahead of them. Renaming a heading or a sidebarTitle that a row links to
-  changes docs/messages.mdx too, so run `messages-index.mjs --write` in that PR. A text is
-  found whole, as a template where its placeholders
-  sit in one literal (`Peer version: %s`, `` `${size} in ${time}.` ``), or by its longer
-  fragments when it is put together from several (message-match.mjs says how).
+  with no anchor needs none: a button label, a heading that repeats the sentence under it).
+  It fails on a row whose text has left its source, a row whose anchor does not exist,
+  docs/messages.mdx differing from what the generator prints, and a copy line with no row
+  (below). Rows with no anchor and no reason fail nothing: the index lists them as Not
+  explained yet, and the closing info line counts them. A web, site or server row, and a
+  cli or desktop row typed outside cli/ and desktop/ (the install scripts in client/public,
+  which floe.one serves from main, and the few lines the CLI prints that the web app or the
+  server types), is read from the working tree. Any other cli or desktop row is held to
+  references/released-strings.json instead, because the docs describe the released apps and
+  main runs ahead of them. Renaming a heading or a sidebarTitle that a row links to changes
+  docs/messages.mdx too, so run `messages-index.mjs --write` in that PR. A text is found
+  whole, as a template where its placeholders sit in one literal (`Peer version: %s`, ``
+  `${size} in ${time}.` ``), or by its longer fragments when it is put together from
+  several (message-match.mjs says how).
 - The copy modules: `client/lib/request/visitorCopy.ts`, `desktop/frontend/src/requestCopy.ts`
   and `cli/cmd/floe/sendto.go` hold every sentence a request link shows (`COPY_FILES` in
   message-match.mjs), so every copy line in them needs a row of that file: with an anchor,
@@ -293,12 +299,16 @@ Rules that keep biting (each cost a real PR):
   any other path is the full matrix (CLAUDE.md "CI").
 - configuration.mdx is canonical for env vars. A key or default change touches every
   surface that states it: CONTRIBUTING.md (two tables), server/.env.example,
-  .env.docker.example, docker-compose.yml, unraid/\*.xml, and the prose in CLAUDE.md and
-  docs/reference/architecture.mdx, which carry numbers too. SELF_HOSTING.md and unraid
-  omit some keys on purpose, and compose carries no defaults for most of them.
+  client/.env.example, .env.docker.example, docker-compose.yml, unraid/\*.xml, and the
+  prose that carries numbers too: CLAUDE.md, docs/reference/architecture.mdx,
+  docs/reference/limits.mdx "Server limits", docs/reference/http-api.mdx and
+  docs/troubleshooting.mdx. SELF_HOSTING.md and unraid omit some keys on purpose, and
+  compose carries no defaults for most of them.
 - A server default change gets a changelog line under the next `v*` entry only if a
   self-hoster can notice it (a limit, a port, a behavior); an internal constant does not.
-- Vale runs on Mintlify's side; `dashes` is the local proxy for EmDash.yml, spelling has none (CLAUDE.md "Writing Style").
+- Vale runs on Mintlify's side; `dashes` is the local proxy for EmDash.yml, and
+  `pagestandard` catches five of the spellings Spelling.yml lists. The rest have no local
+  check (CLAUDE.md "Writing Style").
 - Footer.tsx `columns` and docs.json `footer.links` are mirrors; change both.
 
 ## 3. Done means

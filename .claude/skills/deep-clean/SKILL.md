@@ -11,8 +11,8 @@ this job is not finding junk, it is not deleting the things that look like
 junk and are not, so the never-delete list lives in code as a fence rather
 than in prose here. Symbols, not lines: the fence is `DENY_NAME`,
 `denyList`, `makeFence` and `scanContents` in `scripts/deep-clean.mjs`, and
-the buckets come from `repoRules`, `tempCandidates` and
-`scratchpadCandidates`.
+the buckets come from `repoRules`, `repoGlobCandidates`, `untrackedDirs`,
+`tempCandidates` and `scratchpadCandidates`.
 
 Paths below are relative to the repo root.
 
@@ -26,11 +26,16 @@ node <a checkout that has the skill>/.claude/skills/deep-clean/scripts/deep-clea
 ```
 
 `--root` must be a git checkout with a CLAUDE.md at its top, or the script
-stops with exit 3; that is what keeps the deny list anchored. Scratchpads
-follow a different rule: a session scratchpad is named for the folder its
-session STARTED in, so with `--root <task clone>` the survey finds none of
-them, however many sessions worked on that clone. They show up only when
-the root is the folder those sessions were opened in.
+stops with exit 3; that is what keeps the deny list anchored.
+
+Scratchpads are the survey's blind spot. The script knows only the older
+layout, `<temp>\claude\<the root path with dashes>\<session>`, and finds those
+only when the root is the folder the sessions were opened in. Claude Code now
+keeps a session's scratchpad at `<temp>\claude\s\<number>\scratchpad`, a name
+that shows no project, and the survey lists none of these whatever the root, so
+an empty scratchpad list proves nothing. Clear your own session's scratchpad by
+hand, by its full path, and leave the other numbered folders alone: they belong
+to other sessions.
 
 Two more flags, for scripts and tests: `--json` prints the survey as one
 JSON document (`items`, `result`, `extras`), and `--temp-root <dir>` scans
@@ -87,16 +92,24 @@ node .claude/skills/deep-clean/scripts/deep-clean.mjs survey --firewall
 Four buckets come back, largest first:
 
 - `safe`, swept by step 2. Build caches, Playwright output, stray `go` and
-  `wails` binaries, temp probe scratch, session scratchpads that are
+  `wails` binaries, `cli/output`, every `*.local.mjs` and `.*-tmp.mjs` at the
+  repo root (the one-off scripts the root .gitignore says are kept for the next
+  pass, so pass `--keep <path>` for one you still need), temp probe scratch,
+  session scratchpads of the older layout that are
   empty or untouched for over `--scratch-days` (default 7), and the temp
   home a killed Go test run leaves behind: `floe-cmd-test-home-<digits>`
   and `floe-desktop-test-home-<digits>`. Only a directory of exactly that
   shape counts, and the suffix is digits only, which nobody types by hand.
+  The tests of `cli/internal/selfupdate` leave a third,
+  `floe-selfupdate-test-home-<digits>`, which the script does not know: remove
+  it by hand.
 - `ask first`, listed but never swept implicitly. Anything with a real
   reinstall cost or a judgment call in it: `node_modules`, the root
   `floe.exe` that shadows the scoop shim, `client/AGENTS.md` and
   `client/CLAUDE.md` (next dev writes them but they can carry hand-written
-  content), `desktop/build/bin`, untracked and unignored directories, audit
+  content), `desktop/build/bin`, untracked and unignored files and directories
+  at the top of the checkout (`git status` shows one inside a folder that holds
+  tracked files, the survey does not), audit
   evidence, recent scratchpads, and every run folder directly under
   `<temp>\floe-audit\` (`audit-run:<name>`). A run folder holds the
   manifest `transfer-audit cleanup` replays, so cleanup runs first. The
@@ -117,12 +130,14 @@ Four buckets come back, largest first:
 What the fence knows about received files, exactly, because "a received
 transfer can never be deleted" is more than it can promise: a
 `floe_transfer_*.zip` is refused by name wherever it is, and the
-request-link default folder, `Downloads\Floe` under the home directory, is
-refused by path with everything in it. So is `Floe` directly under the home
-directory, which is where the app saves drops when the home has no
-`Downloads` folder (`defaultReceiveDir` in `desktop/reveal.go`); that second
-rule stands down only for a checkout that itself lives at that path, where
-it would fence the whole checkout. Nothing else marks a file as
+request-link default folder at its usual place, `Downloads\Floe` under the
+home directory, is refused by path with everything in it. So is `Floe`
+directly under the home directory, which is where the app saves drops when it
+finds no Downloads folder (`defaultReceiveDir` in `desktop/reveal.go`); that
+second rule stands down only for a checkout that itself lives at that path,
+where it would fence the whole checkout. The fence does not follow a Downloads
+folder that was moved, to another drive for example, although the app does
+since Floe Desktop 1.1.0. Nothing else marks a file as
 received. `cli/received*` is an `ask` item, and `--include` deletes it. A
 request-link drop saved to a folder the owner chose has ordinary names in an
 ordinary place: it is safe only as long as that place is outside the
@@ -158,9 +173,10 @@ list, and no flag sweeps them: `--include` on one is a usage error. A clone
 can hold unpushed commits, a stash, or another session's work in progress.
 Removing one is the user's decision, by hand, after looking inside it.
 
-Exit codes: 0 nothing to do; 1 candidates found (survey), or something was
-removed or would be (sweep); 2 usage; 3 precondition; 4 fence tripped; 5 a
-removal failed.
+Exit codes: 0 no `safe` and no `ask` item (`held` and `fenced` items do not
+count, so read the `held` section too); 1 candidates found (survey), or
+something was removed or would be (sweep); 2 usage; 3 precondition; 4 fence
+tripped; 5 a removal failed.
 
 ## 2. Sweep (dry run first, always)
 
@@ -206,14 +222,18 @@ What a run changed, rather than created, is not swept:
 - `client/next-env.d.ts` is tracked and rewritten by `next dev` and by
   `next build`. Restore it with `git checkout -- client/next-env.d.ts`
   after the stack is stopped.
-- `desktop/frontend/package.json.md5` is tracked and rewritten by every
-  `wails dev` and `wails build`. `wails build` also rewrites the generated
-  files under `desktop/frontend/wailsjs/` and `desktop/go.mod` with LF line
+- `desktop/frontend/package.json.md5` is tracked. `wails dev` and `wails build`
+  (without `-s`) rewrite it when it is not the md5 of `package.json` as this
+  checkout holds it: in an LF checkout, or when a dependency bump left the
+  committed stamp behind. Both also rewrite the generated files under
+  `desktop/frontend/wailsjs/` and `desktop/go.mod` with LF line
   endings: `git diff` shows nothing, `git status` shows them modified in a
   CRLF checkout. Once no wails process is running:
   `git checkout -- desktop/frontend/package.json.md5 desktop/frontend/wailsjs desktop/go.mod`.
   (An md5 that changed because `package.json` really changed is a commit,
-  not a revert: read the diff first.)
+  not a revert. It is one when the new value is what
+  `git show HEAD:desktop/frontend/package.json | sed 's/$/\r/' | md5sum`
+  prints in the Bash tool.)
 - The Explorer entry `HKCU\Software\Classes\*\shell\Floe` (the right-click
   "Send with Floe" verb, `contextMenuBase` in `desktop/contextmenu.go`). A
   portable or dev launch of a desktop build older than desktop-v0.3.1, a
@@ -260,8 +280,9 @@ session may be writing to them.
 from the Windows consent dialog, not from any skill: the dialog wrote a
 Block rule the moment it opened, and a Cancel left it there. The dialog has
 been off on this machine since 2026-09-16, and the rules it had left were
-removed that day, so nothing new accumulates: on 2026-10-12 the flag listed
-13 rules, every one an Allow for a binary that is gone, and no Block. What
+removed that day, so no new Block rule appears. Allow rules still pile up as
+the binaries they name go away: the flag listed 13 on 2026-10-12 and 31 on
+2026-12-25, every one an Allow. What
 replaced the dialog is silence. A Floe binary at a path with no rule gets no
 prompt, and its unsolicited inbound is blocked (firewall event 2011), which
 is the usual cause of a `connect-timeout` in an audit cell whose CLI
@@ -273,13 +294,16 @@ never enable it.
 
 ## Done means
 
-`survey` exits 0, or exits 1 with only ask items the user has decided to
+`survey` exits 0 with nothing under `held` that this task made (run it again
+once such an item is older than 30 minutes), or exits 1 with only ask items the
+user has decided to
 keep. The reclaimed total was reported. Nothing in the fenced bucket moved,
 `git status` shows what it showed before apart from artifacts you named, and
 no process was killed by this skill.
 
 Green is a gate, not proof. A clean survey says nothing about state this
-script cannot see or deliberately leaves alone: desktop History rows, a
+script cannot see or deliberately leaves alone: scratchpads under
+`<temp>\claude\s\`, desktop History rows, a
 Partner Center draft, bytes already counted by the production stats counter,
 Docker images and containers, WSL scratch under `/var/tmp/floe-lta`,
 firewall rules it only reports, or work another live session is holding in

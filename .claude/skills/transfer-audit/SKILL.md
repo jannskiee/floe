@@ -110,7 +110,8 @@ a peer.
   launches anything on an exe lane (SKIP `desktop-not-released`). Each
   release call reads that pause again right before it is sent and gives the
   helper one second to find its element, so the call lands next to the pause
-  that allowed it; a missing element is tried once more, after another read.
+  that allowed it; a click whose element is missing is tried once more, after
+  another read, and the Save to value is set in one try.
   The last thing a Store leg does before it closes the app is read the Save
   to field once more: a value that moved after it was put back is reported.
 - State that outlives one command is checked by the next. A `run` or `probe`
@@ -142,7 +143,9 @@ a peer.
   side-loaded into `--bin-dir` (`--pin` forces the side-load). The shipped
   desktop is the Store build when `Get-AppxPackage JanCarloParedes.FloeDesktop`
   maps to the latest `desktop-v*` tag (`X.Y.Z` is packaged as `(X+1).Y.Z.0`),
-  else the portable zip, labeled `portable (isPackaged=false)` in every row.
+  else the portable zip, shown as `portable <version> (isPackaged=false)` in
+  the report header, `portable <version> (unpackaged)` in the Versions table
+  and `desktop <version> portable` in a cell's row.
   How to bring the machine up: `scoop update; scoop update floe` (the bucket
   carried 1.10.5 on 2026-08-29; `floe update` refuses under scoop), and the
   Store app's Library update button (`Check for updates` on the build here,
@@ -201,8 +204,11 @@ half, which opens the Floe window (main session only, never a subagent):
   network.
 - P2, does `APPDATA=<out>\appdata` isolate a script-launched exe? Pass:
   `appdata\floe\desktop.json` and `webview\EBWebView` appear there and the
-  real `%APPDATA%\floe\desktop.json` keeps its sha and mtime. Fail: portable
-  and head builds get the Store treatment (backup, edit, restore).
+  real `%APPDATA%\floe\desktop.json` keeps its sha and mtime; the verdict is
+  then `isolated`. Nothing acts on any other verdict: the driver backs up and
+  restores `desktop.json` on the Store lane only. So after one, run no portable
+  or head cell until the cause is found, because the app would read and write
+  the owner's own profile.
 - P3 (shipped profile only: it is a browser receive on floe.one), does the
   browser relay patch yield a relay pair? A 1 MB
   transfer between two fresh contexts; the nominated candidate pair must
@@ -226,8 +232,15 @@ half, which opens the Floe window (main session only, never a subagent):
   SKIPs `server-no-request-1`; the Versions table carries it as the INFO row
   `Server features`.
 
-Every probe records a verdict object; a probe that throws records `error`
-and the dependent cells SKIP with that reason.
+Every probe records a verdict object; a probe that throws records `error`.
+An answer that a probe could not get stays unknown, and the cells that depend
+on it run: the plan SKIPs a cell only on an answer that says no. Four failures
+do count as a no: no desktop probe found a window (every desktop cell is SKIP
+`desktop-unavailable`), P3 ran and did not end on a relay pair, a timeout
+included and a Security Checkpoint excepted (the browser-forced relay cells are
+SKIP `browser-relay-na`), `/health` could not be read (every request cell is
+SKIP `server-no-request-1`), and `wsl -l -v` failed (the WSL cells are SKIP
+`wsl-stopped`).
 
 ## 2. Versions (a stale binary passes cells and hides the bug the release fixed)
 
@@ -248,7 +261,11 @@ files only: `collectVersions` accepts a desktop About reading
 UNKNOWN, NOT_INSTALLED, PARITY, DRIFT, INFO. Gating rows (exit 6 when
 STALE, DRIFT or UNKNOWN): CLI under test, desktop under test, web when a commit under
 `client/` is not deployed, protocol, and the server only with
-`--server-sha`. The PATH CLI and an unused Store build are INFO.
+`--server-sha`. A `run` also gates the desktop Store row when `--desktop` is
+`store` or `auto` (the default), so a Store app behind the latest `desktop-v*`
+tag gives exit 6 on an otherwise clean run even when `auto` passed it over for
+the portable zip; `versions` gates that row only with `--desktop store`. The
+CLI on PATH and desktop GitHub rows show their own status and never gate.
 
 Two oracles are main-session steps, passed in as flags:
 
@@ -303,9 +320,15 @@ profile, because the CLI's `--relay-only` lifts S-REL-C2C's NA; 15 with a
 CLI older than v1.10.6, which has no such flag; 8 of them have a desktop
 side and are SKIP `present` on an exe lane without `--user-away` or
 `--allow-foreground`), `--deep`
-(17 more, 35 rows). `--cells S-REL-*,S-DIR-C2D` narrows; a pattern that names no
-executable cell (or only NA rows, or a deep id without `--deep`) is a usage
-error before anything is created. `--desktop
+(17 more, 35 rows). `--cells S-DIR-C2D,S-REL-W2C` runs only the ids it names. A
+glob can add rows too: the request cells (section 7a) and the forced-mismatch
+cells (section 7b) join whenever a pattern matches them, so `S-REL-*` brings in
+`S-REL-W2D-req`, `S-REL-W2D-reqhideip` and `S-REL-W2C-reqopen` beside the
+subset's own relay rows, and on an exe lane with `--user-away` each of those
+spends at least one of the day's 20 links. A list in which no pattern names an
+executable cell (only NA rows, or a deep id without `--deep`) is a usage error
+before anything is created; a pattern that matches nothing beside one that does
+is dropped without a word. `--desktop
 auto|store|portable|wailsdev|none`; `auto` picks the Store build when it is
 on the latest tag. `--strict` makes FLAKY count as FAIL. `--pion-trace` adds
 `PION_LOG_TRACE=ice` to CLI relay legs only (route evidence, never on a leg
@@ -342,7 +365,8 @@ desktop window is moved there before any cell drives it, using
 default, and the primary screen when there is only one), `primary`, a
 1-based index, or `off` to leave the window where Windows put it. The
 browser runs headless and the CLI has no window, so nothing else in a
-run is on screen at all.
+run is on screen at all. It applies to the cells of a run: a probe, one that a
+run takes itself included, always moves the window to the secondary screen.
 
 Every exe the audit starts (the Store build by AUMID, the Store exe with
 files, a portable or a head build) starts detached through
@@ -351,7 +375,8 @@ host its parent, so it holds no foreground rights even while the
 operator's terminal is the foreground window, and its first window shows
 `SW_SHOWNOACTIVATE` (FU-26: a launch from the foreground terminal took the
 foreground twice on 2026-09-30). The cost is the app's stdout and stderr;
-`desktop.launch.txt` records the pid instead. One start is the exception
+`desktop.launch.txt` records the pid instead (a Store start by AUMID writes no
+such file). One start is the exception
 (F1, field run of 2026-10-11): `Win32_Process.Create` answers 2, access
 denied, for the Store package's exe when it carries files, which is how a
 Store sender cell stages them. Then, and only under `--user-away`, the
@@ -374,8 +399,12 @@ run started and is still closing gets 5 s to go first.
 
 Pacing on production: a rolling 60 s ledger with 50 percent headroom (10
 TURN fetches, 15 connections, 30 code calls) and an 8 s floor between cell
-starts. A 429 symptom penalizes one window and retries once; two in a row
-mark the remaining production cells SKIP `infra-down` and exit 3. A TURN 429
+starts. A 429 symptom penalizes one window and retries once. Under `--quick`,
+two cells in a row with one mark the remaining production cells SKIP
+`infra-down` and exit 3; a default or `--deep` run goes on. On every production
+run, two cells in a row that could not reach the server or its ICE list
+(`signaling-unreachable`, `ice-fetch-failed`, `turn-fetch-failed`) do the same.
+A TURN 429
 degrades a peer to STUN (a browser says nothing, the CLI prints a warning),
 which makes a relay-forced peer fail to connect or refuse to start, so the
 ledger is not optional.
@@ -431,8 +460,9 @@ the same way when a request cell releases its host (`request.saveTo` in
 cell into ERROR `host-release`); desktop direct cells move 64 MiB so the pill shows the route for more
 than one 100 ms sample (a 12 MiB loopback transfer ends 0.4 s after
 connect); the completion and status texts are read as joined text runs,
-because React renders `Sent 1 item` and `Saved to <dir>` as adjacent text
-nodes that UI Automation exposes one by one; history rows the run adds are
+because UI Automation exposes every text node on its own (the file count
+`1 ITEM` is three of them; `Sent 1 item` and `Saved to <dir>` are one each
+since desktop-v1.1.1, and were several before it); history rows the run adds are
 reported as `not counted` in the Safety section until an adapter can read
 the History list. Closing is the app's own Cancel when a transfer is still
 live, then `WM_CLOSE`, a second `WM_CLOSE`, and `taskkill` of the pid the
@@ -468,7 +498,7 @@ counts as PASS. SKIP names a machine or run precondition (`uia-setvalue`,
 `desktop-savedir`, `desktop-none`, `desktop-unavailable`,
 `head-desktop-pending`, `present`, `local-stun-only`, `prod-turn-absent`,
 `browser-relay-na`, `wsl-stopped`, `wsl-sideload`, `harness-build`,
-`head-only`, `disk-space`, `infra-down`, `budget-exhausted`,
+`head-only`, `disk-space`, `infra-down`,
 `server-no-request-1`, `request-host-away-only`, `request-no-auto-switch`,
 `request-accept-undrivable`, `request-daily-limit`, `caddy-not-enabled`,
 `docker-absent`, `desktop-running`; `filtered` marks cells dropped by
@@ -554,7 +584,8 @@ profile, TURN bodies never, `server/.env` never read, captures N (desktop
 PrintWindow captures; browser page screenshots are not counted) all
 window-cropped, `desktop app put back as found` `yes (k of k launched
 app(s) closed by themselves, ...)` or `n/a (no built app was launched)`,
-killed pids own only,
+`desktop floe:saveDir restored` `yes` (`n/a` when no receiver cell changed the
+folder), killed pids own only,
 working tree unchanged, and firewall Block rules on the exes under test
 `none (N exe(s) read)`.
 
@@ -675,10 +706,11 @@ product bug; run `cleanup` and re-run the single cell with `--cells`.
 node .claude/skills/transfer-audit/scripts/audit.mjs cleanup --out <dir>
 ```
 
-A run that ends on its own (any exit but a crash or Ctrl+C) already stops
+A run that ends on its own or on Ctrl+C already stops
 the stack it started, purges the bytes it moved (section 3) and applies the
-next-dev hygiene; `cleanup` is the fallback after an abort, and it is what
-removes a side-loaded binary, the redirected APPDATA and the run manifest. It replays the newest run manifest under `--out`
+next-dev hygiene; `cleanup` is the fallback after a crash or a killed process,
+and it is what removes a side-loaded binary. The run manifest stays, with
+`cleanedAt` and `cleanupRefused` written into it. It replays the newest run manifest under `--out`
 (`--last`, the default, or the one named by `--run <id>`): every pid the
 run recorded that still runs under the image it recorded is ended with
 `taskkill /PID <pid> /T /F` (no Cancel click and no `WM_CLOSE`: those belong
@@ -686,14 +718,20 @@ to a leg's own stop, and `cleanup` has no driver on the window);
 `desktop.json` restored from the backup with both hashes printed;
 `floe-run stop` only when this run started the stack, then `git checkout --
 client/next-env.d.ts` and the generated `client/AGENTS.md` and
-`client/CLAUDE.md` removed; fixtures, received files and the redirected
-`appdata` deleted; side-loaded binaries deleted unless `--keep` (a stable
-`--bin-dir` avoids the next firewall prompt). It never deletes an
+`client/CLAUDE.md` removed; the run's `fixtures` folder deleted, also after
+`--keep-data`; side-loaded binaries deleted unless `--keep` (a stable
+`--bin-dir` avoids the next firewall prompt). Two things stay, because the
+manifest does not name them: the files a killed run had received
+(`cells/<id>/attempt-<n>/out`, which only a run that reaches its own end
+purges), and the redirected `appdata` folders of portable and head legs (under
+each attempt, a request host's under its `private`, a probe's in `--out`
+itself). Delete those with the run's own folder once its evidence is no longer
+needed. It never deletes an
 operator-supplied `--bin-dir` or any manifest path outside `--out`, refuses
 a recorded pid whose creation time changed (a recycled pid), and replays the
-`desktop.json` backup only into the path the fence allows. The same two
-steps that alter the machine (desktop close and config restore) also run
-best-effort on Ctrl+C.
+`desktop.json` backup only into the path the fence allows. Ctrl+C needs no
+`cleanup` first: it runs the same end as a finished run (legs stopped,
+`desktop.json` restored, stack stopped, payloads purged, report written).
 
 A hard kill (the node process ended before its `exit` hook ran) of a
 desktop-v0.3.0 or older exe can still leave
@@ -763,9 +801,10 @@ rights: `node .claude/skills/transfer-audit/scripts/launch-detached.mjs
 `Win32_Process.Create` in a hidden console that appends its output to
 `<file>` (stop it with `taskkill /PID <pid> /T /F`), so the app window it
 opens cannot take the foreground from the owner, and it refuses while any
-Floe desktop already runs. A wailsdev receiver is refused
-(exit 3) unless `GetSettings()` shows `reportStats:false`, `migrated:true`
-and the audit server.
+Floe desktop already runs. A wailsdev receiver is refused unless
+`GetSettings()` shows `reportStats:false`, `migrated:true` and the audit
+server, and a wailsdev sender unless it shows the audit server: that cell is
+ERROR `wailsdev-config`, the run goes on, and it exits 5.
 
 The lane first ran on 2026-09-22 (DV-MATRIX-DSK). Four things the lane needs
 that no other lane does, every one of them learned from that run:
@@ -968,7 +1007,7 @@ included.
   server that is not loopback is refused by `cellPlan`, by the runner
   before any container, and by the upstream check; Docker not answering
   is SKIP `docker-absent`; the container is removed at teardown and on
-  exit. Proven on fixtures only until it runs live.
+  exit. It passed live against a Docker Caddy on this PC on 2026-10-03.
 - TA-15 declines the first visitor, reads its declined copy, checks
   nothing was saved, clicks Keep waiting (`request-reopen`) and lets a
   second visitor context deliver.
@@ -989,12 +1028,14 @@ included.
   unknown (`result.autoAccepted: null`, `auto.proof: "link-block"`): a
   build that forgot the mark passes on an exe and fails on the dev page.
   The app still asks on an automatic link when a drop is unusual
-  (`desktop/requestauto.go`): a prompt warning, free space it could not
-  read, a volume without the downloaded-file mark (FAT, exFAT, many network
-  shares), or a drop that would leave under 20 GiB or a tenth of the drive
-  free. So `--out` belongs on an NTFS drive with room. A link that reads
-  `Asks first, low space on <drive>` is FAIL `request-flow` by name before
-  anything is sent, and any other prompt is FAIL `request-flow`
+  (`desktop/requestauto.go`): a prompt warning, a route or a free space it
+  could not read, a volume without the downloaded-file mark (FAT, exFAT, many
+  network shares), or a drop that would leave under 20 GiB or a tenth of the
+  drive free. So `--out` belongs on an NTFS drive with room. A link that reads
+  `Asks first, low space on <drive>` or, since desktop-v0.3.2,
+  `Asks first, Windows can't mark files on <drive>` is FAIL `request-flow` by
+  name before anything is sent (the message blames low space for both), and any
+  other prompt is FAIL `request-flow`
   (`the host went deciding`), with nothing answered. A build without the
   check SKIPs `request-no-auto-switch`. Every other cell leaves the check
   off, Make link fails `request-flow` when the host holds the other choice,
@@ -1020,9 +1061,11 @@ included.
   that otherwise passed into ERROR `host-release`; a
   cell that already failed keeps its own finding with the same words as a
   note.
-- The link carries the room after `#`: it goes to the visitor's
-  `page.goto` only. Every message, note, log line and evidence file passes
-  through `redactRequestLinks` (`#<room>`, the link id stays), and the
+- The link carries the room after `#` and, from Floe Desktop 1.1, the link key
+  behind it (`#<room>.<k>`): it goes to the visitor's `page.goto`, or to the
+  CLI visitor's arguments, and nowhere else. Every message, note, log line and
+  evidence file passes through `redactRequestLinks` (`#<room>` stands for both,
+  the link id stays), and the
   report's redaction applies the same net to audit.md and run.json. The
   host's captures can show the link on screen, so they go under
   `cells/<id>/attempt-<n>/private/host/`: never share that folder.
@@ -1077,7 +1120,8 @@ wall clock, on something that has no network in it.
   still in its grace answers link-ended once its end has passed").
 - Close link, and what a visitor reads on a link that has ended. The page
   half is a browser spec that CI runs on three operating systems for every
-  pull request: `client/e2e/request-link.spec.ts`, "request-link: a link
+  pull request that changes more than `docs/` and `.claude/skills/`:
+  `client/e2e/request-link.spec.ts`, "request-link: a link
   closed before anyone used it reads "This link has ended"". Its host closes
   the link before any visit, and the server answers an expired link and a
   closed unused one alike, so it is the page for both. The app half, the
@@ -1159,11 +1203,10 @@ Linux CLI sending to the Windows CLI, browser and desktop as the only
 non-loopback path on one machine (`wsl -d Ubuntu-22.04`; the tarball is
 downloaded by tag, verified with `sha256sum -c` inside WSL and extracted
 under `/var/tmp`, which survives the distro's systemd tmpfiles rule, and
-the leg runs that Linux binary, never the Windows exe). A head-profile run
-rewrites a loopback server URL to the Windows host's default-route IP,
-since `localhost` inside WSL is the distro; the shipped profile uses
-production URLs and never resolves a host IP at all. SKIP `wsl-sideload`
-when the side-load fails. A firewall Block rule on the staged path is not a
+the leg runs that Linux binary, never the Windows exe). These cells run on the
+shipped profile only: a head build has no release tag to side-load, so a head
+`--deep` run plans them and SKIPs each as `wsl-sideload`, the reason a failed
+side-load gives too. A firewall Block rule on the staged path is not a
 SKIP: it stops the whole run before any cell as a precondition (exit 3).
 
 ## Traps on this machine (each one cost a run)
@@ -1206,10 +1249,11 @@ SKIP: it stops the whole run before any cell as a precondition (exit 3).
 - **Two Store-lane facts** (field run of 2026-10-11, Store 1.3.0.0), both
   handled now and neither a product finding. `Win32_Process.Create` refuses
   the Store exe when it carries files (return value 2), which is how a
-  Store sender cell stages them: under `--user-away` the driver starts that
-  exe itself and says so in `desktop.launch.txt` (section 3). Whether that
-  start stages the files, and whether it takes the foreground, no run has
-  shown yet. And no UIA Invoke presses Accept on a built exe, so a plain
+  Store sender cell stages them: under `--user-away` the driver starts the app
+  through package activation with the files as its arguments, and the exe itself
+  only when that fails; `desktop.launch.txt` says which (section 3). An
+  activated start stages the files and takes the foreground. And no UIA Invoke
+  presses Accept on a built exe, so a plain
   `-req` cell there proves its prompt and stops as SKIP
   `request-accept-undrivable`; a delivery on an exe is the `reqauto` cells'
   (section 7a).

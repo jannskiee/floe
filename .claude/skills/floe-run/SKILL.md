@@ -75,9 +75,11 @@ under a plain `start`. The `request links:` line of READY and `check` is the
 truth either way: it is read from `/health`, not from the switch.
 
 `check` exits 0 when `:3001` is owned by this script, healthy, and reading
-`totalBytes=0`; 1 when `:3001` is bound but not owned, or owned but unhealthy;
-2 when nothing is bound. On an idle machine 2 is the expected answer, not a
-failure.
+`totalBytes=0`; 1 when `:3001` is bound but not owned, owned but unhealthy, or
+owned with a total that is not 0; 2 when nothing is bound. On an idle machine 2
+is the expected answer, not a failure. A local receive that reported raises the
+total, so `check` then exits 1 and says `the sentinel did not hold`, although
+nothing left the machine: `stop` and `start` bring the total back to 0.
 
 The server prints no banner at startup (`server.js` has a bare
 `server.listen`). What it can print before READY, shown with the `[server]`
@@ -88,6 +90,12 @@ with no `server/.env` prints it at every start); the policy's lines,
 request links off` when `POLICY_FILE` names a file that is not there, or
 `policy file unreadable, keeping previous policy`; `<NAME> is not a whole
 number of at least 1. Using the default, <n>.` for a malformed `MAX_*` value;
+`TRUSTED_PROXY_COUNT is not a whole number, ...` for a malformed one of those;
+`Only one of <A> and <B> is set, so ...` when half of a pair of variables
+reaches it; `TURN_DOMAIN holds more than a host name, so the coturn relay is
+off. ...` when that value carries a scheme, a port or a path (READY then reads
+`turn: stun-only`); `Upstash counter read failed (<reason>)` at every start,
+which is the sentinel at work;
 and `Cloudflare TURN mint failed (<reason>)` when Cloudflare keys reach it and
 the mint fails, because `start` asks `/api/turn-credentials` before READY. The
 `start` wrapper stays alive for the stack's lifetime and exits 0 with
@@ -123,9 +131,11 @@ done. `client/next-env.d.ts` is tracked: run
 
 ## What start proves
 
-- `:3001` and `:3000` are free, or owned by this script (pidfile
-  `floe-run.json` in the OS temp dir). Anything else: it refuses with exit 3
-  and prints the `netstat` or `lsof` line that finds the owner. Never kill a
+- `:3001` and `:3000` are both free. In every other case `start` refuses with
+  exit 3. When this checkout's own stack is up (pidfile `floe-run.json` in the
+  OS temp dir) it prints `already running (pid <n>), run stop`; when another
+  checkout's is up it names that checkout; when anything else holds a port it
+  prints the `netstat` or `lsof` line that finds the owner. Never kill a
   process you did not start.
 - The server got `UPSTASH_REDIS_REST_URL=http://127.0.0.1:9` and a non-empty
   token, so dotenv cannot refill them from `server/.env`; port 9 refuses
@@ -165,7 +175,8 @@ binaries) is `.claude/skills/transfer-audit/SKILL.md`.
 maintainers run one in WSL). Set two variables in the same PowerShell call
 as `start`, each assigned straight from the command that reads it, so
 neither value is ever echoed: `FLOE_LOCAL_TURN_DOMAIN` (the address coturn
-listens on) and `FLOE_LOCAL_TURN_SECRET` (its shared auth secret).
+listens on, with no scheme, port or path) and `FLOE_LOCAL_TURN_SECRET` (its
+shared auth secret).
 
 The switch hands the pair to the server as `TURN_DOMAIN` and `TURN_SECRET`
 and to nothing else: no child sees the `FLOE_LOCAL_TURN_*` names, next dev
@@ -195,9 +206,11 @@ keeps the secret in the server's environment alone.
   link. With **Share link address** left empty, that spelling is the one the
   app maps to `http://localhost:3000`; with `127.0.0.1` the link points at the
   server, which serves no `/r` page. Or, with no window, from `cli/`:
-  `go run ./internal/e2ehost request -out <folder> -timeout 30m`. It prints
-  one JSON event per line, the `link` event carries the link, and it accepts
-  the drop without asking (a test host, never shipped).
+  `go run ./internal/e2ehost request -key -out <folder> -timeout 30m`. It
+  prints one JSON event per line, the `link` event carries the link, and it
+  accepts the drop without asking (a test host, never shipped). Without `-key`
+  its link carries no link key, as Floe Desktop 1.0.x made them; 1.1 and later
+  always makes one with a link key.
 - Sending to a link: open it in a browser, or
   `floe send <files> --to "<link>" --server http://localhost:3001`. The `floe`
   on PATH is the released CLI; to send with HEAD, build one into a scratch

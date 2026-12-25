@@ -71,9 +71,12 @@ How a run carries them out:
   and when the sender is the harness, the refusal code it read back is
   `hash-mismatch`. A CLI receiver that only saw its sender leave ("connection
   closed before any file arrived") refused nothing and never counts. A browser
-  sender may end on "All Files Sent!" or on the receiver's wire reason; the page
-  usually reaches the first before the refusal lands. The FAIL keys are
-  `hash-not-refused` and `hash-refusal-code`.
+  sender can reach "All Files Sent!" before the refusal lands, and that is not
+  its answer: the refusal has to show on the page within 15 s of that line
+  (`HASH_REFUSAL_AFTER_SENT_MS` in `scripts/lib/web.mjs`) and stay for 8 s
+  (`HASH_REFUSAL_HOLD_MS`), not give way to "Transfer complete". The FAIL keys
+  are `hash-not-refused`, `hash-refusal-code`, `hash-refusal-missing` and
+  `hash-refusal-overwritten`.
 
 ## Request-link cells (need request-1)
 
@@ -105,7 +108,8 @@ TA-17's cells spend one each too, and the refusal after that (`limited`) is
 SKIP `request-daily-limit` for that cell and for every later request cell
 of the run, which then SKIP before their host is launched.
 
-The visitor (W) opens `<web>/r/<linkId>#<roomId>` in a fresh Chromium
+The visitor (W) opens the whole link (`<web>/r/<linkId>#<roomId>.<k>` from
+Floe Desktop 1.1 on, `<web>/r/<linkId>#<roomId>` before it) in a fresh Chromium
 context, picks the files through the hidden "Choose files" input, clicks
 `Send 1 file` (every request cell sends one file; `Send N files` for more)
 and reads the page's status card (`lib/visitor.mjs`). The
@@ -138,9 +142,8 @@ card's INFERRED design put the visitor behind the same Caddy, which would
 drop the visitor's own socket instead and never send it the notice). The host
 must read Reconnecting within 10 s of the first reload, or the cell is ERROR
 `caddy-url` (the host was not behind the proxy, so nothing was proved); a drop
-that ends before the second reload lands is ERROR `caddy-reload-missed`. It is
-on the untested list until it runs live (P-15: before any production policy
-flip).
+that ends before the second reload lands is ERROR `caddy-reload-missed`. It
+passed live against a Docker Caddy on 2026-10-03.
 
 TA-16's visitor is the CLI (C): `floe send <file> --to <link> --server <s>`
 through the CLI adapter's own leg (`lib/cli.mjs`, `opts.requestLink`, the
@@ -204,7 +207,7 @@ were frozen from is kept outside this repository;
 | readRequestResult | nothing                                                 | the done heading `RECEIVED N FILES, ...` and whether the check mark's `SHA-256 matched` text shows |
 | dismissRequestResult | `Make another link` (DN2 Dismiss is cut, D-169)    | `Make another link` gone (the lane back to Ready) |
 | cancelRequestDrop | `Cancel drop` (teardown of a drop still receiving)     | `Cancel drop` gone                       |
-| setAddresses      | nothing (the app's own `SetSettings`, TA-13 only)       | `GetSettings` server and web             |
+| setAddresses      | nothing (the app's own `SetSettings`, TA-13 and TA-14)  | `GetSettings` server and web             |
 
 On an exe the same verbs are `UiaDriver`'s, read from one UIA snapshot
 (`requestStateFromItems`) and driven with Invoke, SetValue and Toggle, with
@@ -223,19 +226,21 @@ The runner no longer touches Settings for the request link: H7 (D-160) removed
 the Settings > Beta > `Request links` switch, the REQUEST LINK tab is always
 on Receive, and `awaitRequestTab` waits for it. A server without request-1
 (the kill switch) leaves the tab in place and ends Make link in E1. Only
-Hide my IP is still flipped through a Settings label click (TA-12).
+Hide my IP is still flipped through a Settings click, and only on the wailsdev
+lane, for the relay cells the desktop forces. An exe, TA-12's host included,
+launches with `hideIP:true` in its `desktop.json`.
 
 ## What each surface can do
 
 | Surface    | Relay forcer                                                                                                                           | Route oracle                                                                                                                                                                                                                                                                                                                                                                                                       | Completion                                                                    | Stats opt-out proof                                                                                                                                                                  | Source                                                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| W sender   | init script wrapping `window.RTCPeerConnection` with `iceTransportPolicy:'relay'` (re-verified by probe P3 on every run that needs it) | `getStats()` nominated `candidate-pair` sampled while live; window event `floe-connection-status` (`direct`, `relay`, `connected`, `offline`); pill textContent `Direct`, `Relay`, `Ready`, `Offline`                                                                                                                                                                                                              | `All Files Sent!`                                                             | senders never report                                                                                                                                                                 | `client/components/P2PTransfer.tsx` (the `floe-connection-status` effect, and `onAllSent`); `client/components/ConnectionStatusBadge.tsx`; `client/hooks/useConnectionType.ts` `useConnectionType` |
+| W sender   | init script wrapping `window.RTCPeerConnection` with `iceTransportPolicy:'relay'` (verified by probe P3 on the shipped profile; a run reuses a probe less than 24 h old) | `getStats()` nominated `candidate-pair` sampled while live; window event `floe-connection-status` (`direct`, `relay`, `connected`, `offline`); pill textContent `Direct`, `Relay`, `Ready`, `Offline`                                                                                                                                                                                                              | `All Files Sent!`                                                             | senders never report                                                                                                                                                                 | `client/components/P2PTransfer.tsx` (the `floe-connection-status` effect, and `onAllSent`); `client/components/ConnectionStatusBadge.tsx`; `client/hooks/useConnectionType.ts` `useConnectionType` |
 | W receiver | same init script                                                                                                                       | same                                                                                                                                                                                                                                                                                                                                                                                                               | `N file received` or `N files received`; one `a[download]` blob href per file | `localStorage['floe:report-stats']` seeded to the literal string `false` before load; `ctx.route('**/api/stats/report', abort)` counting attempts; `floe:bytes-reported` never fires | `client/components/ReceiverPanel.tsx` (the completion line); `client/hooks/useTransferAnalytics.ts` `readInitialReportStats` and `reportBytes`; `client/e2e/docs-screenshots.mjs` `guardStats`      |
 | C sender   | `--relay-only`, detected at runtime when `floe send --help` lists it (every release since v1.10.6 does; `--no-relay` is the opposite)   | `  Connected (direct)` or `  Connected (relay)` on every connect (every release since v1.10.6, #362; an older CLI prints the bare `  Connected` and no route); the refusal `transfer blocked: relay connections are capped at 2 GB (selected ` on a payload over 2 GiB; optional `PION_LOG_TRACE=ice` stderr line `Set selected candidate pair:` containing the word `relay` (relay legs only, `--pion-trace`) | summary box row `Sent`, exit 0                                                | senders never report                                                                                                                                                                 | `cli/cmd/floe/main.go` (the `--no-relay` / `--relay-only` flags; the route line from `connectedLine`); `cli/cmd/floe/send.go` and `receive.go` (the two `peer.New` call sites); `cli/engine/transfer/relay.go` `ErrRelayOverLimit` and `checkRelayGate`               |
 | C receiver | none                                                                                                                                   | as above                                                                                                                                                                                                                                                                                                                                                                                                           | summary rows `Received`, `Time`, `Saved to`, exit 0                           | argv `--no-report` and env `FLOE_NO_STATS=1` recorded (either suffices at `cli/cmd/floe/receive.go` `runReceive` (the `statsURL` gate))                                                                                         | `cli/engine/transfer/receiver.go` `ReceiveFilesWithOptions` (the summary rows); `cli/cmd/floe/receive.go` (the `--no-report` flag and the `statsURL` gate in `runReceive`)                                                                       |
 | D sender   | `hideIP:true` in `desktop.json` before launch (read once at launch)                                                                    | pill text `Active` then `Direct` or `Relay` (the text, not the dot: while the route is unknown the dot is amber whenever hideIP is on); Wails event `send:route` on the wailsdev lane                                                                                                                                                                                                                              | `Sent 1 item` or `Sent N items`                                               | senders never report                                                                                                                                                                 | `desktop/frontend/src/App.tsx` (`relayTone`, the status badge, the send-done row); `desktop/transfer.go` `relayOpts` and the `send:route` emit in `runSend`                                                            |
 | D receiver | `hideIP:true`                                                                                                                          | pill text; `recv:route` on the wailsdev lane                                                                                                                                                                                                                                                                                                                                                                       | `Saved to <dir>`                                                              | `desktop.json` holds `reportStats:false` and `migrated:true`, hashed before launch, restored byte-identical after                                                                    | `desktop/frontend/src/App.tsx` (the `GetSettings` effect and the receive-done row); `desktop/transfer.go` `receiveByCode` (the `recv:route` emit and the `statsURL` gate)                                                             |
-| L sender   | none                                                                                                                                   | as C                                                                                                                                                                                                                                                                                                                                                                                                               | as C                                                                          | n/a                                                                                                                                                                                  | the WSL2 harness in memory `project_release_1_10_3_and_0_2_6`                                                                                   |
+| L sender   | none                                                                                                                                   | as C                                                                                                                                                                                                                                                                                                                                                                                                               | as C                                                                          | n/a                                                                                                                                                                                  | `scripts/lib/wsl.mjs` `buildWslInvocation` and `WslLeg`                                                                                   |
 
 Which side's evidence counts. Both classifiers OR over the pair
 (`cli/engine/peer/connection.go` `ConnectionType`, through `transfer.SelectedPath`, and
@@ -245,11 +250,11 @@ Which side's evidence counts. Both classifiers OR over the pair
 | ----------- | -------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | W2W         | sender context | both W; the forced side must show `local=relay`                                         | both W read `direct`                                                                                            |
 | W2C         | W              | W                                                                                       | W reads `direct`                                                                                                |
-| W2D         | W              | W, plus the D pill                                                                      | W and D read `direct`                                                                                           |
+| W2D         | W              | W `local=relay`; the D pill must not disagree                                           | W and D read `direct`                                                                                           |
 | C2W         | W (receiver)   | W                                                                                       | W reads `direct`                                                                                                |
 | C2C         | C sender (`--relay-only`) | the CLI route lines read `relay` and agree; NA `no-cli-relay-forcer` when `floe send --help` does not list the flag | direct by construction: L2C both legs `--no-relay`; L2W and L2D as W2\* and D2\* (the W or D side reads direct) |
 | C2D         | D (hideIP)     | D pill                                                                                  | D reads `direct`                                                                                                |
-| D2W         | W (receiver)   | W `local=relay`, plus the D pill                                                        | both read `direct`                                                                                              |
+| D2W         | W (receiver)   | W `local=relay`; the D pill must not disagree                                           | both read `direct`                                                                                              |
 | D2C         | D (hideIP)     | D pill                                                                                  | D reads `direct`                                                                                                |
 | D2D         | n/a            | NA: single instance (`one.floe.desktop` mutex; a second launch forwards argv and exits) | NA                                                                                                              |
 | L2\* (deep) | none           | not offered                                                                             | L2C both legs `--no-relay`; L2W and L2D as W2\* and D2\*                                                        |
@@ -277,7 +282,7 @@ pairs.
 | S-DIR-W2C | W   | C   | DIR  | none              | link  | 12 MiB | on-disk sha256; `All Files Sent!`; C exit 0 with `Received` and `Saved to`; W `direct`; C argv+env proof                     |
 | S-DIR-W2D | W   | D   | DIR  | none              | link  | 64 MiB | on-disk sha256; `All Files Sent!`; D `Saved to`; W `direct` and D pill `Direct`; desktop.json proof                          |
 | S-DIR-C2W | C   | W   | DIR  | none              | link  | 12 MiB | blob sha256; C `Sent` exit 0; W `1 file received`; W `direct`; W stats proof                                                 |
-| S-DIR-C2C | C   | C   | DIR  | both `--no-relay` | code  | 12 MiB | on-disk sha256; both exit 0; `Sent` and `Received`; route `direct [--no-relay both]`; C receiver proof                       |
+| S-DIR-C2C | C   | C   | DIR  | both `--no-relay` | code  | 12 MiB | on-disk sha256; both exit 0; `Sent` and `Received`; route `direct [C,C; --no-relay both]`; C receiver proof                  |
 | S-DIR-C2D | C   | D   | DIR  | none              | code  | 64 MiB | on-disk sha256; C `Sent` exit 0; D `Saved to`; D pill `Direct`; desktop.json proof                                           |
 | S-DIR-D2W | D   | W   | DIR  | none              | link  | 64 MiB | blob sha256; D `Sent 1 item`; W `1 file received`; D pill and W `direct`; W stats proof                                      |
 | S-DIR-D2C | D   | C   | DIR  | none              | code  | 64 MiB | on-disk sha256; D `Sent 1 item`; C exit 0; D pill `Direct`; C proof                                                          |
@@ -294,7 +299,9 @@ pairs.
 
 The route oracles in this column are the sides expected to answer. The
 report's Route column names the observed path and the sides that observed
-it (`direct [W]`, `relay [W local,D]`, `direct [--no-relay both]`). A DIR
+it (`direct [W]`, `relay [W local,D]`, `direct [C,C; --no-relay both]`; a pair
+of CLIs older than v1.10.6, which print no route, reads
+`direct [--no-relay both]`). A DIR
 cell where no side observed the path (the desktop pill never showed
 `Direct`, the browser sampled nothing) still passes when every other oracle
 is met, with the Note `route-unproven (no route oracle answered)`, because
@@ -329,8 +336,8 @@ S-DIR-D2C   desktop sends (argv staging + one Invoke), CLI receives
 S-DIR-C2D   CLI sends, desktop receives (the cell shape that shipped the early race twice)
 ```
 
-The two desktop cells move 64 MiB (the desktop-side DIR size above); the
-other four move 12 MiB.
+The two desktop cells move 64 MiB (the desktop-side DIR size above), the three
+other DIR cells 12 MiB, and `S-REL-W2C` 4 MiB.
 
 A negative P1 probe gives 5 PASS + 1 SKIP `uia-setvalue` and exit 5, which is
 the honest answer. So is 4 PASS + 2 SKIP `present` and exit 5 for a quick
@@ -363,8 +370,8 @@ two desktop cells were never launched.
 
 Same ids with `H-`. Infra is `floe-run start --client --request-links`, with
 `--relaxed` when the run has it (server `http://localhost:3001`, web
-`http://localhost:3000`; under `--relaxed` the limiters are relaxed and the
-pacing ledger disabled). A stack that is already up is reused as it was
+`http://localhost:3000`; under `--relaxed` the server's limits and the pacing
+ledger's are raised, and the ledger still counts). A stack that is already up is reused as it was
 started, so one without `--request-links` serves no `request-1`. Binaries: CLI from `go build` with
 `-X main.version=head-<sha7>`; desktop through `--desktop wailsdev` (the real
 app served at `http://localhost:34115`, driven by Playwright, route from the
@@ -383,7 +390,7 @@ records `local HEAD <sha>`.
 | link or code visible          | C 30 s, W 20 s, D 30 s      | same                       | the e2e waits 10 s for the `code` element and 60 s for the CLI link; the desktop needs launch time                           |
 | peer connected                | 45 s (D 60 s)               | 60 s (D 75 s)              | CLI `signalWaitTimeout` 30 s + `connectTimeout` 30 s (`cli/engine/peer/connection.go` `signalWaitTimeout` + `connectTimeout`); a TURN allocation adds seconds |
 | first bytes after connect     | 30 s                        | 30 s                       | the receiver's own idle timeout is 30 s (`receiver.go` `receiveIdleTimeout`); the product error arrives first and becomes the signature        |
-| complete                      | `max(60 s, size / 10 MB/s)` | `max(90 s, size / 1 MB/s)` | measured 38 MB/s on the 500 MiB loopback cell, 1.5 to 2.6 MB/s relayed                                                       |
+| complete                      | `max(60 s, size / 10 MB/s)` | `max(90 s, size / 1 MB/s)` | measured 38 MB/s on the 500 MiB loopback cell, 1.5 to 2.6 MB/s relayed; a cell that must refuse (the relay cap and the forced mismatches) gets 30 s, and no cell more than 20 min                                                       |
 | process exit after completion | 15 s                        | 15 s                       | receiver 5 s grace (`receiver.go` `ReceiveFilesWithOptions` (the teardown grace)) plus the summary                                                                  |
 | route (after connect)         | 15 s                        | 15 s                       | a side with no oracle runs the budget out; both sides wait in parallel                                                       |
 | verify, teardown              | `max(120 s, size / 50 MB/s)`, then 30 s (60 s with a desktop side) | same | hashing the outputs, then stopping both legs (a desktop stop can take 41 s before its config restore); outside the cell hard cap |
@@ -398,7 +405,7 @@ records `local HEAD <sha>`.
 | C sender         | done          | box rows `Sent` (`<n> files (<size>)`), `Verified   SHA-256 matched` (v1.11.0 on, only when the receiver reported every file matched) and `Time`; exit 0                                                                                                                                                                                 | `cli/engine/transfer/sender.go` `SendFilesWithOptions` (the summary rows)                     |
 | C receiver       | connect       | `  Connecting to sender...`, `  Connected (direct)` or `  Connected (relay)` (the bare `  Connected` as for the sender), optional `  Peer version: <ver>`                                                                                | `cli/cmd/floe/receive.go` `runReceive`; `cli/engine/transfer/receiver.go` `ReceiveFilesWithOptions`                        |
 | C receiver       | done          | rows `Received`, `Verified   SHA-256 matched` (v1.11.0 on, only when every file matched), `Time`, `Saved to <abs dir>`; optional `  Saved as <name>`; exit 0                                                                                                                                                       | `cli/engine/transfer/receiver.go` `ReceiveFilesWithOptions` (the summary rows)                                   |
-| C any            | error         | stderr `Error: <msg>`, exit 1; Ctrl+C prints `  Canceled.` and exits 130                                                                                                                                                                  | cobra default; `cli/cmd/floe/main.go` `main`                            |
+| C any            | error         | stderr `Error: <msg>`, exit 1; an outcome (a failed link key check, an incomplete link, a link for another server, a request link given to `floe receive`, a link typed as a path or a command) prints its sentence alone after two spaces, with no `Error: `, exit 1; Ctrl+C prints `  Canceled.` and exits 130 (`floe send --to` prints `  Canceled. Nothing was sent.` before anything has gone)                                                                                                                                                                  | `cli/cmd/floe/main.go` `execute`; `cli/cmd/floe/interrupt.go` `interruptLine`                            |
 | W sender         | link          | `code` element containing `#room=` or `&room=`; button `/create secure link/i`                                                                                                                                                                        | `client/e2e/helpers.ts` `browserSenderSetup`                              |
 | W sender         | status        | `Waiting for peer`, `Peer joined. Starting transfer`, `All Files Sent!`                                                                                                                                                                   | `client/components/P2PTransfer.tsx` (the `setStatus` calls)                               |
 | W receiver       | joined        | `Secure room joined`, `Waiting for the sender to start`, or `The sender is not connected` on a link nobody holds                                                                                                                                                                                 | `client/components/ReceiverPanel.tsx` (the handshake checklist)                                 |

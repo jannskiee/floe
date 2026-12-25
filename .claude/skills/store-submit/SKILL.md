@@ -53,7 +53,7 @@ the survey. So when a click seems to have done nothing, take a screenshot
 before clicking again, and before any second Submit click always. A `zoom`
 can time out once while the SPA is busy; retry it.
 
-Run both scripts from the repo root, in the PowerShell tool or the Bash
+Run the scripts from the repo root, in the PowerShell tool or the Bash
 tool. The examples use forward slashes, which both shells and Node accept;
 a backslash path survives only PowerShell.
 
@@ -65,7 +65,7 @@ USER signs in (never type into a sign-in form), and one session drives the
 browser at a time (never hand a subagent the browser tools while a draft is
 open; every Save lands on the page that carries Submit).
 
-Green from both scripts is a gate, not proof: they cannot see whether Partner
+Green from the scripts is a gate, not proof: they cannot see whether Partner
 Center saved what you typed, whether the package the Store signs is the one
 you verified, or whether certification will pass. The read-backs and the
 certification email are the proof.
@@ -123,8 +123,8 @@ canceled later, holds zero artifacts); refuses an expired artifact (exit 4; rete
 from the run's start, 2026-11-25 for 0.2.8); downloads with
 `gh run download`; reads `AppxManifest.xml` out of the package with its own
 Zip64 reader (makeappx writes Zip64 with data descriptors, so a reader that
-trusts local headers extracts nothing); checks every entry's crc32 (a
-flipped byte anywhere fails it); asserts Identity Name, Publisher, Version
+trusts local headers extracts nothing); checks every entry's crc32 (a flipped
+byte in any entry's data fails it); asserts Identity Name, Publisher, Version
 and ProcessorArchitecture against the template and the tag; prints size,
 sha256, absolute path and a READY block. Exit codes: 0 ready, 1
 findings, 2 usage, 3 no successful run or artifact, 4 expired, 5 gh failure.
@@ -207,7 +207,7 @@ after `/submissions/`. From then on `navigate` to the section URLs
 directly; a row click that changes nothing is the SPA no-op from
 2026-08-02.
 
-## 4. Packages: upload, wait, confirm the swap, Save (40 to 80 s across recorded runs)
+## 4. Packages: upload, wait, confirm the swap, Save (40 to 85 s across recorded runs)
 
 - Open Packages (`.../submissions/<id>/packages`). The page lists the
   carried-over package (name, version, architecture, device family); its
@@ -312,11 +312,13 @@ this record: stop and ask, and keep the live text in a file under the
 scratchpad. The new text and the new images come from the user, and this
 skill never drafts a listing description on its own authority. The user
 approves them before anything is pasted, so what is pasted is what was
-reviewed. They go into that folder, with the manifest rows and a new row in
-the reference's history table, in the pull request that records the
-submission, not the one that prepares the release: the row needs the
-submission number the draft card gave (step 3), and
-`scripts/listing.test.mjs` fails without it (#601 did this for
+reviewed. They go into that folder, with the manifest rows, a new row in the
+reference's history table, the caption list under that table when a caption
+changed, and the values `scripts/listing.test.mjs` spells out (the
+description's length and djb2, and the submission's number and date). All of
+it goes in the pull request that records the submission, not the one that
+prepares the release: the row needs the submission number the draft card gave
+(step 3), and the test fails until everything agrees (#601 did this for
 desktop-v0.3.1). After the Save, read each field back once more and compare
 it with the new manifest.
 
@@ -328,9 +330,15 @@ it with the new manifest.
   and `blur`, dispatched as composed events. "Add more" adds the next
   input, and it took a JS `.click()` on its `he-button`. Submission 15
   saved 11 features.
-- Screenshots: `file_upload` on the add tile's file input, repeated for
-  each image; the tile keeps the same ref after each upload. Remove an old
-  screenshot with the trash icon on its tile, by coordinates. A caption
+- Screenshots: to replace the set one for one, `file_upload` each image on the
+  file input of the tile it replaces
+  (`input[type=file][name="image-upload-input"]`, in tile order). The tile
+  keeps its caption and its place, so there is no trash click and no caption
+  modal (Submissions 16 and 18; `references/partner-center.md` says how to
+  check it). To change how many there are, `file_upload` on the add tile's file
+  input, repeated for each image; the tile keeps the same ref after each
+  upload. Remove an old screenshot with the trash icon on its tile, by
+  coordinates. A caption
   goes through "Add image caption": a modal with a textarea, typed with
   `computer` (`type`), then OK. Submission 15 removed the two old
   screenshots and uploaded four at 1366x768, each with a caption.
@@ -525,9 +533,9 @@ rehearsal. Not a release. Delete this draft.`), so the read-back is
   values you read before the rehearsal. Do not save anything there.
 - Every label, URL or selector that differs from the reference is corrected
   there with the date, in the same PR as the rehearsal report. The draft
-  consumed a submission number (11 on 2026-08-28). Whether a later Start
-  update reused it was never written down; the count had reached 15 by
-  2026-10-09.
+  takes a submission number, and deleting the draft frees it: the draft of
+  2026-08-28 was Submission 11, and so was the next real update (package
+  1.2.9.0, 2026-09-04).
 
 ## Done means
 
