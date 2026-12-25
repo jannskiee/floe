@@ -391,13 +391,14 @@ names it, and skips when it is unset.
 Tests follow the same rules, plus these conventions:
 
 - A Go test that holds a real timer for long is opt-in through
-  `FLOE_LONG_TESTS`, read only in its `_test.go` file: today the 10 minute
-  decision window in `cli/engine/transfer` and three 15 s waits for the link
-  key's proof. Two do otherwise. The 2 minute TURN refresh test in
-  `cli/cmd/floe` has a variable of its own, `FLOE_TEST_TURN_REFRESH`, and
-  `TestLoopbackOffererHoldsAckLong` in `cli/engine/peer` holds 75 s on every
-  run. CI and the local gates run `go test ./...` without `-short`, and a
-  package's default timeout is 10 minutes.
+  `FLOE_LONG_TESTS`, read only in its `_test.go` file: today the decision
+  window of 9 min 45 s in `cli/engine/transfer` and three 15 s waits for the
+  link key's proof. Three do otherwise. The 2 minute TURN refresh test in
+  `cli/cmd/floe` has a variable of its own, `FLOE_TEST_TURN_REFRESH`.
+  `TestManualIdleHold` in `cli/engine/peer` holds the same window and needs
+  the `manual` build tag, and `TestLoopbackOffererHoldsAckLong` beside it
+  holds 75 s on every run. CI and the local gates run `go test ./...` without
+  `-short`, and a package's default timeout is 10 minutes.
 - Test files are named by the concern they exercise, and the Go and
   TypeScript halves mirror each other: `hash_test.go` is the receiver's side
   of the per-file digest and `senderhash_test.go` the sender's, and
