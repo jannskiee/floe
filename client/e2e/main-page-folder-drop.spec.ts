@@ -69,6 +69,8 @@ test('a folder dropped on the Send page arrives with its structure', async ({ pa
 
     await expect(page.getByText('photos/a.txt', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('photos/day1/b.txt', { exact: true }).first()).toBeVisible();
+    // The row itself says the folder, not only its tooltip.
+    await expect(page.getByText('photos/day1/b.txt', { exact: true })).toHaveCount(2);
     await page.locator('button', { hasText: 'Create secure link (2 files)' }).click();
     const linkEl = page.locator('code').filter({ hasText: SHARE_LINK_TEXT });
     await expect(linkEl).toBeVisible({ timeout: 10_000 });
