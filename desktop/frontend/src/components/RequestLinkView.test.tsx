@@ -1665,3 +1665,66 @@ describe('the Receiving bar under reduced motion', () => {
         expect(spinner.getAttribute('class')).not.toMatch(/motion-/);
     });
 });
+
+// A link can wait 7 days with nobody at the PC, and an ended one stays until the
+// owner comes back. The clock starts at 11:53:20 PM: off the full minutes, so
+// that a check every five or ten minutes comes too late here.
+describe('the times on a link left open past midnight', () => {
+    const MIN = 60_000;
+    const missed = snap({
+        state: 'waiting',
+        missedAt: new Date(2026, 8, 14, 15, 42).getTime(),
+        expiresAt: new Date(2026, 8, 15, 14, 5).getTime(),
+    });
+    const ended = snap({state: 'ended', code: 'expired', expiresAt: new Date(2026, 8, 14, 21, 0).getTime()});
+    beforeEach(() => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']});
+        vi.setSystemTime(new Date(2026, 8, 14, 23, 53, 20));
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('a missed request gets its date, and a link that ends on the new day ends today', () => {
+        const {rerender} = render(<RequestLinkView {...at('ready')}/>); // a link is made from the form
+        rerender(<RequestLinkView {...at('waiting', {snap: missed})}/>);
+        act(() => { vi.advanceTimersByTime(6 * MIN + 39_000); }); // 11:59:59 PM
+        expect(screen.getByText('Missed a request at 3:42 PM')).toBeTruthy();
+        expect(screen.getByText('Ends Sep 15, 2:05 PM')).toBeTruthy();
+        act(() => { vi.advanceTimersByTime(MIN + 1000); }); // 12:01 AM
+        expect(screen.getByText('Missed a request at Sep 14, 3:42 PM')).toBeTruthy();
+        expect(screen.getByText('Ends today, 2:05 PM')).toBeTruthy();
+    });
+
+    it('a link that ended gets its date', () => {
+        render(<RequestLinkView {...at('ended', {snap: ended})}/>);
+        act(() => { vi.advanceTimersByTime(6 * MIN + 39_000); }); // 11:59:59 PM
+        expect(screen.getByText('Link ended at 9:00 PM')).toBeTruthy();
+        act(() => { vi.advanceTimersByTime(MIN + 1000); }); // 12:01 AM
+        expect(screen.getByText('Link ended at Sep 14, 9:00 PM')).toBeTruthy();
+    });
+
+    it('a clock that jumps ahead, as after a sleep, shows within a minute', () => {
+        render(<RequestLinkView {...at('ended', {snap: ended})}/>);
+        vi.setSystemTime(new Date(2026, 11, 14, 8, 0)); // a Monday and a 14th again: the whole date has to count
+        act(() => { vi.advanceTimersByTime(MIN); });
+        expect(screen.getByText('Link ended at Sep 14, 9:00 PM')).toBeTruthy();
+    });
+
+    it.each([['waiting', 'Close link'], ['deciding', 'Accept']] as const)('midnight moves nothing while %s: keyboard focus stays on %s', (phase, name) => {
+        render(<RequestLinkView {...at(phase)}/>);
+        const button = screen.getByRole('button', {name});
+        act(() => button.focus());
+        act(() => { vi.advanceTimersByTime(8 * MIN); });
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('leaves no timer behind', () => {
+        for (const [phase, s] of [['waiting', missed], ['ended', ended]] as const) {
+            const {rerender, unmount} = render(<RequestLinkView {...at(phase, {snap: s})}/>);
+            rerender(<RequestLinkView {...at('ready')}/>); // back to the form
+            unmount();
+            expect(vi.getTimerCount(), phase).toBe(0);
+        }
+    });
+});

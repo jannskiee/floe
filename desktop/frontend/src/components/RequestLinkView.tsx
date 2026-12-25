@@ -30,6 +30,7 @@ import {
 import {fmtEta, fmtSpeed, type Prog} from '../progress';
 import {shortDropFolder, shortPath} from '../paths';
 import {useCopied} from '../copied';
+import {useToday} from '../today';
 import {VerifiedMark} from './TransferBits';
 
 /** The link block and the activity slot below it: the phases in which a link
@@ -126,6 +127,7 @@ export interface RequestLinkViewProps {
 
 export default function RequestLinkView(props: RequestLinkViewProps) {
     const {phase, snap} = props;
+    useToday();
     if (phase === 'ready' || phase === 'making' || phase === 'error') return <ReadyForm {...props}/>;
     if (LINK_PHASES.has(phase)) {
         return (
