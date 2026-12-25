@@ -87,7 +87,7 @@ Prefer to run the relay yourself? Leave the Cloudflare variables unset and confi
     pkey=/etc/coturn/certs/privkey.pem
     ```
 
-    The container runs as the unprivileged user `nobody`, which has to be able to read both files. A `privkey.pem` copied from certbot is readable by root only, so give the copies to that user with `sudo chown 65534:65534 coturn/certs/*.pem`. With a key it cannot read, coturn starts without TLS, and the one sign is a `cannot find private key file` line in `docker compose logs coturn`.
+    The container runs as the unprivileged user `nobody`, which has to be able to read both files. A `privkey.pem` copied from certbot is readable by root only, so give the copies to that user with `sudo chown 65534:65534 coturn/certs/*.pem`. With a key it cannot read, coturn starts without TLS, and `docker compose logs coturn` shows a `cannot find private key file` line.
 
     The certificate mount is shipped commented out too. Uncomment it in `docker-compose.yml` so those paths exist inside the container:
 
@@ -97,7 +97,7 @@ Prefer to run the relay yourself? Leave the Cloudflare variables unset and confi
       - ./coturn/certs:/etc/coturn/certs:ro
     ```
 
-    If you started from the `curl` quickstart rather than a clone, that means editing your downloaded `docker-compose.yml`. No certificate? Leave both lines commented out, skip the mount, and set `TURN_TLS=off` in the next step. The relay then works over UDP only, so a device on a network that blocks UDP cannot use it. Skip this step without it and the signaling server still advertises a `turns:` URL, pointing at a port that cannot complete a TLS handshake.
+    If you started from the `curl` quickstart rather than a clone, that means editing your downloaded `docker-compose.yml`. No certificate? Leave both lines commented out, skip the mount, and set `TURN_TLS=off` in the next step. The relay then works over UDP only, so a device on a network that blocks UDP cannot use it. If you skip this step and leave `TURN_TLS` out, the signaling server still advertises a `turns:` URL, pointing at a port that cannot complete a TLS handshake.
   </Step>
   <Step title="Match the server environment">
     In `.env`:

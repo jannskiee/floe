@@ -192,9 +192,10 @@ the relay details, the byte-count report, and the update check and download. The
 travel over the [WebRTC](/glossary#webrtc) connection between the two devices, which does not go
 through such a proxy.
 
-Only these variables count. `floe` does not read a proxy set in the Windows or macOS network settings,
-which a browser uses, so on such a network the web app can open while `floe` ends with
-`failed to connect to signaling server`. Set the variable in the terminal first, for example
+Only these variables count, in capitals or in lowercase letters. `floe` does not read a proxy set in the
+Windows or macOS network settings, which a browser uses. On such a network the web app can open while
+`floe` ends with `failed to connect to signaling server`, or with `could not reach signaling server` when
+it looks up a code. Set the variable in the terminal first, for example
 `$env:HTTPS_PROXY = "http://proxy.example.com:8080"` in PowerShell.
 
 `floe` turns off some log lines of Pion, the WebRTC library inside it: lines that are only noise,

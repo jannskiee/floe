@@ -78,11 +78,11 @@ one-domain [reverse proxy](/glossary#reverse-proxy) setup ([Run behind one domai
   about a broken relay key before the last good copy runs out. Every server from 1.12.5 on
   sends the field; an older one has no `relay` field, so a monitor that checks for it fails there.
 
-  Neither name proves that the relay works. The server asks Cloudflare only when a client asks for
-  credentials, so right after a start `"cloudflare"` says nothing about the key. To test a new key,
-  call `GET /api/turn-credentials` once and read `/health` again: with a wrong key it then reads
-  `"coturn"` or `"stun"`. `"coturn"` says only that `TURN_SECRET` and `TURN_DOMAIN` are set, because
-  the server never contacts coturn.
+  Neither `"cloudflare"` nor `"coturn"` proves that the relay works. The server asks Cloudflare only
+  when a client asks for credentials, so right after a start `"cloudflare"` says nothing about the key.
+  To test a new key, call `GET /api/turn-credentials` once and read `/health` again: with a wrong key it
+  then reads `"coturn"` or `"stun"`. `"coturn"` says only that `TURN_SECRET` and `TURN_DOMAIN` are set,
+  because the server never contacts coturn.
 </ResponseField>
 
 Neither endpoint is rate limited, but both pass the same origin check as every other route (see

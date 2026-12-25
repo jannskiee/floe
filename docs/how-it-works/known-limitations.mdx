@@ -348,10 +348,10 @@ disk. `sha256sum` on Linux,
 
 ### File dates and permissions do not travel {#file-dates-and-permissions-do-not-travel}
 
-Floe sends a file's name, its place in a folder, its size and its contents, and nothing else about
-it. A received file has the time it was saved, not the original's date. In a browser's **Download
-ZIP**, every file has the time the archive was made. On macOS and Linux, a received script or program
-has lost its executable permission.
+Floe sends a file's name, its place in a folder, its size, its contents and their SHA-256, and
+nothing else about it. A received file has the time it was saved, not the original's date. In a
+browser's **Download ZIP**, every file has the time the archive was made. On macOS and Linux, a
+received script or program has lost its executable permission.
 
 **What you can do:** put the files in an archive, such as a `.tar`, before you send them when their
 dates or permissions matter. To run a received script, use `chmod +x <file>` first.

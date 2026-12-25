@@ -179,8 +179,9 @@ You never need the same version as the person on the other end of a transfer. Se
 `desktop-vX.Y.Z` version numbers, separate from the `vX.Y.Z` tags that release the CLI and the server, and
 the two lines never need to match. A feature still needs a release that has it:
 [request links](/desktop/request-links) need Floe Desktop 0.3.0 or later, and a
-[link key](/glossary#link-key) is made and checked by Floe Desktop 1.1 and later. If you run your own server, its
-web image has to be 1.12.0 or later to read such a link: see
+[link key](/glossary#link-key) is made and checked by Floe Desktop 1.1 and later. If you run your own server, keep
+its web image at 1.12.0 or later. An older one cannot open a [request link](/glossary#request-link) that holds a
+link key, and does not check the one on a [share link](/glossary#share-link). See
 [Keep the client and server on one version](/self-hosting/request-links#matching-versions).
 
 ## Uninstall
@@ -210,8 +211,8 @@ left off:
 - Your transfer history and save folders, in `%APPDATA%\floe\webview`.
 - The update check's once-a-day cache, in `%APPDATA%\floe\desktop-update-check.json`. Only the builds from
   GitHub write it.
-- If Floe was closed during a request-link drop and has not started since, that drop's record, in
-  `%APPDATA%\floe\quit-drop.json`.
+- If Floe was closed during a request-link drop that had saved a file, and has not started since, that drop's
+  record, in `%APPDATA%\floe\quit-drop.json`.
 
 To remove those as well, paste `%APPDATA%\floe` into File Explorer's address bar and delete what you find.
 The `floe` CLI keeps its own files in that same folder, so only delete the whole folder if you are removing
@@ -233,9 +234,10 @@ The builds from GitHub leave a few more things that are not in `%APPDATA%\floe`:
 
 ## Run alongside the CLI
 
-The desktop app and the `floe` CLI share the `%APPDATA%\floe` folder, and both talk to the same signaling
-server by default, so a transfer started in one can be received by the other. Point either at a different
-server and they still interoperate as long as both use the same one. See [Settings](/desktop/settings#server).
+The desktop app and the `floe` CLI share the `%APPDATA%\floe` folder, unless Windows gave the Microsoft Store build
+a [private copy](#uninstall) of it. Both talk to the same signaling server by default, so a transfer started in one
+can be received by the other. Point either at a different server and they still interoperate as long as both use the
+same one. See [Settings](/desktop/settings#server).
 
 ## If something goes wrong
 

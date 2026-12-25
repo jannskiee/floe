@@ -142,10 +142,10 @@ matches a key whatever its letter case, so `FileName` counts as `fileName`. The 
 exact keys. A `metadata` frame whose keys differ from the real ones only in case is accepted by a Go
 receiver and refused by a browser, and the parity table below records that.
 
-The second is a whole number written as `1.0`. The browser takes it as 1. The Go engine takes it for a
-size only: a `metadata` with such an `index` or `total` is refused, and an `ack` with such an `offset`
-is ignored. Floe's own peers always write the keys exactly as listed below, and whole numbers with no
-decimal point.
+The second is a whole number written as `1.0`. The browser takes it as 1. The Go engine takes it for
+a size, and for the counts `verified` and `saved`. It refuses a `metadata` with such an `index` or
+`total`, and ignores an `ack` with such an `offset`. Floe's own peers always write the keys exactly
+as listed below, and whole numbers with no decimal point.
 
 Both implementations are held to one table of literal frames, each with the decision the Go engine
 makes and the decision the browser makes. `cli/engine/transfer/parity_test.go` and
@@ -578,8 +578,8 @@ the code. A peer that speaks only version 1 misses it and prints its own update 
 Two released peers can miss each other's ranges this way. `floe send --link-only` from `floe` 1.12
 or later sends this frame to a receiver that shows no proof. A `floe receive` from 1.10.8 to 1.11.7
 then prints `Cannot transfer: your floe is too old for this peer.` and the update remedy. One from
-1.8.0 to 1.10.7 prints a line that starts `connection closed before any file arrived`, and an older
-one prints nothing.
+1.8.0 to 1.10.7 prints a line that starts `connection closed before any file arrived`, and one from
+1.7.2 to 1.7.6 prints nothing. An older `floe` cannot read the link at all.
 
 A receiver would answer a `metadata` in the same way, in place of the ack. No released sender gives it
 cause, since every release still accepts version 1. A Floe Desktop 1.0.4 receiver that was offered a

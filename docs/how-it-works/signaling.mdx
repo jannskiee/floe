@@ -80,8 +80,9 @@ carrier's network makes that impossible, the connection runs through an encrypte
 - Connect the byte total to you. It is one number with no per-user or per-transfer rows behind it.
 
 A request link is the one room that outlives its connections. The server holds it for the Floe
-Desktop that made it until it ends, or until that Floe Desktop has been gone for about 10 minutes. For
-24 hours afterward it remembers that the link was used or ended.
+Desktop that made it until it ends, or until that Floe Desktop has been gone for about 10 minutes. It
+then remembers only that the link was used or ended, until 24 hours after it was closed or, when nobody
+closed it, after its end time.
 What it keeps, and for how long, is listed under
 [Security and privacy](/security-privacy#what-it-holds).
 

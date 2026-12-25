@@ -246,9 +246,9 @@ files through Floe because WebRTC is missing or turned off. Use a current versio
 Firefox or Safari." A request link's page shows a card that reads "This browser cannot send through
 Floe" instead.
 
-[WebRTC](/glossary#webrtc) is the browser feature that connects the two devices. Tor Browser and
-Mullvad Browser come without it, and Firefox has a setting that turns it off. The page you receive on
-does not join the transfer, so the link still works in another browser.
+[WebRTC](/glossary#webrtc) is the browser feature that connects the two devices. Tor Browser comes
+without it, and Firefox has a setting that turns it off. The page you receive on does not join the
+transfer, so the link still works in another browser.
 
 Open the link, or Floe, in a current version of one of the browsers the page names.
 
@@ -778,7 +778,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`Warning: could not generate short code`](#warning-could-not-generate-short-code), from `floe send` | The server gave no room code. | Share the link instead. |
 | [`--relay-only needs a TURN relay`](#relay-only-needs-a-turn-relay) | The server offers no relay. | Drop the flag, or add a relay to the server. |
 | [`--iface matches no network interface`](/cli/flags#global-flags) | No network interface on this computer has a name you gave. | Check the name, or drop the flag. |
-| [`--server (or FLOE_SERVER) needs a full address`](/cli/flags#global-flags) | The server address has no `https://` or `http://` in front, or no hostname. In `floe` 1.12.12 and earlier, the command ends on `failed to connect to signaling server` instead. | Give the full address, such as `https://floe.example.com`. |
+| [`--server (or FLOE_SERVER) needs a full address`](/cli/flags#global-flags) | The server address has no `https://` or `http://` in front, or no hostname. In `floe` 1.12.12 and earlier, `floe send` ends on `failed to connect to signaling server` instead, and `floe receive` with a code on `could not reach signaling server`. | Give the full address, such as `https://floe.example.com`. |
 | [`timed out waiting for the peer's offer`](#timed-out-waiting-for-the-peers-offer) or its twin | The other side sent nothing for 30 seconds. | Ask them to bring Floe to the front. |
 | [`timed out establishing a connection`](#timed-out-establishing-a-connection) | No network path worked within 30 seconds. | Allow the relay on both sides. |
 | [`the other side left before the connection was established`](#the-other-side-left-before-the-connection-was-established) | The other person left while connecting. | Run it again when they are ready. |
@@ -799,7 +799,7 @@ two-space indent, with no prefix. `Ctrl+C` prints `Canceled.` and exits with sta
 | [`timed out waiting for delivery confirmation from peer`](#timed-out-waiting-for-delivery-confirmation-from-peer), from `floe send` | The receiver went quiet after the last file. | Ask what arrived. |
 | [`the connection closed before the receiver confirmed delivery`](#the-connection-closed-before-the-receiver-confirmed-delivery), from `floe send` | The receiving app did not say every file was saved. | Ask what arrived. |
 | [`the file shrank while it was being sent`](#the-file-shrank-or-grew-while-it-was-being-sent), or `grew`, from `floe send` | A file changed on disk while it was read. | Send it again once it stops changing. |
-| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path does not exist or cannot be opened, is a link to a folder, or is a pipe, socket or device. In `floe` 1.12.12 and earlier, a file that cannot be opened fails only after the receiver joins. | Check the path. |
+| [`cannot read` or `cannot send` and a path](#cannot-read-a-path), from `floe send` | A path is missing, cannot be opened, or is a pipe, socket or device, or a folder holds a link to another folder. In `floe` 1.12.12 and earlier, a file that cannot be opened fails only after the receiver joins. | Check the path. |
 | [`receive stopped: a file's path is too deep or too long`](#receive-stopped-path-too-deep-or-too-long), from `floe receive` | A path in the transfer is too deep or long to save. | Ask the sender to zip it first. |
 | [`receive stopped: a file is larger than the save drive can hold`](#receive-stopped-file-larger-than-save-drive), from `floe receive` | A file is 4 GB or larger, and the save drive is FAT or FAT32. | Choose a folder on a drive that is not FAT or FAT32 with `-o`. |
 | [`rejected the sender's file description`](#rejected-the-senders-file-description) and similar lines, from `floe receive` | The sending app sent something that cannot be right. | Ask the sender to send again or update Floe. |
@@ -958,9 +958,10 @@ signaling server.
 
 ### `this code or link is no longer active; ask the sender for a new one` {#this-code-is-no-longer-active-ask-for-a-new-one}
 
-From `floe receive`, and from Floe Desktop with the same words after `Error: `. `floe` 1.11.0 and
-earlier, and Floe Desktop 0.3.0 and earlier, word it
-`this code is no longer active; ask for a new one`.
+From `floe receive`, and from Floe Desktop with the same words after `Error: `. `floe` 1.10.0 to
+1.11.0, and Floe Desktop 0.3.0 and earlier, word it
+`this code is no longer active; ask for a new one`. `floe` 1.9.1 and earlier print
+`expected receiver role, got "sender" (are you using the right code?)`.
 
 The room you joined was empty, so nobody is sharing on it: the sender finished, quit, or dropped.
 In practice this comes from a pasted link. A link never runs out by time, but it works only while
@@ -1011,7 +1012,7 @@ From `floe`, before it does anything. The command is missing a word, or has one 
 |---|---|---|
 | `Error: unknown command "olive-tiger-castle" for "floe"`, then `Run 'floe --help' for usage.` | The word `receive` was left out. | Run `floe receive olive-tiger-castle`. |
 | `That looks like a link to receive from. To receive, use: floe receive <link>` | A room link was typed without `receive`. In `floe` 1.12 and later, `floe send` prints it too, for a room link given where a file goes. | Run `floe receive` with the link in quotes. |
-| `Error: accepts 1 arg(s), received 3` | `floe receive` got three words, usually a code typed with spaces. A link with no quotes and a space ahead of its `&`, or with a space and no `&`, reads `received 2`. | Type the code with hyphens between the words, or copy the link again and put it in quotes. |
+| `Error: accepts 1 arg(s), received 3` | `floe receive` got three words, usually a code typed with spaces. A link with no quotes and a space inside it can read `received 2`. | Type the code with hyphens between the words, or copy the link again and put it in quotes. |
 | `Error: requires at least 1 arg(s), only received 0` | `floe send` was given nothing to send. | Name the files or folders to send. |
 | `Error: if any flags in the group [relay-only no-relay] are set none of the others can be; [no-relay relay-only] were all set` | `--relay-only` and `--no-relay` were both given. | Keep one of the two. |
 | `Error: if any flags in the group [to link-only] are set none of the others can be; [link-only to] were all set` | In `floe` 1.12 and later, `--link-only` and `--to` were both given. | Keep one of the two. |
@@ -1076,7 +1077,7 @@ Run the command again. If it repeats, check the server, or ask whoever runs it.
 From `floe send` or `floe receive`, as a warning before the transfer carries on. `floe` could not
 get the server's relay details, so it tries a direct connection only, through public
 [STUN](/glossary#stun) servers. On a network that blocks direct paths the transfer will then fail.
-Three warnings end `Using STUN only.`:
+These warnings end `Using STUN only.`:
 
 | Warning | What it means | What to do |
 |---|---|---|
@@ -1393,9 +1394,9 @@ before it have arrived, and the code and link no longer work. `floe send` ends w
 `Error: transfer failed: error sending notes.txt: open` with the file's full path and the reason.
 Later versions end this way only when a file becomes unreadable after that first check.
 
-A path that is moved or deleted while the send waits for a receiver ends it with the `cannot read`
-line at that later moment too. See [`The sender stopped.`](#the-sender-stopped) for what the receiver
-sees.
+A path you named that is moved or deleted while the send waits for a receiver ends it with the
+`cannot read` line at that later moment too. A file deleted from inside a folder by then is left out
+without a message. See [`The sender stopped.`](#the-sender-stopped) for what the receiver sees.
 
 ### `receive stopped: a file's path is too deep or too long to save in this folder` {#receive-stopped-path-too-deep-or-too-long}
 
@@ -1457,8 +1458,9 @@ another reason, such as a folder you cannot write to or a drive that was unplugg
 before it are kept.
 
 In `floe` 1.12.12 and earlier, the second wording also appears when a folder arrives and the save
-folder already holds a file with that folder's name. Move or rename that file, or choose another
-folder with `-o`. Later versions save the folder under a number instead, such as `notes (1)`.
+folder already holds a file with that folder's name. Before `floe` 1.11.0, that stop reads
+`cannot create directory` instead. Move or rename that file, or choose another folder with `-o`.
+Newer versions save the folder under a number, such as `notes (1)`.
 
 Free some space, or choose another folder with `-o`, then ask the sender to send again.
 
@@ -1662,7 +1664,8 @@ Wait a minute, check the code with the sender, and try again.
 ### "That link is incomplete" {#that-link-is-incomplete}
 
 On the **Receive** tab. The link you pasted names a room id that is not complete, or, in Floe Desktop 1.1
-and later, a [link key](/glossary#link-key) that is not, usually because the end of the link was cut off when it was copied.
+and later, a [link key](/glossary#link-key) that is not. Usually the end of the link was cut off when it
+was copied.
 
 Copy the whole link again and paste it.
 

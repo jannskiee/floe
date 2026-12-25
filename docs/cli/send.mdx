@@ -194,7 +194,8 @@ too: see
 
 Floe lists the folder again when the receiver connects. A file you add while `floe send` waits goes
 too, one you delete is left out without a message, and the `Sending` line keeps the first count.
-Leave the folder as it is until the transfer has started.
+Leave the folder as it is until the send has finished: a file that is moved or deleted before its
+turn, or that grows or shrinks while it is read, stops the send.
 
 ```bash Terminal
 floe send ./documents
@@ -243,7 +244,8 @@ and a socket or a pipe inside a folder stops or hangs the send.
 
 The receiver checks where each file would go before saving it. It refuses a file nested more than
 32 levels deep, a path too long for it to save, or a file too large for its drive.
-`floe receive` 1.11.0 or later and Floe Desktop 0.3.0 or later make these checks. `floe send` then
+`floe receive` 1.11.0 or later and Floe Desktop 0.3.0 or later make these checks. On macOS and Linux,
+`floe receive` checks the drive only from 1.12.8 on. `floe send` then
 stops with one line, such as
 `Error: A file name or folder path is too long for their computer. Shorten it or zip it first.`, and exits
 with status 1. Files the recipient saved before that one stay there. See
@@ -374,9 +376,8 @@ Neither line has `Error:` in front, and both end the send with status 1.
 
 A receiver too old to prove the link is told to update. `floe receive` from 1.10.8 to 1.11.7 prints
 `Cannot transfer: your floe is too old for this peer.` and ``Run `floe update` to upgrade.`` From 1.8.0
-to 1.10.7 it prints
-`connection closed before any file arrived (the sender canceled, or the transfer was blocked)`, and
-from 1.7.2 to 1.7.6 it ends with no message.
+to 1.10.7 it prints a line that starts `connection closed before any file arrived`, and from 1.7.2 to
+1.7.6 it ends with no message.
 
 `--link-only` and `--to` cannot be used together, and `floe` stops before any network call with
 `Error: if any flags in the group [to link-only] are set none of the others can be; [link-only to] were all set`.
@@ -483,8 +484,9 @@ link made on a [self-hosted](/glossary#self-hosted) server needs that server nam
 A floe.one link with another server named, or any other link with no server named, stops before Floe
 contacts any server, with `Couldn't connect to their computer. Nothing was sent.` Floe cannot tell one
 self-hosted server from another, so a link from one with a different one named goes to the server you
-named, which usually answers
-`Their computer is not connected right now. The person who made this link may have closed Floe.` See
+named. That server answers
+`Their computer is not connected right now. The person who made this link may have closed Floe.`, or
+`Request links are turned off right now.` when they are off there. See
 [Use a self-hosted server](/cli/self-hosted-server#links-carry-no-server).
 
 ### A link in the wrong place {#a-link-in-the-wrong-place}

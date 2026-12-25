@@ -82,9 +82,9 @@ Go to **Receive** and choose **Request link**. The form has three fields and a c
 | **Link ends** | **In 30 minutes**, **In 1 hour**, **In 8 hours**, **In 24 hours** (the default), **In 3 days** or **In 7 days**. The choice is not remembered between links. |
 | **Auto-accept** | A check under **Link ends**, off on every new link and never remembered. With it on, drops through this link save without asking, except unusual ones. See [Auto-accept](#auto-accept). |
 
-Opening Settings or another tab turns **Auto-accept** off again and keeps the other fields as you left them, until
-you make a link or start over. In Floe Desktop 1.1.9 and earlier, **Label** and **Link ends** go back to their
-defaults too.
+Opening Settings or another tab turns **Auto-accept** off again. **Label** and **Link ends** stay as you left them
+until you make a link or start over, and **Save to** stays after that too. In Floe Desktop 1.1.9 and earlier,
+opening Settings or another tab also puts **Label** and **Link ends** back to their defaults.
 
 In **Save to**, a relative path such as `Pictures\Drops` is read from your home folder, so that one is the
 Drops folder in your Pictures folder. Variables such as `%USERPROFILE%` and a leading `~` work, and the
@@ -363,7 +363,7 @@ waits.
 There is no resume. If the connection drops, the drop stops: files already saved stay, the file that was
 moving is discarded, and the sender can send the rest with a new link.
 
-A single drop stops at 24 hours. After the first minute, Floe warns about a long drop under the progress:
+A single drop stops at 24 hours. Once the card has shown a long drop for 1 minute, Floe warns under the progress:
 
 | Time left | The line |
 |---|---|
@@ -469,7 +469,8 @@ The card reads **DROP STOPPED** with one sentence saying why and how many files 
   - Windows would not let Floe move a finished file into place, often because another program was holding it. Floe
     retries for 5 minutes, and if it still fails, the complete file stays with a `.part` ending.
   - Floe ended before it could clean up, for example because Windows restarted for an update or the PC lost power.
-    That `.part` file is unfinished and safe to delete. See
+    That `.part` file is unfinished and safe to delete, unless Floe ended while it was still retrying a finished
+    file: then it is complete. See
     [If a transfer stops partway](/desktop/receiving#if-a-transfer-stops-partway).
 - With notifications on, Windows shows "Floe - receive failed" with "The transfer didn't finish", unless you
   stopped the drop yourself.
@@ -598,8 +599,8 @@ it over 2 GB. See [File size limits](/how-it-works/2gb-limit).
 | “Link closed after 5 senders couldn't be confirmed” | In Floe Desktop 1.1 and later, a fifth sender on this link failed the check. Nothing was saved. | Click **Make another link**. See [A sender that fails the check](#a-sender-that-fails-the-check). |
 | “2 requests ended without Accept in 10 minutes. Close this link?” | Two requests on this link ended without an Accept, so Floe stopped showing Windows notifications for the next ones. The flash, the title and the notice stay. | Close the link if you expect nothing more through it. |
 | “Can't reach the Floe server” with “Reconnecting...” | Floe lost its connection to the server and keeps trying until the link's end time. Meanwhile the sender's page says your computer is not connected. | Check your connection, or click **Retry now**. |
-| “If the connection drops, the current file starts over” | Under the progress, once a drop has run for 1 minute with more than 2 hours left. There is no resume. | Keep the PC awake and online until the drop ends. |
-| “About 2 days at this speed, past the 24-hour limit” | Under the progress, once a drop has run for 1 minute with more than 24 hours left. A single drop stops at 24 hours, and the files saved by then stay. | Let it run and send a new link for the rest, or cancel and ask for fewer files per drop. |
+| “If the connection drops, the current file starts over” | Under the progress, once the card has shown the drop for 1 minute with more than 2 hours left. There is no resume. | Keep the PC awake and online until the drop ends. |
+| “About 2 days at this speed, past the 24-hour limit” | Under the progress, once the card has shown the drop for 1 minute with more than 24 hours left. A single drop stops at 24 hours, and the files saved by then stay. | Let it run and send a new link for the rest, or cancel and ask for fewer files per drop. |
 | “Link ended at 2:05 PM” | The link reached its end time. On another day it gives the date too, such as “Link ended at Oct 15, 3:42 PM”. | Click **Make another link** if you need one. |
 | “Link closed” | You closed the link. | Nothing. |
 | “Ends today, 2:05 PM · Asks first, low space on C:” | A link made with Auto-accept is waiting on a drive that already has less free space than an automatic drop must leave, so every drop will ask. | Free some space, or make the link with another **Save to** folder. |

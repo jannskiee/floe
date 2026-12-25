@@ -170,8 +170,8 @@ go install github.com/jannskiee/floe/cli/cmd/floe@latest
 
 Go writes the binary to `$(go env GOPATH)/bin` (or `$(go env GOBIN)`). On macOS and Linux that
 directory is not on your `PATH` on a default Go setup, so add it before running `floe`. On Windows,
-Go's installer adds it for you. The package managers and the install script above handle this on every
-system.
+Go's installer adds it for you. The package managers above handle this on every system. So does the
+install script, except when it installs to `~/.local/bin` and prints the line to add.
 
 <Warning>
   A binary from `go install` calls itself `floe dev` and cannot update itself: on it, `floe update`

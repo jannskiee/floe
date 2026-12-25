@@ -185,9 +185,10 @@ next number instead, and `floe receive` says so on a line such as `  Saved as re
 
 A folder gets a number only when a file already has its name. The number goes at the end, such as
 `notes (1)`, and every file of that folder goes in there. In `floe` 1.12.12 and earlier, the folder gets
-no number: the receive stops at its first file, after you accepted. The newest of these versions end with
-`Error: write error: could not finish writing a file, so it was not kept`. Files saved before it are
-kept. Move or rename the file that has the name, then ask for the files again.
+no number: the receive stops at its first file, after you accepted, with
+`Error: write error: could not finish writing a file, so it was not kept`. Before `floe` 1.11.0, the
+line reads `Error: cannot create directory` and the reason. Files saved before it are kept. Move or
+rename the file that has the name, then ask for the files again.
 
 ### Files are written as `.part` first {#part-files}
 
@@ -234,7 +235,7 @@ A name your system cannot represent is adjusted before the file is written, and 
   the rest of the name has no other slash or backslash, so `\notes.txt` arrives as `notes.txt`.
 - **On macOS and Linux**, all of those are valid, and names are left exactly as sent.
 - **On Windows, and on a Mac's usual drive**, two names that differ only in letter case are one name.
-  `Readme.md` and `README.md` from a Linux folder arrive as `Readme.md` and `README (1).md`.
+  `README.md` and `Readme.md` from a Linux folder arrive as `README.md` and `Readme (1).md`.
 - **On every platform**, a name that starts at a drive or a root, such as `C:\notes.txt`,
   `/notes.txt` or `\back\slash.txt`, is refused: see
   [Paths that are too deep or too long](#paths-too-deep-or-too-long).
@@ -362,7 +363,8 @@ terminal is in, and the line shows it as `.`. `floe` 1.11.0 and earlier created 
 connecting. In `floe` 1.12.0 and earlier, a folder you cannot write in passed that check and failed at
 the first file, after you accepted: 1.11.0 to 1.12.0 end with
 `Error: write error: could not finish writing a file, so it was not kept`, and earlier versions with
-`Error: cannot create file` and the reason.
+`Error: cannot create file`, or `Error: cannot create directory` for a file in a folder, and the
+reason.
 
 When no network interface matches any `--iface` name, `floe receive` also stops at once, while the code still works, with
 `Error: --iface matches no network interface on this computer; check the name, or drop the flag`. `floe` 1.11.7 and earlier accept any name, and the connection fails after pairing.

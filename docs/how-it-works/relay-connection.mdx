@@ -138,10 +138,10 @@ A firewall has to let a transfer on floe.one reach these addresses.
 | `stun.cloudflare.com` | UDP 3478 | STUN, for a [direct connection](/glossary#direct-connection) |
 | `turn.cloudflare.com` | UDP 3478 and TCP 443 | The relay, over TLS on TCP 443 where UDP is blocked |
 
-The CLI and Floe Desktop use a WebSocket on `api.floe.one/ws`, so a proxy in the way has to allow
-the WebSocket upgrade. The web app can fall back to ordinary HTTPS requests. Both apps find a proxy
-only through the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables, not through the one
-set in the system's settings. So a browser can work on a PC where Floe Desktop reads
+The web app can fall back from its WebSocket to ordinary HTTPS requests. The CLI and Floe Desktop use a
+WebSocket on `api.floe.one/ws` alone, so a proxy in the way has to allow the WebSocket upgrade. They find
+a proxy only through the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables, not through
+the one set in the system's settings. So a browser can work on a PC where Floe Desktop reads
 [`Error: Can't reach the server`](/troubleshooting#could-not-reach-the-server).
 
 A direct connection normally sends UDP straight to the other device, on ports picked for each

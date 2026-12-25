@@ -33,8 +33,9 @@ opens the web client at the same address.
 Write the address with its `https://`, or `http://` on a private network: a bare hostname fails
 before any transfer starts. `floe` trusts the certificates your system trusts and has no option to
 skip that check. A server with a self-signed certificate therefore fails before any transfer
-starts, with the certificate error at the end of the line. `floe send --to` says only
-`Couldn't connect to their computer. Nothing was sent.` See [`--server`](/cli/flags#global-flags).
+starts, with the certificate error at the end of the line. `floe send --to` never shows that error. It
+ends on `Couldn't connect to their computer. Nothing was sent.` See
+[`--server`](/cli/flags#global-flags).
 
 If you always use the same server, set it once in your environment instead of
 repeating the flag on every command:
@@ -159,8 +160,9 @@ result means.
   asked floe.one. See
   [`not found`](/troubleshooting#code-olive-tiger-castle-not-found-or-expired-codes-expire-after-10-minutes).
 - `--server (or FLOE_SERVER) needs a full address`: the address has no `https://` or `http://` in
-  front. In `floe` 1.12.12 and earlier, nothing checks it, and the command ends on the warning below and
-  [`failed to connect to signaling server`](/troubleshooting#failed-to-connect-to-signaling-server).
+  front. In `floe` 1.12.12 and earlier, nothing checks it. `floe send` ends on the warning below and
+  [`failed to connect to signaling server`](/troubleshooting#failed-to-connect-to-signaling-server),
+  and `floe receive` with a code on `could not reach signaling server`.
 - `Warning: could not reach signaling server for TURN credentials. Using STUN only.`, `signaling server returned 404 for TURN credentials` or `could not read TURN credentials`: the address after `--server` is wrong, the server is down, or a proxy in front of it does not pass `/api/` on. See
   [`could not reach signaling server`](/troubleshooting#warning-could-not-reach-signaling-server-for-turn-credentials-using-stun-only).
 - `--relay-only needs a TURN relay`: your server offers no [relay](/glossary#relay). See

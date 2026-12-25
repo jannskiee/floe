@@ -24,7 +24,7 @@ other machines and that cannot share one domain.
     - `app.your-domain.com` to the client on `:3000`
     - `api.your-domain.com` to the signaling server on `:3001`
 
-    Serve both over HTTPS. Over plain HTTP the connection setup crosses the network unencrypted, so someone on the way can take the receiver's place, or change the page a browser loads: see [Encryption](/how-it-works/encryption#how-the-encryption-works). At any address other than `localhost`, a browser also runs the web app without the screen wake lock, the clipboard API, and service workers, so the screen can sleep during a long transfer.
+    Serve both over HTTPS. Over plain HTTP the connection setup crosses the network unencrypted, so someone on the way can take the receiver's place, or change the page a browser loads: see [Encryption](/how-it-works/encryption#how-the-encryption-works). At a plain `http://` address other than `localhost`, a browser also runs the web app without the screen wake lock, the clipboard API, and service workers, so the screen can sleep during a long transfer.
 
     The signaling server uses [WebSocket](/glossary#websocket) connections. Make sure your proxy forwards the `Upgrade` and `Connection` headers.
 

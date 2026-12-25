@@ -61,8 +61,8 @@ Give the instance a hostname of its own. The web app always asks for `/_next/`, 
 `https://example.com/floe`. Only the CLI and Floe Desktop can use such an address, when the proxy
 strips the prefix so that the server still sees exactly `/ws`.
 
-A server image of version 1.11.0 or earlier answers such an upgrade with nothing at all, and the
-connection closes about 1 second later.
+A server image of version 1.11.0 or earlier answers an upgrade on a path that does not match with
+nothing at all, and the connection closes about 1 second later.
 
 ## Proxy configuration
 

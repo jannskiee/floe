@@ -268,8 +268,8 @@ link address too, and saves at once.
 </Info>
 
 While a server address is set, the **Server** row's line reads, for example, "Uses files.example.com, so
-people on floe.one can't reach you". The error line of a send or receive that fails after Floe contacts the server
-ends with the server's host, as in `· Both people must use files.example.com`.
+people on floe.one can't reach you". The error line of a failed receive, or of a send that fails after Floe
+contacts the server, ends with the server's host, as in `· Both people must use files.example.com`.
 
 Being on the same server is not enough on its own to reach you: whoever wants to receive still needs the
 [room code](/glossary#room-code) or link, which only exists while you are sharing.
@@ -372,14 +372,14 @@ The version of the wire format the app speaks. In Floe Desktop 1.1 and later the
 Floe Desktop 1.0.x it reads `Version 1`. Point at the label and it reads "If a transfer won't start, update the
 older app".
 
-You do not need to match versions with the person on the other end. Compatibility is a range check, not an
-exact match, and version 2 still accepts version 1, so different releases transfer normally. When two sides
-cannot bridge the format, they detect it **before any file data moves**. The older side's message
-includes "Cannot transfer: your floe is too old for this peer." and, in Floe Desktop, says to update Floe from
-the Microsoft Store or floe.one/download. The newer side's message includes "Cannot transfer: peer's floe is too old."
-and asks the other side to update (the [peer](/glossary#peer) is the app on the other end). Floe Desktop 1.0.x
-shows the older side's message when `floe send --link-only`, in `floe` 1.12 or later, stops it because it cannot
-prove it holds the link.
+You do not need to match versions with the person on the other end. Compatibility is a range check, not an exact
+match, and version 2 still accepts version 1, so different releases transfer normally. When two sides cannot
+bridge the format, they detect it **before any file data moves**. The older side's message includes "Cannot
+transfer: your floe is too old for this peer." and, in Floe Desktop, says to update Floe from the Microsoft
+Store or floe.one/download. The newer side's message includes "Cannot transfer: peer's floe is too old." and
+asks the other side to update (the [peer](/glossary#peer) is the app on the other end). Floe Desktop 0.2.10 to
+1.0.4 shows the older side's message when `floe send --link-only`, in `floe` 1.12 or later, stops it because it
+cannot prove it holds the link.
 
 ### Server in use
 
