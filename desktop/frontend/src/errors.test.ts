@@ -412,6 +412,9 @@ describe('a code receive this side stopped (D-123)', () => {
             "A received file couldn't be saved, so it was kept with a .part ending",
         ],
         ['receive stopped: the sender could not be confirmed, so nothing was saved', "Couldn't confirm who sent this link. Nothing was received"],
+        // Not one of the numbered copy rows: the words are the ones a request
+        // link's card already has for this stop (requestCopy.ts, disk-full).
+        ['write error: the drive ran out of space, so the file was not kept', 'The drive ran out of space'],
     ];
     // RX3 to RX9: sentences no code receive can end with. ReceiveByCode sets
     // no ReceiveLimits and no Decide, which alone raise over-approved,
@@ -437,7 +440,7 @@ describe('a code receive this side stopped (D-123)', () => {
             expect(friendlyError(engine), engine).toBe('Error: ' + shown);
             expect(friendlyError('Error: transfer failed: ' + engine), engine).toBe('Error: ' + shown);
         }
-        // Four sentences, four different lines.
+        // Five sentences, five different lines.
         expect(SHOWN.size).toBe(RX.length);
     });
 
@@ -453,11 +456,12 @@ describe('a code receive this side stopped (D-123)', () => {
     });
 
     it('keeps the receive sentences D-123 left alone where they were', () => {
-        // write-failed and disk-full keep the save-folder sentence their
-        // "write error" prefix has always mapped to.
+        // write-failed and a folder that takes no new file keep the save-folder
+        // sentence they have always had. disk-full, which kept it too, has a
+        // line of its own now: the last row of RX.
         const saveFolder = "Error: Can't write to the save folder";
         expect(friendlyError('transfer failed: write error: could not finish writing a file, so it was not kept')).toBe(saveFolder);
-        expect(friendlyError('transfer failed: write error: the drive ran out of space, so the file was not kept')).toBe(saveFolder);
+        expect(friendlyError('cannot create output directory: Access is denied.')).toBe(saveFolder);
         // The receiver's two hash sentences, the bare stop of an empty code,
         // and a stop worded by some other build all pass through whole.
         for (const s of [
