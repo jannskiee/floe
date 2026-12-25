@@ -179,8 +179,9 @@ See [Protocol versioning](/reference/transfer-protocol#protocol-versioning) for 
 
 A few things do need a newer `floe`:
 
-- A [link key](/glossary#link-key) is checked by `floe` 1.12 and later. `floe` 1.7.2 to 1.11.7 ignore
-  it, and the transfer goes ahead with no check. An older one cannot read such a link.
+- A [link key](/glossary#link-key) is checked by `floe` 1.12 and later. On a
+  [share link](/glossary#share-link), `floe` 1.7.2 to 1.11.7 ignore it, and the transfer goes ahead
+  with no check. An older one cannot read such a link.
 - `floe send --link-only` needs `floe` 1.12 or later on the sending side and a receiver that can
   prove the link. It stops a `floe receive` older than 1.12, which tells its user to update from 1.10.8
   on. See [Send only to a receiver that proves it holds the link](/cli/send#link-only).

@@ -194,8 +194,8 @@ too: see
 
 Floe lists the folder again when the receiver connects. A file you add while `floe send` waits goes
 too, one you delete is left out without a message, and the `Sending` line keeps the first count.
-Leave the folder as it is until the send has finished: a file that is moved or deleted before its
-turn, or that grows or shrinks while it is read, stops the send.
+Once the receiver is connected, leave the folder as it is until the send has finished. A file that is
+moved or deleted before its turn, or that grows or shrinks while it is read, stops the send.
 
 ```bash Terminal
 floe send ./documents
@@ -486,7 +486,8 @@ contacts any server, with `Couldn't connect to their computer. Nothing was sent.
 self-hosted server from another, so a link from one with a different one named goes to the server you
 named. That server answers
 `Their computer is not connected right now. The person who made this link may have closed Floe.`, or
-`Request links are turned off right now.` when they are off there. See
+`Request links are turned off right now.` when they are off there. One older than 1.11.0 does not
+answer, and `floe` prints `Request links are not available on this Floe server.` See
 [Use a self-hosted server](/cli/self-hosted-server#links-carry-no-server).
 
 ### A link in the wrong place {#a-link-in-the-wrong-place}

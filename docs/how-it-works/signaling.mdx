@@ -81,8 +81,8 @@ carrier's network makes that impossible, the connection runs through an encrypte
 
 A request link is the one room that outlives its connections. The server holds it for the Floe
 Desktop that made it until it ends, or until that Floe Desktop has been gone for about 10 minutes. It
-then remembers only that the link was used or ended, until 24 hours after it was closed or, when nobody
-closed it, after its end time.
+then keeps only the link's room id and end time, with a mark that it was used or ended. They are gone
+24 hours after the link was closed or, when nobody closed it, after its end time.
 What it keeps, and for how long, is listed under
 [Security and privacy](/security-privacy#what-it-holds).
 
