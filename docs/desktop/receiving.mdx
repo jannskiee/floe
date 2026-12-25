@@ -49,7 +49,9 @@ are complete.
 
 The **Code or link** field accepts any of these:
 
-- A room code, three words such as `olive-tiger-castle`. Capital letters do not matter.
+- A room code, three words such as `olive-tiger-castle`. Capitals at the start of a word do not matter. Type the
+  hyphens: a code with spaces or underscores between its words reads `Error: That code wasn't recognized`, as an
+  expired one does.
 - A share link, for example `https://floe.one/#k=<link key>&room=<room id>`.
 - A link from an older Floe release, with `#room=` or `?room=` and no [link key](/glossary#link-key).
 
@@ -72,8 +74,8 @@ after 30 seconds. Floe Desktop 1.0.x reads the room id and ignores the link key.
 holds no link key, so it has no check, and nothing on screen tells them apart. See
 [What the link key checks](/how-it-works/known-limitations#the-signaling-server-is-trusted-to-introduce-you-honestly).
 
-A share link names the server that holds its [room](/glossary#room), and Floe checks it against the server it
-is set to use before it connects. A code carries no server, so it is never refused this way:
+A share link names the server that holds its [room](/glossary#room), and Floe refuses the two mismatches below
+before it connects. A code carries no server, so it is never refused this way:
 
 | The link is for | Floe is set to | Floe says |
 |---|---|---|
@@ -81,6 +83,10 @@ is set to use before it connects. A code carries no server, so it is never refus
 | Another Floe server | Floe's own server | `Error: That link is for another Floe server. Set its address as Server address in Settings, then try again` |
 
 See [Server](/desktop/settings#server) for where that address is set.
+
+A link from another [self-hosted](/glossary#self-hosted) server is not refused while Floe is set to your own,
+because Floe cannot tell the two apart. Floe looks for the room on your server, finds nobody there, and ends with
+`Error: this code or link is no longer active; ask the sender for a new one · Both people must use <host>`.
 
 A [request link](/glossary#request-link), one with `/r/` in it, is the exception: it is for sending files to
 someone, not for receiving. Floe says "Request links open in a web browser" and offers **Open in browser**
@@ -121,14 +127,17 @@ command-line tool, the desktop app starts as soon as it connects. Files that com
 
 The status line under the card reads `Connecting...` after you click. As soon as the sender announces the
 transfer, and before the first byte lands, the card shows what is incoming: `Incoming: report.pdf · 4.2 MB`
-for one file, or `Incoming: 12 files · 1.3 GB` for several.
+for one file, or `Incoming: 12 files · 1.3 GB` for several. Floe does not compare that size with the free space
+on the drive, so check it yourself before a large transfer.
 
 The [badge](/glossary#badge) at the top right shows **DIRECT** or **RELAY** once the route is known (a
 **RELAY** transfer goes through Floe's encrypted [relay](/glossary#relay), a server that passes the data
 along). A progress bar shows the current file with speed and time remaining. **Cancel** stops it.
 
 Once the sender is there, Floe asks Windows not to sleep until the transfer ends. The screen can still turn
-off.
+off. Closing a laptop lid or choosing Sleep yourself still wins, and ends the transfer: after waking, the status
+line usually reads `Error: The transfer stalled`. Files that finished are kept. See
+[A device that sleeps ends the transfer](/how-it-works/known-limitations#a-device-that-sleeps).
 
 Closing the window mid-receive asks first, in a dialog titled **Close Floe?** that reads "Closing now stops
 the transfer before the files finish". **Keep open** (or `Esc`) goes back, and **Close** stops the transfer
@@ -148,6 +157,9 @@ Under the folder, the card offers a way to it:
 
 If the file has since been moved, renamed or deleted, **Open** and **Show in folder** open the folder instead.
 If that folder was moved or deleted too, they open the nearest folder above it that still exists.
+
+A received file has the time it arrived, not the original's date. See
+[File dates and permissions do not travel](/how-it-works/known-limitations#file-dates-and-permissions-do-not-travel).
 
 With notifications on, a transfer that finishes or fails while Floe is in the background also raises a
 Windows notification, so a failure behind a minimized window is not missed. Canceling does not notify. See
@@ -199,8 +211,9 @@ with a number. The progress line shows the name actually written. After a single
 folder** selects the file that was really written rather than the name you were expecting.
 
 A folder gets a number only when a file already has its name. The number goes at the end, such as `notes (1)`,
-and every file of that folder goes in there. Receiving the same folder twice merges it into the existing one,
-with the colliding files numbered.
+and every file of that folder goes in there. In Floe Desktop 1.1.9 and earlier, a folder gets no number: the receive
+stops at the first file of that folder with `Error: Can't write to the save folder`, after the code is used up.
+Receiving the same folder twice merges it into the existing one, with the colliding files numbered.
 
 While a file is still arriving it appears in the folder as `name.ext.part`, and it takes its real name only at
 the moment it is complete. Anything you see without `.part` is whole.
@@ -208,15 +221,17 @@ the moment it is complete. Anything you see without `.part` is whole.
 ## If a transfer stops partway {#if-a-transfer-stops-partway}
 
 A transfer that fails or is canceled partway deletes the `.part` file it was writing, so nothing half-written
-is left behind under a finished-looking name. Files that completed before the failure are kept, and a retry
-can use the original name rather than a numbered one. A file that fails its check on arrival is deleted the
-same way. See [File checks](/how-it-works/file-checks).
+is left behind under a finished-looking name. Files that completed before the failure are kept, and the file that
+stopped takes its original name when it is sent again. Sending everything again saves a numbered second copy of
+each file you already have, so ask for the missing files only. A file that fails its check on arrival is deleted
+the same way. See [File checks](/how-it-works/file-checks).
 
 Closing Floe while a transfer runs behaves the same way. Choosing **Close** stops the transfer and removes the
 `.part` file on the way out, so a clean quit leaves nothing behind. An unclean end can leave one:
 
 - the machine loses power
 - the process is ended from Task Manager
+- Windows ends Floe, for example to restart for an update
 - closing the file stalls, in which case Floe quits after 5 seconds without removing it
 
 The unfinished file then sits there as a `.part` file rather than under a finished-looking name, and it is
@@ -248,7 +263,8 @@ name:
   arrives as `slash.txt` in a folder named `back`. A leading one is dropped when the rest of the name has no
   other slash or backslash, so `\notes.txt` arrives as `notes.txt`; `\back\slash.txt` is refused.
 - A name with nothing usable left in it, such as one made only of dots, is saved as `received_file`.
-- If two files end up with the same adjusted name, the second is numbered exactly as above.
+- If two files end up with the same adjusted name, the second is numbered exactly as above. Windows does not tell
+  capitals from small letters in a name, so `Readme.md` and `README.md` count as the same name too.
 
 The incoming preview shows the name with control characters and text-direction marks replaced, and a long
 name shortened with its extension kept. The progress line and History show the name as it was saved, so they

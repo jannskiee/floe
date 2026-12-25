@@ -115,6 +115,10 @@ Unraid 6.10.0 and later, which has no field for a template address.
     another page, so a dashboard that embeds apps in a frame shows a blank frame for it.
     Confirm that the [badge](/glossary#badge) at the top right of the card reads **Ready**,
     not **Offline**, then create a link and open it in a second browser or device.
+
+    On this layout the page is served over plain `http://`, so the browser runs it without the
+    screen wake lock, and the screen can sleep during a long transfer. Either of the HTTPS layouts
+    below brings the lock back.
   </Step>
 </Steps>
 
@@ -133,7 +137,7 @@ keep in sync at all. Leave Floe-Client **Signaling Server URL** empty, which is 
 ships it, and the browser talks to whatever origin served the page. A Floe-Client added from an
 earlier copy of the template holds the placeholder `http://YOUR-UNRAID-IP:3001` there, as its value
 and as its default, and Unraid puts a default back whenever its field is empty. On such a container
-turn on **Advanced View**, click **Edit** beside the field, and clear **Default Value** as well.
+click **Edit** beside the field, and clear **Default Value** as well.
 
 This layout needs path rules in your proxy, written by hand. If your proxy makes that hard, the
 two-hostname layout below needs none.
@@ -168,7 +172,8 @@ are in [Run behind one domain](/self-hosting/reverse-proxy).
 
 ## Two hostnames behind a reverse proxy
 
-Use HTTPS for anything reachable outside your trusted LAN. Proxy the
+Use HTTPS for anything reachable outside your trusted LAN. Over plain `http://` the connection setup
+crosses the network unencrypted, so someone on the way can take the receiver's place. Proxy the
 client and server separately, and enable [WebSocket](/glossary#websocket) forwarding for the server.
 
 <Steps>
@@ -223,10 +228,12 @@ See [Use a self-hosted server](/cli/self-hosted-server).
 
 The default configuration has no [relay](/glossary#relay) and works on many networks: it hands clients public
 [STUN](/glossary#stun) servers only. To support peers behind strict [NAT](/glossary#nat) or CGNAT,
-add a [TURN](/glossary#turn) relay. In the Floe-Server template, turn on **Advanced View** and fill
-in **Cloudflare TURN Key ID** and **Cloudflare TURN API Token** with a Cloudflare Realtime TURN key.
+add a [TURN](/glossary#turn) relay. In the Floe-Server template, click **Show more settings** and fill
+in **Cloudflare TURN Key ID** and **Cloudflare TURN API Token** with the ID and the secret of a
+Cloudflare Realtime TURN key.
 You can also run coturn separately and fill in **Self-hosted TURN Domain** and **Self-hosted TURN
-Secret** instead. If that coturn has no TLS certificate, set **Self-hosted TURN TLS** to `off`. A
+Secret** instead. If that coturn has no TLS certificate, set **Self-hosted TURN TLS** to `off`: the
+relay then works over UDP only, so a device on a network that blocks UDP cannot use it. A
 Floe-Server added from a template older than 1.11.1 has no such field: add a Variable with the key
 `TURN_TLS` and the value `off` instead. See [TURN relay](/self-hosting/turn-relay).
 
@@ -237,7 +244,7 @@ them. Request links stay off until a policy file turns them on.
 
 <Steps>
   <Step title="Set the policy folder">
-    In the Floe-Server template, turn on **Advanced View** and set **Request Link Policy Folder**
+    In the Floe-Server template, click **Show more settings** and set **Request Link Policy Folder**
     to a folder on the server, such as `/mnt/user/appdata/floe/policy`. The template mounts it at
     `/app/policy`, read-only. Map the folder, not the file: an edit puts a new file in place of
     the old one, and a mount of the file alone keeps showing the old one.
@@ -258,8 +265,8 @@ template has **Request Link Policy File** but no folder. Add what is missing: a 
 folder to `/app/policy` read-only, and a Variable with the key `POLICY_FILE`. To turn request links
 off again, and for what the server logs, see [Turn on request links](/self-hosting/request-links).
 
-The page a sender opens shows **Report this link** only when the Floe-Client template's advanced
-**Request Link Report Email** field holds an address you read. A Floe-Client added from a template
+The page a sender opens shows **Report this link** only when the Floe-Client template's
+**Request Link Report Email** field, under **Show more settings**, holds an address you read. A Floe-Client added from a template
 older than 1.11.1 has no such field: add a Variable with the key `REQUEST_REPORT_EMAIL` instead. See
 [Sending to a link on your server](/self-hosting/request-links#sending-to-a-link-on-your-server).
 
@@ -268,8 +275,8 @@ older than 1.11.1 has no such field: add a Variable with the key `REQUEST_REPORT
 The Floe-Server template has fields for the client URL, the proxy count, and the two connection
 limits (**Maximum Connections Per IP** and **Maximum Open Connections Per IP**). It also has the
 TURN options, the stats database (**Upstash Redis REST URL** and **Upstash Redis REST Token**), and
-the policy folder and file. Every field but the first two and **Signaling Port** shows only in
-**Advanced View**. Any other server variable in [Configuration](/self-hosting/configuration), such
+the policy folder and file. Every field but the first two and **Signaling Port** shows only after you
+click **Show more settings**. Any other server variable in [Configuration](/self-hosting/configuration), such
 as `MAX_TURN_REQUESTS_PER_IP`, has no field: add a Variable with that key to Floe-Server. A
 Floe-Server added before the template gained **Maximum Open Connections Per IP** has no such field
 either: add a Variable with the key `MAX_SOCKETS_PER_IP` instead.
@@ -282,10 +289,9 @@ release. The containers store no files or application settings in volumes, so
 there is no appdata directory to migrate. The one thing to keep is the policy
 folder, if you added one for request links.
 
-Update Floe-Client to 1.12.0 before Floe Desktop 1.1 reaches your users. Every request link Floe
-Desktop 1.1 and later makes holds a [link key](/glossary#link-key), and an older client reads that
-as an incomplete link. The Microsoft Store updates Floe Desktop on its own, and a container here
-moves only when you apply its update. See
+Keep Floe-Client at 1.12.0 or later. Every request link Floe Desktop 1.1 and later makes holds a
+[link key](/glossary#link-key), and an older client reads that as an incomplete link. The Microsoft
+Store updates Floe Desktop on its own, while a container here moves only when you apply its update. See
 [Keep the client and server on one version](/self-hosting/request-links#matching-versions).
 
 To pin a version, change the tag at the end of each template's **Repository** field, for example

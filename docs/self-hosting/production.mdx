@@ -24,7 +24,7 @@ other machines and that cannot share one domain.
     - `app.your-domain.com` to the client on `:3000`
     - `api.your-domain.com` to the signaling server on `:3001`
 
-    Serve both over HTTPS. Over plain HTTP at any address other than `localhost`, a browser runs the web app without the screen wake lock, the clipboard API, and service workers, so the screen can sleep during a long transfer.
+    Serve both over HTTPS. Over plain HTTP the connection setup crosses the network unencrypted, so someone on the way can take the receiver's place, or change the page a browser loads: see [Encryption](/how-it-works/encryption#how-the-encryption-works). At any address other than `localhost`, a browser also runs the web app without the screen wake lock, the clipboard API, and service workers, so the screen can sleep during a long transfer.
 
     The signaling server uses [WebSocket](/glossary#websocket) connections. Make sure your proxy forwards the `Upgrade` and `Connection` headers.
 
@@ -59,7 +59,7 @@ other machines and that cannot share one domain.
     TRUSTED_PROXY_COUNT=1
     ```
 
-    One reverse proxy is `1`, a CDN in front of that proxy is `2`. The server's own default is `1`; [Docker Compose](/glossary#docker-compose) passes `0` explicitly, which is correct only when the container ports are published directly. Left at `0` behind a proxy, every user counts as the proxy's address and shares one set of limits, and the [room](/glossary#room) seal that keeps a third network out of a link stops working. Setting it higher than your real hop count lets clients forge `X-Forwarded-For` and bypass the limits. Keep ports 3000 and 3001 from being reached around the proxy as well: see [`TRUSTED_PROXY_COUNT`](/self-hosting/configuration#trusted-proxy-count).
+    One reverse proxy is `1`. A CDN in front of that proxy is `2`, once the proxy passes on the address the CDN sent: see [Run behind one domain](/self-hosting/reverse-proxy#floe-configuration). The server's own default is `1`; [Docker Compose](/glossary#docker-compose) passes `0` explicitly, which is correct only when the container ports are published directly. Left at `0` behind a proxy, every user counts as the proxy's address and shares one set of limits, and the [room](/glossary#room) seal that keeps a third network out of a link stops working. Setting it higher than your real hop count lets clients forge `X-Forwarded-For` and bypass the limits. Keep ports 3000 and 3001 from being reached around the proxy as well: see [`TRUSTED_PROXY_COUNT`](/self-hosting/configuration#trusted-proxy-count).
   </Step>
   <Step title="Recreate the containers">
     ```bash Terminal

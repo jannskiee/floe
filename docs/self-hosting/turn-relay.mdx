@@ -22,14 +22,14 @@ Cloudflare's Realtime TURN service runs on Cloudflare's global anycast network. 
 
 <Steps>
   <Step title="Create a TURN key">
-    In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Realtime > TURN Server** and create a key. Copy the **Turn Token ID** and its **API token** (the token is shown only once).
+    In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Realtime > TURN Server** and create a key. Copy the key's ID and its secret, which some Cloudflare pages call the **Turn Token ID** and the **API token**. The secret is shown only once.
   </Step>
   <Step title="Set the server environment">
     In `.env`:
 
     ```dotenv .env
-    CLOUDFLARE_TURN_KEY_ID=<your Turn Token ID>
-    CLOUDFLARE_TURN_KEY_API_TOKEN=<your API token>
+    CLOUDFLARE_TURN_KEY_ID=<your key ID>
+    CLOUDFLARE_TURN_KEY_API_TOKEN=<your key secret>
     ```
 
     The [signaling server](/glossary#signaling-server) mints credentials from Cloudflare that last 24 hours, and caches them for 5 minutes. These variables take precedence over the coturn variables below, so you do not need to run coturn. Set both: with only one of the pair, the server skips Cloudflare and logs one line saying so. A server image of version 1.11.7 or earlier logs nothing about it.
@@ -49,8 +49,9 @@ Prefer to run the relay yourself? Leave the Cloudflare variables unset and confi
 
 <Info>
   The bundled `coturn` service needs a Linux host with a public [IP address](/glossary#ip-address),
-  a domain name, and TLS certificates, unless you set `TURN_TLS=off`. It uses host networking (`network_mode: host`), which only
-  works on Linux. On macOS or Windows with Docker Desktop, run coturn separately or on a Linux VM.
+  a domain name, and TLS certificates, unless you set `TURN_TLS=off`. It uses host networking (`network_mode: host`), which
+  Docker offers on Linux. Docker Desktop 4.34 and later can turn it on in its settings, but the bundled
+  service has not been tried there, so on macOS or Windows run coturn separately or on a Linux VM.
 </Info>
 
 ## Set up coturn {#setup}
@@ -86,6 +87,8 @@ Prefer to run the relay yourself? Leave the Cloudflare variables unset and confi
     pkey=/etc/coturn/certs/privkey.pem
     ```
 
+    The container runs as the unprivileged user `nobody`, which has to be able to read both files. A `privkey.pem` copied from certbot is readable by root only, so give the copies to that user with `sudo chown 65534:65534 coturn/certs/*.pem`. With a key it cannot read, coturn starts without TLS, and the one sign is a `cannot find private key file` line in `docker compose logs coturn`.
+
     The certificate mount is shipped commented out too. Uncomment it in `docker-compose.yml` so those paths exist inside the container:
 
     ```yaml docker-compose.yml
@@ -94,7 +97,7 @@ Prefer to run the relay yourself? Leave the Cloudflare variables unset and confi
       - ./coturn/certs:/etc/coturn/certs:ro
     ```
 
-    If you started from the `curl` quickstart rather than a clone, that means editing your downloaded `docker-compose.yml`. No certificate? Leave both lines commented out, skip the mount, and set `TURN_TLS=off` in the next step. Skip this step without it and the signaling server still advertises a `turns:` URL, pointing at a port that cannot complete a TLS handshake.
+    If you started from the `curl` quickstart rather than a clone, that means editing your downloaded `docker-compose.yml`. No certificate? Leave both lines commented out, skip the mount, and set `TURN_TLS=off` in the next step. The relay then works over UDP only, so a device on a network that blocks UDP cannot use it. Skip this step without it and the signaling server still advertises a `turns:` URL, pointing at a port that cannot complete a TLS handshake.
   </Step>
   <Step title="Match the server environment">
     In `.env`:
@@ -105,7 +108,7 @@ Prefer to run the relay yourself? Leave the Cloudflare variables unset and confi
     # TURN_TLS=off   # only when coturn has no TLS certificate
     ```
 
-    The signaling server uses these to issue time-limited HMAC-SHA1 credentials for coturn. Credentials expire after 24 hours. Set both: with only one of the pair, the server hands out no coturn entries and logs one line saying so. Give `TURN_DOMAIN` as the hostname alone: with a scheme, a port or a path the coturn relay is off, and the server logs one line about that too. A server image of version 1.11.7 or earlier logs neither. Set `TURN_TLS=off` when coturn runs without a certificate: the server then hands out the `stun:` and `turn:` entries only.
+    The signaling server uses these to issue time-limited HMAC-SHA1 credentials for coturn. Credentials expire after 24 hours. Set both: with only one of the pair, the server hands out no coturn entries and logs one line saying so. Give `TURN_DOMAIN` as the hostname alone: with a scheme, a port or a path the coturn relay is off, and the server logs one line about that too. A server image of version 1.11.7 or earlier logs neither, and it hands such a `TURN_DOMAIN` out as it is: an app that refuses the address then starts no transfer at all, direct ones included. Set `TURN_TLS=off` when coturn runs without a certificate: the server then hands out the `stun:` and `turn:` entries only.
 
     `TURN_TLS` needs a server image newer than 1.11.0 and a `docker-compose.yml` from 1.11.1 or later. An older copy of the file does not pass it to the server, so the `turns:` entry stays; download the current one first, as [Update to the latest code](/self-hosting/operations#update-to-the-latest-code) describes.
   </Step>
@@ -172,11 +175,19 @@ Error: --relay-only needs a TURN relay and https://floe.example.com offers none;
 
 [Hide my IP](/glossary#hide-my-ip) address in Floe Desktop makes the same test from the desktop app.
 
+Both can pass over the `turn:` entry alone, which is UDP, so a bad certificate or a closed TCP port 5349 does not show in them. With your own coturn, check the `turns:` entry by itself, with OpenSSL on another Linux machine:
+
+```bash Terminal
+openssl s_client -connect turn.your-domain.com:5349 -verify_hostname turn.your-domain.com </dev/null
+```
+
+With a good certificate the output holds `Verify return code: 0 (ok)`. A closed port ends in a connection error instead.
+
 Cloudflare credentials are minted upstream and then cached in memory for 5 minutes. Three consequences are worth planning around:
 
 - Both keys are read once at startup, so a changed key takes effect only after `docker compose up -d` (a restart, without Docker). The server starts with an empty cache, so the new key is used at once.
-- If the Cloudflare API starts failing, including after a key is deleted, the server keeps serving the last good copy for up to about 23 hours after it was minted. It logs `Cloudflare TURN mint failed` at most once every 5 minutes. Only then does it fall back to coturn, if that is configured, or to Google STUN. A broken key can look healthy for most of a day.
-- Once the 5 minutes are up, a copy under an hour old is handed out at once while the next one is minted. An older copy is not: a request that finds it waits for the new one, at most the mint's 10 second timeout, and gets the old copy only if the mint fails. So while the API fails, requests can wait up to 10 seconds, at most once every 5 minutes. A server image of 1.12.0 or earlier hands out any copy under about 23 hours old at once, so on a quiet server the first transfer after a night can get credentials with about an hour of their 24 left.
+- If the Cloudflare API starts failing, including after a key is deleted, the server keeps serving the last good copy for up to about 23 hours after it was minted. It logs `Cloudflare TURN mint failed` at most once every 5 minutes. Only then does it fall back to coturn, if that is configured, or to Google STUN. A broken key can look healthy for most of a day. The early sign is the `relay` field of `GET /health`, which reads `cloudflare-failing` once two requests to Cloudflare in a row have failed: see [Health endpoints](/self-hosting/operations#health-endpoints). A server image of version 1.12.4 or earlier has no such field.
+- Once the 5 minutes are up, a copy under an hour old is handed out at once while the next one is minted. An older copy is not: a request that finds it waits for the new one, at most the mint's 10 second timeout, and gets the old copy only if the mint fails. So while the API fails, requests can wait up to 10 seconds, at most once every 5 minutes. A server image of version 1.11.0 to 1.12.0 hands out any copy under about 23 hours old at once, so on a quiet server the first transfer after a night can get credentials with about an hour of their 24 left. One of version 1.10.11 or earlier reuses a copy for 12 hours instead of 5 minutes, and while the API fails it hands out the last copy at any age and logs nothing.
 
 ## What still leaves your server {#what-still-leaves-your-server}
 
@@ -185,8 +196,10 @@ from your server, because the request is misrouted, rate limited, or the server 
 back to two hard-coded Google STUN addresses rather than giving up. The web app, the [CLI](/glossary#cli),
 and Floe Desktop all do this, and only a transfer that forces the relay stops instead.
 
-The web app's `/docs` link sends visitors on to floe.one's documentation. If your instance exists
-so that no traffic leaves your control, plan for both.
+The web app's `/docs` link sends visitors on to floe.one's documentation. Floe Desktop installed from
+GitHub asks GitHub for a newer release when it starts, at most once a day, and `floe version` asks
+when you run it: [Security and privacy](/security-privacy#error-monitoring-and-analytics) says how to
+turn that off. If your instance exists so that no traffic leaves your control, plan for all three.
 
 ## How credentials work
 
@@ -248,14 +261,15 @@ Cloudflare answers `204` when the credential is revoked; see its
 
 Every client that fetched credentials while that username was current holds the same one, so
 revoking it revokes theirs too. If `/api/turn-credentials` still returns the username you revoked,
-restart the server (`docker compose restart server`) so it mints a new one at once, or wait up to 5
-minutes for the next mint. A restart also forgets every [room](/glossary#room) and [room code](/glossary#room-code) and stops
-any CLI or Floe Desktop sender still waiting for its receiver; see
-[Operations](/self-hosting/operations#common-commands).
+restart the server (`docker compose restart server`) so it mints a new one at once. A restart also
+forgets every [room](/glossary#room) and [room code](/glossary#room-code) and stops any CLI or Floe
+Desktop sender still waiting for its receiver; see [Operations](/self-hosting/operations#common-commands).
+Without a restart, ask the endpoint again once 5 minutes have passed. That request can still get the
+revoked set, and it starts the next mint, so ask once more a few seconds later.
 
 ### Rotate the key
 
-Revoking handles a credential that leaked once. A leaked API token needs a new key, because revoking
+Revoking handles a credential that leaked once. A leaked key secret needs a new key, because revoking
 cannot touch it.
 
 <Steps>
@@ -264,17 +278,19 @@ cannot touch it.
     [the managed TURN setup](#managed-turn-via-cloudflare-recommended).
   </Step>
   <Step title="Switch the server to it">
-    Put its ID and token in `.env` and run `docker compose up -d` (without Docker, restart the
+    Put its ID and secret in `.env` and run `docker compose up -d` (without Docker, restart the
     server). The server starts minting with the new key at once. A plain `docker compose restart`
     does not apply a changed `.env`.
   </Step>
   <Step title="Delete the old key">
-    Nothing more can be minted with it afterward.
+    Nothing more can be minted with it afterward. Cloudflare's relays also stop accepting the
+    credentials it made, though not at once, so a sender still waiting with one of them may have to
+    start again.
   </Step>
 </Steps>
 
-Plan on credentials already issued keeping their own lifetime, which is 24 hours from minting for
-every one this server mints. Rotation does not stop someone collecting credentials in bulk from your
+Until the old key is deleted, the credentials it made keep their own lifetime, which is 24 hours from
+minting for every one this server mints. Rotation does not stop someone collecting credentials in bulk from your
 server: it hands new-key credentials to anyone who asks. Block that source at your reverse proxy or
 firewall instead, and plan on what they already hold lasting up to 24 hours.
 
@@ -299,6 +315,13 @@ that device fail unless you uncomment the example's `allowed-peer-ip` line and s
 network's IPv4 range. That line also lets everyone who gets credentials from your server reach that
 range through the relay, so prefer running the relay on a network of its own. Leave the line
 commented out when no device that uses the relay is on its network.
+
+coturn reads its file only when it starts, and a plain `docker compose --profile turn up -d` leaves a
+running coturn as it is. After any change to the file, start coturn again:
+
+```bash Terminal
+docker compose --profile turn up -d --force-recreate coturn
+```
 
 ## If something goes wrong
 

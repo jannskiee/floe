@@ -50,11 +50,12 @@ byte. A server in the middle does not hold the link key, so it cannot pass.
 
 <Warning>
   That check does not cover everything, and the server is still part of what you rely on. A
-  [room code](/glossary#room-code) carries no link key, and neither does an older link. The web app's Send page, `floe send`
-  1.12 and later and **Send** in Floe Desktop 1.1 and later only detect, so a server playing a
-  receiver with no link key gets the whole file. Whoever serves the web app's JavaScript, and anyone
-  who held the whole link, can pass the check. Where it matters, encrypt the file yourself before
-  you send it.
+  [room code](/glossary#room-code) carries no link key, and neither does an older link. The web app's
+  Send page, a plain `floe send` 1.12 and later and **Send** in Floe Desktop 1.1 and later only detect,
+  so a server playing a receiver with no link key gets the whole file.
+  [`floe send --link-only`](/cli/send#link-only) waits for the receiver's proof first. Whoever serves
+  the web app's JavaScript, and anyone who held the whole link, can pass the check. Where it matters,
+  encrypt the file yourself before you send it.
 </Warning>
 
 Read [Known limitations](/how-it-works/known-limitations) for that and the
@@ -77,6 +78,11 @@ The fingerprints are carried in the connection-setup messages, the SDP offer and
 DTLS handshake verifies the certificate it receives against the fingerprint it was promised. An attacker sitting on the network path cannot substitute a
 certificate, because they cannot also change the fingerprint that arrived through the signaling
 channel. An attacker who controls the signaling channel itself can.
+
+That holds when the server is reached over `https://`, as floe.one is. At a plain `http://` address
+the connection setup crosses the network unencrypted. Anyone on the way can read the room id and take
+the receiver's place. Anyone who can change the traffic can do what a signaling server could, and can
+change the web app's own page too. Use `https://` on any network you do not trust.
 
 A link key is the check on that last case. Once DTLS is up, each side that holds the link key sends
 an HMAC, a hash made with a secret key, over the [room](/glossary#room) id and the hashes of both

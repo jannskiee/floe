@@ -53,7 +53,7 @@ the sender typed.
 | A send finished | Floe | Files sent |
 | A receive finished, by code or through a request link | Floe | Files received |
 | A send failed | Floe - send failed | The transfer didn't finish |
-| A receive failed, or an accepted request-link drop stopped | Floe - receive failed | The transfer didn't finish |
+| A receive failed, or a request-link drop [stopped](/desktop/request-links#if-a-drop-stops), before or after you accepted it | Floe - receive failed | The transfer didn't finish |
 | Someone sent a request through your [request link](/desktop/request-links#accept-or-decline) | Floe | Someone wants to send you files |
 | [Auto-accept](/glossary#auto-accept) started a drop by itself | Floe | Receiving files through your request link |
 
@@ -112,8 +112,8 @@ The flash, the `(1) Floe` title and the notice do not depend on this.
 
 Off by default.
 
-A normal Floe transfer connects the two devices directly, which is why it is fast and unmetered. Connecting
-directly means each side learns the other's [IP address](/glossary#ip-address), the number that locates your
+A normal Floe transfer connects the two devices directly, which is why it is fast and unmetered. While they
+connect, each side learns the other's [IP address](/glossary#ip-address), the number that locates your
 connection on the internet, in the same way a video call does.
 
 Turn this on and Floe stops trying for a direct path. Everything goes through the
@@ -167,6 +167,9 @@ what, and no link to you.
 In Floe Desktop the switch is the only control: there is no environment variable for it, and `FLOE_NO_STATS`
 is read by the CLI alone. See [Security and privacy](/security-privacy#aggregate-statistics) for how the
 counter is kept.
+
+Floe reads the switch when you click **Receive** and, for a request link, when a sender connects. A change
+applies to the next transfer, not to one that is already running.
 
 The report follows whichever server the app is set to, so pointing Floe at your own instance sends your byte
 counts to that server's counter rather than to floe.one.
@@ -252,7 +255,8 @@ Floe uses `api.floe.one` unless you tell it otherwise. That server, Floe's
 
 To use your own instance, put its address in **Server address**. Spaces around it and slashes at its end are
 removed when it is saved, and saving does not check the address: **Test** does. A new address applies to the next
-transfer. A transfer already running keeps the server it started with.
+transfer. A transfer already running keeps the server it started with, and an open
+[request link](/desktop/request-links) stays on the server it was made on: to move it, close it and make another.
 
 To go back to Floe's server, empty the field, or click **Use default server**, which appears once a server
 address is set. Its line reads "Removes both addresses and goes back to api.floe.one": it empties the share
@@ -264,8 +268,8 @@ link address too, and saves at once.
 </Info>
 
 While a server address is set, the **Server** row's line reads, for example, "Uses files.example.com, so
-people on floe.one can't reach you". The error line of a failed send or receive ends with the server's host, as in
-`· Both people must use files.example.com`.
+people on floe.one can't reach you". The error line of a send or receive that fails after Floe contacts the server
+ends with the server's host, as in `· Both people must use files.example.com`.
 
 Being on the same server is not enough on its own to reach you: whoever wants to receive still needs the
 [room code](/glossary#room-code) or link, which only exists while you are sharing.
@@ -433,8 +437,9 @@ It deliberately leaves alone:
 ## Where settings are stored
 
 Settings live in a plain JSON file at `%APPDATA%\floe\desktop.json`. To open that folder, paste
-`%APPDATA%\floe` into File Explorer's address bar. Floe creates the file the first time it runs, and rewrites
-it every time the Settings screen closes, changed or not. A fresh install looks like this:
+`%APPDATA%\floe` into File Explorer's address bar. The Microsoft Store build can keep it in a private copy of that
+folder instead: see [Uninstall](/desktop/installation#uninstall). Floe creates the file the first time it runs, and
+rewrites it every time the Settings screen closes, changed or not. A fresh install looks like this:
 
 ```json desktop.json
 {
@@ -475,9 +480,9 @@ If you edit it by hand:
   **Show notifications**, **Play sound** or **Check for updates** cannot be saved, that switch flips back and
   no message appears.
 
-The installer build and the portable build from GitHub use this file, and the `floe` CLI keeps its own files in
-that same `floe` folder, so the two coexist. The installer leaves the file behind when you uninstall, on
-purpose, so reinstalling picks up where you left off.
+The installer build and the portable build from GitHub use this file, and so does the Microsoft Store build when the
+folder was there before it. The `floe` CLI keeps its own files in that same `floe` folder, so they all coexist.
+The installer leaves the file behind when you uninstall, on purpose, so reinstalling picks up where you left off.
 
 History and your save folders are not in this file. They are kept in a second folder,
 `%APPDATA%\floe\webview`, the storage of the window Floe draws its screens in, under these keys:

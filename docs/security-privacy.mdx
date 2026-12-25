@@ -25,7 +25,7 @@ you can opt out of.
 
 | Who | What they can see |
 | --- | --- |
-| The other person's device, the [peer](/glossary#peer) | Your files, and your [IP address](/glossary#ip-address) on a direct connection, which [Hide my IP](/glossary#hide-my-ip) prevents |
+| The other person's device, the [peer](/glossary#peer) | Your files, and your [IP address](/glossary#ip-address), which [Hide my IP](/glossary#hide-my-ip) prevents. The two devices send each other their addresses while they connect, whichever route wins |
 | Floe's [signaling server](/glossary#signaling-server) | Your IP address while you are connected, the room id, and the byte count a receiver reports, but never a [link key](/glossary#link-key). See [What the signaling server can see](#what-the-signaling-server-can-see) |
 | The [relay](/glossary#relay), which is Cloudflare on floe.one | Each device's IP address on every transfer, and the timing and size of what it forwards. See [What the relay can see](#what-the-relay-can-see) |
 | Sentry and Umami, on the floe.one website only | Errors and anonymous page views, never the room id or the link key. See [Error monitoring and analytics](#error-monitoring-and-analytics) |
@@ -58,7 +58,7 @@ What it never does:
 - Receive, store, or inspect file data. File names and sizes travel between the two devices on
   the encrypted channel, and the only size the server is ever told is the byte total under
   [Aggregate statistics](#aggregate-statistics).
-- Receive a [link key](/glossary#link-key). An app joins a room with the room id alone.
+- Receive a [link key](/glossary#link-key). No app sends it when it joins a room.
 - Keep a record of who joined which room after the room has closed.
 - Log what you transfer, your file names, your IP address, a room id, or who you sent to.
 
@@ -68,8 +68,8 @@ is open, the server plays no further part in moving the files.
 ### What it holds, and for how long {#what-it-holds}
 
 Everything in this table lives in the server's memory only, so a restart forgets all of it. On
-floe.one, neither the server nor the proxy in front of it writes any of it to a log. The byte total under
-[Aggregate statistics](#aggregate-statistics) is the one thing the server stores for good.
+floe.one, the server writes none of it to a log, and the proxy in front of it keeps no request log. The
+byte total under [Aggregate statistics](#aggregate-statistics) is the one thing the server stores for good.
 
 | What | Held until |
 | --- | --- |
@@ -107,14 +107,14 @@ decrypted only on the recipient's device.
 
 On floe.one, Cloudflare sees each device's IP address and connection timing on every transfer,
 direct ones included. That is because the relay's operator is contacted before the route is
-decided. While a connection is being set up, every device asks the [STUN](/glossary#stun) server
-for its public address. Unless relay fallback is off, it also reserves a standby path through the
-relay, a TURN allocation. File data crosses the relay only when the relay path is the one that
-wins.
+decided. While a connection is being set up, a device asks the [STUN](/glossary#stun) server for its
+public address, a step that Floe Desktop and the CLI skip when they may only use the relay. Unless
+relay fallback is off, it also reserves a standby path through the relay, a TURN allocation. File
+data crosses the relay only when the relay path is the one that wins.
 
-Routing through a relay also changes who learns your IP address. On a
-[direct connection](/glossary#direct-connection) the two devices learn each other's, which is how
-any [peer-to-peer](/glossary#peer-to-peer) connection works. If you would rather not reveal yours,
+A relayed transfer does not by itself hide your IP address from the other person. While they
+connect, the two devices send each other their addresses, whichever route wins in the end, which is
+how any [peer-to-peer](/glossary#peer-to-peer) connection works. If you would rather not reveal yours,
 Floe Desktop's [Hide my IP address](/desktop/settings#hide-my-ip-address) forces the relay path so
 the other person sees the relay instead, and the [CLI](/glossary#cli)'s `--relay-only` flag does
 the same. Either way the transfer is then capped at 2 GB, as
@@ -158,7 +158,7 @@ default. They stop before contacting any server, so in those two cases the room 
 the device.
 
 A [request link](/desktop/request-links) from Floe Desktop 1.1 and later looks like
-`https://floe.one/r/<link id>#<room id>.<link key>`, and one from Floe Desktop 1.0.x like
+`https://floe.one/r/<link id>#<room id>.<link key>`, and one from an older Floe Desktop like
 `https://floe.one/r/<link id>#<room id>`, with no link key. The part after the `#` is the request
 link's secret, and it stays out of logs the same way. The link id before it is not secret. It sits
 in the address path, so it reaches the web host's request logs. It exists so that a report, or a
@@ -209,10 +209,11 @@ Beyond the transfer itself, and the requests you ask for yourself (`floe update`
 Floe Desktop's Settings), the CLI and Floe Desktop make two kinds of request on their own. Each has
 an off switch: the byte-count report above, and an update check.
 
-The update check runs once a day in Floe Desktop (GitHub builds 0.2.3 and later). The CLI does it
-only when you run `floe version`, at most once a day, and never during a transfer. It asks GitHub
-whether a newer release exists. The request carries nothing about you beyond what any web request
-reveals, and nothing downloads or installs by itself. Turn off **Check for updates** in the
+The update check runs when Floe Desktop starts (GitHub builds 0.2.3 and later), at most once a day.
+The CLI does it only when you run `floe version`, at most once a day, and never during a transfer. A
+check that fails does not count, so the next start, or the next `floe version`, tries again. The check
+asks GitHub whether a newer release exists. The request carries nothing about you beyond what any web
+request reveals, and nothing downloads or installs by itself. Turn off **Check for updates** in the
 desktop [Settings](/desktop/settings#check-for-updates), or set `FLOE_NO_UPDATE_CHECK=1` for
 either surface, and no request is made. Microsoft Store builds never check, because the Store
 updates them.
@@ -247,7 +248,7 @@ On the floe.one website:
 - **Umami** records cookieless, anonymous page views and a few events:
   - Page views carry the page path, the referring site, the browser, operating system, device
     type, screen size, language, and a location down to city. The location is worked out from the
-    IP address, which Umami says it does not keep.
+    IP address. Umami says its analytics records do not hold the address, though its server logs may.
   - Transfer outcomes: file count, total bytes, whether you were sending or receiving, direct or
     relay, and success or failure with one of 10 fixed reason labels. The tenth, `unverified`, is a
     transfer that a link key check stopped.
@@ -276,16 +277,16 @@ Five more companies can see a request, and none of them sees a file.
 | --- | --- | --- |
 | Vercel | Hosts the web app. | The IP address and page address of each request, which it may log, as any web host can. |
 | Microsoft Azure | Hosts the signaling server. | The IP address of each connection to the server, which the host and the [reverse proxy](/glossary#reverse-proxy) in front of the server may log. The server itself logs none. |
-| Google's public STUN servers, `stun.l.google.com` and `stun1.l.google.com` | A fallback when the server's own connection list cannot be fetched, and the default on a server with no relay. | Your IP address, and nothing about the transfer. |
+| Google's public STUN servers, `stun.l.google.com` and `stun1.l.google.com` | A fallback when the server's own connection list cannot be fetched or holds no relay credentials, and the default on a server with no relay. | Your IP address, and nothing about the transfer. |
 | Mintlify | Serves these docs at floe.one/docs. | Requests for docs pages, and page-view data it may collect with its own scripts. |
-| GitHub | Hosts the CLI and Floe Desktop releases. The install script that floe.one serves asks `api.github.com` for the newest release, then downloads it and its `checksums.txt` from `github.com`. The update checks and `floe update` ask GitHub too. | The IP address of each request, and which release was asked for. |
+| GitHub | Hosts the CLI and Floe Desktop releases. floe.one's install script asks `api.github.com` for the newest release, then downloads it and its `checksums.txt` from `github.com`, which passes each download on to `release-assets.githubusercontent.com`. The update checks and `floe update` ask GitHub too. | The IP address of each request, and which release was asked for. |
 
-An app falls back to Google's STUN servers when the signaling server is unreachable, or is limiting
-requests from your network.
+An app uses Google's STUN servers when the signaling server is unreachable, is limiting requests from
+your network, or has a relay but no credentials for it at that moment.
 
 A self-hosted instance uses neither of the first two. Until you configure a relay it uses Google's
 STUN servers on every connection, because the server then hands every client those two Google
-STUN addresses. With a relay configured, only the fallback in the table does. See
+STUN addresses. With a relay configured, only the cases above do. See
 [TURN relay](/self-hosting/turn-relay).
 
 One more service never sees a request from you. The total behind the homepage counter is stored as
@@ -318,10 +319,11 @@ page or build file it fetches replaces its stored copy. A request can fail while
 online. Something else running on the same origin could have written a copy of its own, and a failed
 request then runs it: see
 [What the link key cannot see](/how-it-works/known-limitations#what-the-link-key-cannot-see). That
-cache never holds a share link, a request link's page, an answer from the server, or these docs. The web app sets no cookies, uses no IndexedDB,
-writes to your clipboard only when you press a copy button and never reads it, and never asks for
-notification permission. How much a browser
-can hold while it receives is under
+cache never holds a share link, a request link's page, an answer from the server, or these docs.
+
+The web app sets no cookies, uses no IndexedDB, and never asks for notification permission. It never
+reads your clipboard, and writes to it only when you press a copy button, or **Share** when your browser
+cannot open its share sheet. How much a browser can hold while it receives is under
 [A browser receiver is limited by what the browser can hold](/how-it-works/known-limitations#a-browser-receiver-is-limited-by-what-the-browser-can-hold).
 
 ### In Floe Desktop {#on-your-device-desktop}
@@ -334,10 +336,13 @@ can hold while it receives is under
 | Your save folders, the tab you last used, your right-click menu choice, and, while a request link is open, the time it ends | The same profile | You delete the folder |
 | The update check's last answer (GitHub builds) | `%APPDATA%\floe\desktop-update-check.json` | The next check overwrites it, or you delete it |
 | The **Send with Floe** right-click entry (the installer build from GitHub, and the portable build once you turn it on) | A per-user registry key, `HKCU\Software\Classes\*\shell\Floe` | You turn off [Show in right-click menu](/desktop/settings#show-in-right-click-menu), or uninstall the installer build |
-| The name Windows shows on Floe's notifications (GitHub builds) | A per-user registry key under `HKCU\Software\Classes\AppUserModelId`, and a small icon file in your temp folder | You delete them. Uninstalling leaves them |
+| The name Windows shows on Floe's notifications, and which program they belong to (GitHub builds) | Per-user registry keys under `HKCU\Software\Classes\AppUserModelId` and `HKCU\Software\Classes\CLSID`, and a small icon file in your temp folder | You delete them. Uninstalling leaves them |
 | A pasted screenshot waiting to be sent | A folder whose name starts `floe-paste-` in your temp folder | The next time Floe starts |
 | A text note being sent | A folder whose name starts `floe-text-` in your temp folder | That transfer ends, or Floe quits. One left by a crash is removed the next time Floe starts |
 | A file that is still arriving | A `.part` file beside the place the finished file will take | It finishes and takes its real name, or the transfer fails or is canceled and the `.part` is deleted. A power loss, a forced quit or a failed final rename can leave one: see [If a transfer stops partway](/desktop/receiving#if-a-transfer-stops-partway) |
+
+Windows can give the Microsoft Store build a private copy of `%APPDATA%\floe`. That copy is deleted when you
+uninstall the app, settings and History included: see [Uninstall](/desktop/installation#uninstall).
 
 A registry key is an entry in Windows' own settings database, and `HKCU` is the part of it that
 belongs to your user account. A request link itself, its link key and its secret token are held in

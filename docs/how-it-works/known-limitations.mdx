@@ -15,7 +15,7 @@ do about it.
 ## The short version {#the-short-version}
 
 Most people meet three of these. Anyone who has your link or room code can receive your files, so
-send it only to the person it is for. On a direct connection the other person's device learns
+send it only to the person it is for. While the two devices connect, the other person's device learns
 your IP address, unless you turn on Hide my IP. A browser that receives can hold only so much, so
 receive very large transfers with Floe Desktop or the CLI, or in smaller batches on a phone.
 
@@ -51,8 +51,8 @@ What each app does with the link key decides how far that goes:
 | The web app's Send page, `floe send` 1.12 and later, or **Send** in Floe Desktop 1.1 and later | Only detects: it stops on a wrong proof, and goes on when no proof comes. | Take the whole file, by playing a receiver that holds no link key. |
 | `floe receive` before 1.12, **Receive** in Floe Desktop before 1.1, or a web app image before 1.12.0 | Ignores it on a share link. An old web app image cannot open a request link that holds one. | What it could do with no check at all. |
 
-So a request link from Floe Desktop 1.1 and later is checked both ways, and one from Floe Desktop
-1.0.x is checked neither way, because it holds no link key.
+So a request link from Floe Desktop 1.1 and later is checked both ways, and one from an older Floe
+Desktop is checked neither way, because it holds no link key.
 
 **A sender that only detects can lose the whole file.** It cannot tell a server playing a receiver
 from a real receiver with no link key, such as someone who typed the room code, so it goes on. That
@@ -82,7 +82,7 @@ the code is choosing no check. The server also chooses the code's text and the r
 to.
 
 A link with no link key has no check either, and nothing on screen tells a checked link from an
-unchecked one. That covers a request link from Floe Desktop 1.0.x and every older share link.
+unchecked one. That covers a request link from Floe Desktop before 1.1 and every older share link.
 
 **What you can do:** give the link rather than the code when the check matters, and share from the
 web app, `floe` 1.12 or later, or Floe Desktop 1.1 or later, so that the link holds a link key.
@@ -159,7 +159,9 @@ a new one, which gets a new link and a new code.
 
 A [direct connection](/glossary#direct-connection) is two devices talking to each other, which
 means each one knows where the other is. That is not a leak; it is how any
-[peer-to-peer](/glossary#peer-to-peer) connection works, and a video call does the same thing.
+[peer-to-peer](/glossary#peer-to-peer) connection works, and a video call does the same thing. The two
+devices exchange their addresses while they connect, so this holds even when the transfer then goes
+through the relay.
 
 With a [request link](/glossary#request-link), that happens as soon as the sender starts the send
 and the two devices connect, before the person who made the link accepts or declines. Declining
@@ -274,6 +276,11 @@ Closing a laptop's lid usually puts it to sleep, and a sleeping device ends the 
 as closing the app. The browser page asks to keep the screen on, and Floe Desktop asks Windows to
 stay awake, but closing the lid or choosing **Sleep** still wins.
 
+The CLI asks for neither, so a computer set to sleep when idle can do so in the middle of a
+`floe send` or `floe receive`. For a long transfer, turn idle sleep off, or start `floe` under a tool
+that keeps the computer awake: `caffeinate -i floe receive <code>` on macOS, or
+`systemd-inhibit floe receive <code>` on Linux.
+
 What each side of a browser transfer sees once the sleeping device wakes:
 
 | Who | What they see |
@@ -282,7 +289,9 @@ What each side of a browser transfer sees once the sleeping device wakes:
 | The receiver, when a file had finished | “Received 1 of 3 files. The transfer ended before the rest arrived.”, with its own numbers. The finished files stay in the list. |
 | The receiver, when no file had finished | “Connection failed. Ask the sender to try again. If they turned the relay off, ask them to leave it on.” See [Troubleshooting](/troubleshooting#could-not-connect-ask-the-sender-to-enable-network-relay-and-try-again). |
 
-Floe Desktop usually reads "The connection dropped before the transfer finished" on either side.
+In Floe Desktop, **Send** usually reads "The connection dropped before the transfer finished", and
+**Receive** usually reads "The transfer stalled". A request link's card says only how many files were
+saved, such as "4 of 12 files saved".
 
 Do not count on the old link: after a sleep it can stop working without a message on the sender's
 page. Start a new transfer instead:
@@ -337,6 +346,16 @@ Two things the check does not do:
 disk. `sha256sum` on Linux,
 `shasum -a 256` on macOS, `Get-FileHash` on Windows.
 
+### File dates and permissions do not travel {#file-dates-and-permissions-do-not-travel}
+
+Floe sends a file's name, its place in a folder, its size and its contents, and nothing else about
+it. A received file has the time it was saved, not the original's date. In a browser's **Download
+ZIP**, every file has the time the archive was made. On macOS and Linux, a received script or program
+has lost its executable permission.
+
+**What you can do:** put the files in an archive, such as a `.tar`, before you send them when their
+dates or permissions matter. To run a received script, use `chmod +x <file>` first.
+
 ### Windows cannot keep two names that differ only by a reserved character {#windows-cannot-keep-two-names-that-differ-only-by-a-reserved-character}
 
 Windows refuses `< > : " | ? *` in a file name, so Floe Desktop and `floe receive` on Windows
@@ -356,7 +375,9 @@ Windows.
 
 **What you can do:** if the distinction matters, rename the files before sending, or send to
 `floe receive` on macOS or Linux. The progress line of `floe receive` and the History in Floe
-Desktop both show the name that was actually written, so you can always tell what landed where.
+Desktop both show the name that was actually written, with two limits. That line shortens a name of
+more than 30 characters. In `floe` 1.12.12 and earlier, it cuts off the end, where the number is.
+History lists the first 200 names of a transfer.
 
 ### Very deep or very long paths are refused {#very-deep-or-very-long-paths-are-refused}
 

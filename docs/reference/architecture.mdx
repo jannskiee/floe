@@ -41,7 +41,7 @@ channel between the two peers.
 2. The sender joins the room, which is the first time the server sees the room id. The server
    assigns the role `sender`.
 3. The CLI and Floe Desktop then register the room id with `POST /api/code` to get a
-   [room code](/glossary#room-code). The web app never does.
+   [room code](/glossary#room-code). The web app never does, and neither does `floe send --link-only`.
 4. The sender displays what it has to share and waits: a link on every surface, a room code on the
    CLI and Floe Desktop, and a QR code on the web app and Floe Desktop. All three surfaces put the
    room id in the **fragment** of the link, and the web app, `floe` 1.12 and later and Floe Desktop
@@ -279,7 +279,7 @@ rooms exist only while the server's policy file turns request links on (see
 | Floe Desktop, on `/ws` | `join-room` with `roomId`, `hostToken` and `endsIn` | Makes the room, or reclaims it. |
 | The sender, on Socket.IO (the page a request link opens) or on `/ws` (`floe send --to`) | `request-join` with the room id | Takes the sending seat, and never makes a room. |
 | Floe Desktop | `request-seal` | Seals the room once the data channel is open. It does nothing while no sender is seated. |
-| Floe Desktop | `request-reopen` | Unseals the room and unseats a seated sender with `room-full`, so the next `request-join` can take the seat. Sent when a pairing ends without a drop, and when you click **Keep waiting** after a decline. |
+| Floe Desktop | `request-reopen` | Unseals the room and unseats a seated sender with `room-full`, so the next `request-join` can take the seat. Sent when a pairing ends without a drop, when you click **Keep waiting** after a decline, and after a reconnect that puts the link back to waiting. |
 | Floe Desktop | `request-close` | Ends the room and its reservation. A sender seated in a room that has not sealed gets `link-ended`. |
 
 ### The host token and the room id {#the-host-token-and-the-room-id}
@@ -350,8 +350,8 @@ The server checks a `request-join` in this order:
 10. Otherwise: `request-joined` with role `visitor` to the sender, and `user-connected` to the host.
 
 The two cases with no answer are why a client should not send `request-join` again to be safe. The
-request-link page and `floe send --to` each wait 10 seconds for an answer, then report that none
-came.
+request-link page and `floe send --to` each wait 10 seconds for an answer, then say
+`Request links are not available on this Floe server.`
 
 ### How a request room seals and ends
 
@@ -376,7 +376,7 @@ What `request-join` answers afterward depends on how the link ended:
 | How the link ended | What the server keeps | What `request-join` answers |
 |--------------------|-----------------------|-----------------------------|
 | A `request-close` for a sealed room, which means the link was used | A mark that the link was used, for 24 hours | `room-full`. A host join with the link's token answers `room-full` too, so the link cannot be made again |
-| A `request-close` for a room that still waited. Floe Desktop sends it for **Close link**, at the link's end time, and when it quits | A mark that the link ended, for 24 hours. It holds no room and no seat, and making the link again with its token clears it | `link-ended` |
+| A `request-close` for a room that still waited. Floe Desktop sends it for **Close link**, at the link's end time, and when it quits. Version 1.1 and later also sends it, after a `request-reopen`, when a fifth sender fails the [link key](/glossary#link-key) check | A mark that the link ended, for 24 hours. It holds no room and no seat, and making the link again with its token clears it | `link-ended` |
 | A lapse with no `request-close`, because the computer slept, went offline or was turned off | The room id and the end its host named in `endsIn`, until 24 hours after that end | `host-absent` until that end, since Floe Desktop may come back, then `link-ended` for 24 hours |
 
 A link past the 7-day ceiling is marked ended at once. A lapsed link younger than that, whose host
@@ -451,7 +451,7 @@ default and logs one line, as
 [Configuration](/self-hosting/configuration#two-things-about-the-limits) describes.
 
 The failed-lookup budget counts the other way around, on purpose: only a miss is recorded, and a
-lookup that finds a live code costs nothing. The budget is spent before the lookup runs. A caller
+lookup that finds a live code costs nothing. The budget is checked before the lookup runs. A caller
 that has run out therefore gets the same `429` whether the code it asked about is live, expired, or
 was never registered. That includes a code that works: once an address has 10 misses inside the
 window, every lookup from it answers `429` until misses age out.

@@ -1,7 +1,7 @@
 ---
 title: "Configuration reference"
 sidebarTitle: "Configuration"
-description: "Environment variable reference for a self-hosted Floe instance, covering client build-time URLs, CORS, TURN credentials, and stats persistence."
+description: "Environment variable reference for a self-hosted Floe instance: addresses, CORS, rate limits, request links, TURN credentials, and stats persistence."
 keywords: ["environment variables", "CLIENT_URL", "POLICY_FILE", "TRUSTED_PROXY_COUNT", "settings", "env file"]
 ---
 
@@ -18,9 +18,11 @@ is optional and has a working default.
 
 ## Variables
 
-`CLIENT_URL` is the one you must set, as soon as anyone opens the web app at an address other than
-`http://localhost:3000` (or the port you set in `CLIENT_PORT`). Every other variable is optional.
-Each name links to its entry under [Variable reference](#variable-reference).
+Set `CLIENT_URL` and `NEXT_PUBLIC_SOCKET_URL` together, as soon as anyone opens the web app at an
+address other than `http://localhost:3000` (or the port you set in `CLIENT_PORT`). Behind one domain,
+set `NEXT_PUBLIC_SOCKET_URL` to an empty value. Behind a reverse proxy, set `TRUSTED_PROXY_COUNT`
+too. Every other variable is optional. Each name links to its entry under
+[Variable reference](#variable-reference).
 
 The Service column says who reads each one. `server` and `client (runtime)` take effect when the
 container is recreated with `docker compose up -d`. `client (build)` takes effect only when you
@@ -62,8 +64,9 @@ loads no analytics script. You cannot add them through `.env`. `NEXT_PUBLIC_SENT
 published image nor the build overlay takes them. The way to add them is a client you build with
 Node from the repository, with both in `client/.env.local` before `pnpm build` (see
 [Run without Docker](/self-hosting/without-docker)).
-Only `SENTRY_DSN` is read while the client runs, and only for errors on the client's own server
-side. See [Security and privacy](/security-privacy#error-monitoring-and-analytics).
+Only `SENTRY_DSN` is read while the client runs, and it covers only the client's own server side:
+errors there, and a 10% sample of performance traces. See
+[Security and privacy](/security-privacy#error-monitoring-and-analytics).
 
 ### What to know about the limits {#two-things-about-the-limits}
 
@@ -133,7 +136,7 @@ Address that **Report this link**, on the page a sender opens from a [request li
 
 It takes exactly one address in a plain shape. That is letters, digits and `.` `_` `+` `-` before the `@`, then a hostname with at least one dot, at most 254 characters in all. Anything else counts as unset, including two addresses, a name in front of the address, and a space before or after it.
 
-Read at request time from the client container's environment, so changing it needs only `docker compose up -d`, no rebuild. Compose passes it through from `.env`, which takes a current `docker-compose.yml`: a copy downloaded before this variable existed leaves it out without a word. On Unraid it is the Floe-Client template's advanced **Request Link Report Email** field. It needs a web client newer than version 1.11.0: see [What an older web app shows](/self-hosting/operations#older-web-app-versions). floe.one uses a built-in address and ignores this variable. What the sender sees is in [Report a link](/web-app/request-links#report-a-link).
+Read at request time from the client container's environment, so changing it needs only `docker compose up -d`, no rebuild. Compose passes it through from `.env`, which takes a current `docker-compose.yml`: a copy downloaded before this variable existed leaves it out without a word. On Unraid it is the Floe-Client template's **Request Link Report Email** field, under **Show more settings**. It needs a web client newer than version 1.11.0: see [What an older web app shows](/self-hosting/operations#older-web-app-versions). floe.one uses a built-in address and ignores this variable. What the sender sees is in [Report a link](/web-app/request-links#report-a-link).
 
 ### `PORT` {#port}
 
@@ -149,7 +152,7 @@ Standard Node.js runtime flag. The server image sets it to `production`, and Com
 
 ### `CLIENT_URL` {#client-url}
 
-The web app's origin, which the server lets in through its CORS check and its [WebSocket](/glossary#websocket) origin check. Read as a URL: the scheme, the hostname and the port have to match, while letter case, a default port, a path and a trailing slash make no difference. A server image of version 1.12.3 or earlier compares the value as text instead, so write it there the way a browser sends an origin: in lowercase, with no default port, no path and no trailing slash. Use `https://floe.example.com` for a [one-domain deployment](/self-hosting/reverse-proxy), or `https://app.your-domain.com` when the client has its own subdomain. Under Compose it defaults to `http://localhost:` and the value of `CLIENT_PORT`. A value you set has to carry the port itself. Holds **one** origin. A comma-separated list never adds a second origin, and usually adds none: `https://a.example.com,https://b.example.com` lets in neither. It governs browser traffic only: the CLI and Floe Desktop reach your server regardless of it, as long as any proxy in front passes the `Host` header through. That rule, and the origins the server always accepts, are in [Origins the server accepts](/self-hosting/production#cors-note).
+The web app's origin, which the server lets in through its CORS check and its [WebSocket](/glossary#websocket) origin check. Read as a URL: the scheme, the hostname and the port have to match, while letter case, a default port, a path and a trailing slash make no difference. A server image of version 1.12.3 or earlier compares the value as text instead, so write it there the way a browser sends an origin: in lowercase, with no default port, no path and no trailing slash. Use `https://floe.example.com` for a [one-domain deployment](/self-hosting/reverse-proxy), or `https://app.your-domain.com` when the client has its own subdomain. Under Compose it defaults to `http://localhost:` and the value of `CLIENT_PORT`. A value you set has to carry the port itself. Holds **one** origin. A comma-separated list never adds a second origin, and usually adds none: `https://a.example.com,https://b.example.com` lets in neither. The CLI and Floe Desktop need no entry of their own. When they use an address that is not this one, any proxy in front has to pass the `Host` header through. That rule, and the origins the server always accepts, are in [Origins the server accepts](/self-hosting/production#cors-note).
 
 ### `TRUSTED_PROXY_COUNT` {#trusted-proxy-count}
 
@@ -159,7 +162,7 @@ The number of reverse proxies in front of the server. The server reads each visi
 |---|---|
 | Nothing: the server's port is reached directly | `0` |
 | One reverse proxy | `1` |
-| A CDN in front of a reverse proxy | `2` |
+| A CDN in front of a reverse proxy | `2`, once the proxy passes on the address the CDN sent. See [Run behind one domain](/self-hosting/reverse-proxy#floe-configuration). |
 
 What an empty or missing value means depends on how you run the server. Docker Compose and the
 Unraid template pass `0` when you set nothing, because publishing container ports directly is
@@ -171,7 +174,9 @@ does not start with a number, such as a word, counts as `0`, and so does a negat
 server then logs one line at startup:
 `TRUSTED_PROXY_COUNT is not a whole number, so the default of 0 is in use. Set it to the number of reverse proxies in front of this server, or 0 if there are none.`
 The line never repeats the value. A value that starts with a number is read up to the first
-character that is not a digit, and logs nothing: `1.5` counts as `1`.
+character that is not a digit, and logs nothing: `1.5` counts as `1`. A server image of version
+1.11.0 or earlier writes neither line, and one of version 1.11.3 or earlier writes none for a word
+or a negative number.
 
 Set it too high, and clients can write their own `X-Forwarded-For` and pick the address every
 limit counts them under. Set it too low behind a proxy, and every visitor arrives as the proxy's
@@ -198,7 +203,7 @@ Maximum new connections admitted per address per 60 seconds, counted across Sock
 
 ### `MAX_SOCKETS_PER_IP` {#max-sockets-per-ip}
 
-Maximum connections one address holds open at once, counted across Socket.IO and WebSocket together. A browser tab on a transfer page holds one, as does `floe send` or `floe receive` while it runs, and each Floe Desktop transfer or open request link. A connection over the cap is refused with `Rate limit exceeded`, the same refusal `MAX_CONNECTIONS_PER_IP` gives, so the web app shows the same banner. A refused attempt is counted against neither limit, and the next attempt gets in once another connection from that address has closed. Raise this when many people share one address, such as an office behind one router. A server image of version 1.11.1 or earlier has no such cap.
+Maximum connections one address holds open at once, counted across Socket.IO and WebSocket together. A browser tab on a transfer page holds one, as does `floe send` or `floe receive` while it runs, and each Floe Desktop transfer or open request link. A connection over the cap is refused with `Rate limit exceeded`, the same refusal `MAX_CONNECTIONS_PER_IP` gives, so the web app shows the same banner. A refused attempt is counted against neither limit, and the next attempt gets in once another connection from that address has closed. Raise this when many people share one address, such as an office behind one router. A server image of version 1.11.1 or earlier has no such cap. Under Compose, changing it also needs a `docker-compose.yml` from 1.11.2 or later: an older copy does not pass it to the server, so setting it in `.env` does nothing and the cap stays at 60.
 
 ### `MAX_TURN_REQUESTS_PER_IP` {#max-turn-requests-per-ip}
 
@@ -210,7 +215,7 @@ Maximum requests per address per 60 seconds against the [room code](/glossary#ro
 
 ### `MAX_FAILED_CODE_RESOLVES` {#max-failed-code-resolves}
 
-Maximum **failed** lookups on `GET /api/code/:code` per address per 60 seconds. This is the guessing budget; `MAX_CODE_REQUESTS_PER_IP` above is the volume ceiling, and both apply. Only misses count: a lookup that finds a live code costs nothing, so a receiver holding a real code is never turned away by its own retries. The budget is checked before the lookup. An address that has used it up therefore gets the same `429` whatever it asks about, a working code included, until its misses are more than 60 seconds old. Raise this only if a shared address legitimately mistypes codes more than 10 times a minute.
+Maximum **failed** lookups on `GET /api/code/:code` per address per 60 seconds. This is the guessing budget; `MAX_CODE_REQUESTS_PER_IP` above is the volume ceiling, and both apply. Only misses count: a lookup that finds a live code costs nothing, so a receiver holding a real code is never turned away by its own retries. The budget is checked before the lookup. An address that has used it up therefore gets the same `429` whatever it asks about, a working code included, until its misses are more than 60 seconds old. Raise this only if a shared address legitimately mistypes codes more than 10 times a minute. Under Compose it needs a `docker-compose.yml` from 1.11.0 or later: an older copy does not pass it to the server, so setting it in `.env` does nothing and the budget stays at 10.
 
 ### `MAX_ACTIVE_CODES` {#max-active-codes}
 
@@ -222,11 +227,11 @@ Absolute path to the request-link policy file, a small JSON file such as `{"requ
 
 ### `CLOUDFLARE_TURN_KEY_ID` {#cloudflare-turn-key-id}
 
-Turn Token ID of a [Cloudflare Realtime TURN](https://developers.cloudflare.com/realtime/turn/) key. With the API token below, the server mints TURN credentials, each valid for 24 hours, from Cloudflare's managed network, so you need no public IP, extra ports, or TLS certificates. Takes precedence over the coturn variables. Both Cloudflare variables are read once at startup, and setting only one of them leaves Cloudflare unused, with one line in the log saying so. A server image of version 1.11.7 or earlier logs nothing.
+ID of a [Cloudflare Realtime TURN](https://developers.cloudflare.com/realtime/turn/) key, which some Cloudflare pages call the Turn Token ID. With the key's secret below, the server mints TURN credentials, each valid for 24 hours, from Cloudflare's managed network, so you need no public IP, extra ports, or TLS certificates. Takes precedence over the coturn variables. Both Cloudflare variables are read once at startup, and setting only one of them leaves Cloudflare unused, with one line in the log saying so. A server image of version 1.11.7 or earlier logs nothing.
 
 ### `CLOUDFLARE_TURN_KEY_API_TOKEN` {#cloudflare-turn-key-api-token}
 
-API token that pairs with `CLOUDFLARE_TURN_KEY_ID`. Keep it secret.
+The secret of the same key, which some Cloudflare pages call its API token. It is not an API token of your Cloudflare account. Pairs with `CLOUDFLARE_TURN_KEY_ID`. Keep it private.
 
 ### `TURN_SECRET` {#turn-secret}
 
@@ -242,7 +247,7 @@ Set it to `off` when your self-hosted coturn has no TLS certificate. The server 
 
 ### `UPSTASH_REDIS_REST_URL` {#upstash-redis-rest-url}
 
-REST URL of an [Upstash Redis](https://upstash.com) database, used to durably persist the global transfer counter shown on the homepage. If empty, the counter runs in memory only and resets to 0 on every restart. The total is kept under the key `floe:bytes_total`, which is where to read it or reset it. Two instances given the same database share one total.
+REST URL of an [Upstash Redis](https://upstash.com) database, used to durably persist the global transfer counter shown on the homepage. If empty, the counter runs in memory only and resets to 0 on every restart. The total is kept under the key `floe:bytes_total`, which is where to read it or reset it. A running server answers from its own copy, which only goes up, so restart the server after a reset. Two instances given the same database add to one total, though each can show a lower figure until it restarts or adds a report of its own.
 
 ### `UPSTASH_REDIS_REST_TOKEN` {#upstash-redis-rest-token}
 

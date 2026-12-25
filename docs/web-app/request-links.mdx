@@ -19,9 +19,9 @@ but the browser.
   in current Chrome and Edge on a computer, and the page says "Works in current Chrome
   and Edge on a computer." under its heading. The page does not turn a phone, a tablet or another
   browser away, so you can try it there. Keep the page open and the screen on until the last file
-  arrives, and if it does not work, use Chrome or Edge on a computer. The page refuses only a browser
-  without [WebRTC](/glossary#webrtc), the feature Floe uses to connect two devices, with "This
-  browser cannot send through Floe".
+  arrives, and if it does not work, use Chrome or Edge on a computer. When it opens, the page refuses
+  only a browser without [WebRTC](/glossary#webrtc), the feature Floe uses to connect two devices,
+  with "This browser cannot send through Floe".
 </Info>
 
 To send from a terminal instead, see [Send through a request link](/cli/send#send-through-a-request-link).
@@ -87,8 +87,9 @@ server that passes the encrypted data along. The other side then sees the relay'
 yours. It is off each time the page opens, and it takes effect when you click **Send**. See
 [Hide my IP](/glossary#hide-my-ip) and [What each side can see](#what-each-side-can-see).
 
-Opening a different request link in the same tab reloads the page, and the selection with it. While an
-attempt is under way, from **Send** to its end, the page ignores the new link.
+Opening a different request link in the same tab loads that link's page, with nothing picked. While an
+attempt is under way, from **Send** to its end, that stops the drop: see
+[Keep the page open](#keep-the-page-open).
 
 ## Send and wait for them to accept {#send-and-wait}
 
@@ -98,9 +99,9 @@ let you in, the two computers have up to 75 seconds to connect.
 
 A link from Floe Desktop 1.1 and later holds a [link key](/glossary#link-key) behind the [room](/glossary#room) id, as
 `/r/<link id>#<room id>.<link key>`. The page then gives their computer up to 15 seconds to prove it
-holds the same link key, and names no file before that. A computer that cannot prove it learns no file's name or bytes,
-and the page says "Couldn't confirm their computer". A link from Floe Desktop 1.0.x holds no link key
-and has no such check, and nothing on the page tells the two apart. See
+holds the same link key, and names no file before that. A computer that cannot prove it learns no file's
+name or bytes, and the page says "Couldn't confirm their computer". A link from a Floe Desktop older than
+1.1 holds no link key and has no such check, and nothing on the page tells the two apart. See
 [What the link key checks](/how-it-works/known-limitations#the-signaling-server-is-trusted-to-introduce-you-honestly).
 
 Then the page reads "Waiting for them to accept" with a countdown, such as "They have 9 min to answer.
@@ -118,9 +119,10 @@ answer in time, nothing is sent, and **Back to files** returns to your selection
 
 The sending happens in your browser tab, so the tab has to stay open until the last file arrives. Keep the
 tab in front. While the page connects, waits or sends, your browser asks before the tab is closed or
-reloaded. The **Privacy** and **Terms** links at the bottom of the page ask the same way. For that time the
-page does not reload by itself either: when Floe's web app is updated mid-drop, the reload waits until the
-attempt ends. See [The page reloaded by itself](/troubleshooting#the-page-reloaded-by-itself).
+reloaded, except on an iPhone or iPad, where it never asks. The **Privacy** and **Terms** links at the bottom
+of the page ask the same way. For that time the page does not reload by itself either: when Floe's web app is
+updated mid-drop, the page keeps the version it loaded until the attempt ends. See
+[The page reloaded by itself](/troubleshooting#the-page-reloaded-by-itself).
 
 If you leave anyway, the drop stops. After a reload the page starts again with nothing picked. If they had
 already accepted, the link is used: ask for a new one. Before they accepted, the same link still works.
@@ -248,7 +250,7 @@ version, where a few of them read differently: see
 |---|---|---|
 | “Open in your browser”, with “Open the link in current Chrome or Edge on a computer.” and a box titled “To use this phone instead” | The link was opened inside another app's built-in browser, such as a chat app's. Nothing of the page loads until you continue. | Open the link in current Chrome or Edge on a computer, or follow the steps in the box to open it in your phone's own browser. See [Open in your browser](/troubleshooting#open-in-your-browser). |
 | “This link looks incomplete”, then “Copy the whole link again, including everything after the # sign.” | The link was cut short, often at the `#` or at the dot before its [link key](/glossary#link-key). It also shows after **Send** when their Floe asked for a link key and this link had lost it. | Copy the whole link again from where you got it. If a whole link on a [self-hosted](/glossary#self-hosted) server still reads this, its web app is older than 1.12.0: tell the person who made the link. |
-| “This browser cannot send through Floe”, then “Open the link in current Chrome or Edge.” | This browser lacks WebRTC, the feature Floe uses to connect two computers. It is the one thing the page checks for. | Open the link in current Chrome or Edge. |
+| “This browser cannot send through Floe”, then “Open the link in current Chrome or Edge.” | This browser lacks WebRTC, the feature Floe uses to connect two computers. It is the one thing the page needs when it opens. | Open the link in current Chrome or Edge. |
 | “This browser cannot pick folders. Drag the folder in, or zip it first.” | This browser has no working folder picker, or a folder you dropped could not be read as one. | Do what the message says. |
 | “Empty folders are not sent.” | A folder you dropped held an empty folder. The files are still selected. | Nothing. Zip the folder first if the empty folders matter. |
 | “Relayed drops are capped at 2 GB. Turn off Hide my IP, or send 2 GB or less.” | With Hide my IP on, the drop goes through the relay, and your selection is over 2 GB. | Turn off Hide my IP, or click **Clear** and pick 2 GB or less. |

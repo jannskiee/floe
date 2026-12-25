@@ -53,9 +53,13 @@ instance that sets a non-empty socket URL loses it silently.
 
 <Warning>
   The server answers on `/ws` exactly. A trailing slash or a path prefix does not match, and the
-  server answers that upgrade `404 Not Found`, with no log line. If you proxy from a subpath, strip
-  the prefix so the server still sees exactly `/ws`. A query string is fine.
+  server answers that upgrade `404 Not Found`, with no log line. A query string is fine.
 </Warning>
+
+Give the instance a hostname of its own. The web app always asks for `/_next/`, `/api/config`, and
+`/socket.io/` at the root of its address, so it does not work under a subpath such as
+`https://example.com/floe`. Only the CLI and Floe Desktop can use such an address, when the proxy
+strips the prefix so that the server still sees exactly `/ws`.
 
 A server image of version 1.11.0 or earlier answers such an upgrade with nothing at all, and the
 connection closes about 1 second later.
@@ -197,7 +201,10 @@ visit. A server image of version 1.12.3 or earlier compares the value as text in
 
 `TRUSTED_PROXY_COUNT` must equal the number of proxy hops in front of the
 signaling server. One reverse proxy means `1`. A CDN in front of that proxy means
-`2`. Setting it higher than your real hop count lets clients forge
+`2`, as long as the proxy passes on the address the CDN sent. The nginx setup above
+does. Caddy and Traefik leave it out until you list the CDN's addresses as trusted
+(`trusted_proxies` in Caddy, `forwardedHeaders.trustedIPs` in Traefik), and until then
+every visitor counts as the CDN. Setting it higher than your real hop count lets clients forge
 `X-Forwarded-For` and slip past the per-address [rate limits](/glossary#rate-limit). Leaving it at `0`,
 which is what Compose passes when `.env` does not set it, makes every user count
 as the proxy's own address. All of them then share one set of limits, and the room seal that

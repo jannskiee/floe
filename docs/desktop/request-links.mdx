@@ -82,6 +82,10 @@ Go to **Receive** and choose **Request link**. The form has three fields and a c
 | **Link ends** | **In 30 minutes**, **In 1 hour**, **In 8 hours**, **In 24 hours** (the default), **In 3 days** or **In 7 days**. The choice is not remembered between links. |
 | **Auto-accept** | A check under **Link ends**, off on every new link and never remembered. With it on, drops through this link save without asking, except unusual ones. See [Auto-accept](#auto-accept). |
 
+Opening Settings or another tab turns **Auto-accept** off again and keeps the other fields as you left them, until
+you make a link or start over. In Floe Desktop 1.1.9 and earlier, **Label** and **Link ends** go back to their
+defaults too.
+
 In **Save to**, a relative path such as `Pictures\Drops` is read from your home folder, so that one is the
 Drops folder in your Pictures folder. Variables such as `%USERPROFILE%` and a leading `~` work, and the
 quotes that File Explorer's **Copy as path** adds are dropped. The folder does not have to exist yet. A
@@ -136,8 +140,8 @@ top reads **AUTO-ACCEPT**. A drop that qualifies starts at once. With notificati
 "Receiving files through your request link", with no taskbar flash and no `(1) Floe` title (see
 [Notifications](/desktop/settings#notifications) for when Windows shows one). The card shows the drop
 arriving, **Cancel drop** stops it as usual, and History marks it "Accepted automatically". If two automatic
-Accepts on one link find the sender already gone within 10 minutes, Floe stops showing that notification for
-the link.
+Accepts on one link find the sender already gone within 10 minutes, Floe stops showing that notification for the
+link until fewer than two of them fall in the last 10 minutes.
 
 Some drops still ask, with **Accept** and **Decline** as usual:
 
@@ -171,8 +175,8 @@ each file, renamed shortcut-type files, and [who sees your IP address](#who-sees
 
 Floe shows the link with **Copy link** and **Close link**, and a line such as "Ends today, 2:05 PM". A later
 day reads like “Ends Oct 9, 2:05 PM”, and a link made with Auto-accept adds “· Accepts automatically”. In Floe
-Desktop 1.1 and later, a request link looks like `https://floe.one/r/<link id>#<room id>.<link key>`. In Floe
-Desktop 1.0.x it looks like `https://floe.one/r/<link id>#<room id>`, with no link key.
+Desktop 1.1 and later, a request link looks like `https://floe.one/r/<link id>#<room id>.<link key>`. Before 1.1 it
+looks like `https://floe.one/r/<link id>#<room id>`, with no link key.
 
 <Frame caption="An open link, waiting for files">
   <img src="/images/desktop/request-link-waiting.png" style={{ width: "100%", maxWidth: "476px", borderRadius: "12px" }} alt="Floe Desktop's Request link view with an open link labeled Acme footage, Copy link and Close link buttons, the end time, and Waiting for files." />
@@ -194,13 +198,13 @@ page, so the web server behind floe.one never sees it. It holds two things:
   your Floe and the sender each prove they hold it, and no server receives it.
 
 A link from Floe Desktop 1.1 and later is checked both ways. The sender's page names no file until your Floe
-has proved itself, and your Floe shows no request and saves nothing until the sender has. A link from Floe
-Desktop 1.0.x holds no link key and is checked neither way. What this does not cover is under
+has proved itself, and your Floe shows no request and saves nothing until the sender has. A link from an older
+Floe Desktop holds no link key and is checked neither way. What this does not cover is under
 [What the link key cannot see](/how-it-works/known-limitations#what-the-link-key-cannot-see).
 
-From the terminal, a sender needs `floe` 1.12 or later for a link from Floe Desktop 1.1 or later. `floe` 1.11.7
-reads the link key as a damaged link and stops with its `This link looks incomplete` line, and a `floe` older
-than 1.11.0 has no `--to`.
+From the terminal, a sender needs `floe` 1.12 or later for a link from Floe Desktop 1.1 or later. `floe` 1.11.0 to
+1.11.7 read the link key as a damaged link and stop with their `This link looks incomplete` line, and a `floe`
+older than 1.11.0 has no `--to`.
 
 While the link waits, Floe reads "Waiting for files". Floe cannot tell when the link is opened, so a chat
 app's preview of it changes nothing. Floe hears from the sender only when they click **Send**.
@@ -351,9 +355,10 @@ receive (see [Receiving files](/desktop/receiving#names-windows-cannot-represent
 
 The card reads, for example, **RECEIVING 2 OF 12 FROM ACME FOOTAGE**, and shows which file is arriving, how
 much has arrived, the speed, and the time left. **Cancel drop** stops it, and reads **Stopping** until the
-drop has stopped, which can take a few seconds. You can minimize the window. From
-the moment the drop is accepted until it ends, Floe asks Windows to keep the PC awake; the screen can still
-turn off. It does not keep the PC awake while a link only waits.
+drop has stopped. That can take a few seconds, or up to 5 minutes while Floe retries a finished file that another
+program is holding. You can minimize the window. From the moment the drop is accepted until it ends, Floe asks
+Windows to keep the PC awake; the screen can still turn off. It does not keep the PC awake while a link only
+waits.
 
 There is no resume. If the connection drops, the drop stops: files already saved stay, the file that was
 moving is discarded, and the sender can send the rest with a new link.
@@ -376,8 +381,8 @@ screen turns off. The drop then stops, the files already saved stay, and the fil
 sent again through a new link.
 
 On a PC with a battery, the card reminds you with "Keep this laptop plugged in and open" under the progress.
-It appears once the drop has run for 1 minute with more than 5 minutes left, and stays until that drop ends,
-so a short drop never shows it. A PC without a battery never shows it.
+It appears once the card has shown the drop for 1 minute with more than 5 minutes left, so a short drop never shows
+it. It stays until that drop ends or you open another view in Floe. A PC without a battery never shows it.
 
 ## When it finishes {#when-it-finishes}
 
@@ -458,11 +463,14 @@ The card reads **DROP STOPPED** with one sentence saying why and how many files 
 
 - Files saved before the stop stay in the drop's folder, and **Show in folder** opens it when a file was
   saved.
-- A drop that saved nothing leaves no folder behind and adds no row to History, unless it kept a `.part` file
-  as below.
-- The file that was arriving is deleted. The one exception is a finished file Windows would not let Floe move
-  into place, often because another program was holding it. Floe retries for 5 minutes, and if it still
-  fails, the complete file stays in the drop's folder with a `.part` ending.
+- A drop that saved nothing leaves no folder behind, unless a `.part` file stayed in it as below. It adds no row
+  to History either, unless that `.part` file is a complete one.
+- The file that was arriving is deleted, with two exceptions. Each leaves a `.part` file in the drop's folder:
+  - Windows would not let Floe move a finished file into place, often because another program was holding it. Floe
+    retries for 5 minutes, and if it still fails, the complete file stays with a `.part` ending.
+  - Floe ended before it could clean up, for example because Windows restarted for an update or the PC lost power.
+    That `.part` file is unfinished and safe to delete. See
+    [If a transfer stops partway](/desktop/receiving#if-a-transfer-stops-partway).
 - With notifications on, Windows shows "Floe - receive failed" with "The transfer didn't finish", unless you
   stopped the drop yourself.
 
@@ -498,11 +506,12 @@ total, as a finished drop's do. See [Contribute to global stats](/desktop/settin
 
 When you close Floe while a link waits, the dialog reads "Your request link stops working". While a drop is
 arriving, it reads "Closing now stops the transfer before the files finish", and **Close** stops the drop at
-once. The files saved so far stay in its folder, and the sender needs a new link for the rest. The next time
-Floe starts, the drop shows as stopped, for example "Floe was closed · 4 of 12 files saved", with **Show in
-folder**, and gets its row in History. The same happens when Windows ends Floe, for example to restart for
-an update. With a send or
-a receive by code running too, a second line reads "Your request link also stops working".
+once. The files saved so far stay in its folder, and the sender needs a new link for the rest. With a send or a
+receive by code running too, a second line reads "Your request link also stops working".
+
+The next time Floe starts, a drop that had saved at least one file shows as stopped, for example "Floe was closed
+· 4 of 12 files saved". It has **Show in folder**, and gets its row in History. A drop that had saved no file shows
+nothing. The same happens when Windows ends Floe, for example to restart for an update.
 
 The link is kept in memory only, so after a close it cannot come back. If you reopen Floe before the link's
 end time, **Receive** opens on **Request link**, ready for a new link.
@@ -525,9 +534,10 @@ network reached today's link limit" or "Couldn't make a link".
 Each drop that finishes, stops after saving a file, or stops with a complete file kept as `.part` adds one
 row to [History](/desktop/receiving#history), titled with your label if you gave one. With no label, a drop
 that saved no file is titled "Nothing saved". A drop Floe was closed during gets its row the next time Floe
-starts. Opening it shows the
-check mark when every file was checked, "Accepted automatically" for a drop that Auto-accept took, and why
-it stopped. It repeats no renamed-files warning (that stays on the finished card), but **Show in folder**
+starts, if it had saved a file.
+
+Opening a row shows the check mark when every file was checked, "Accepted automatically" for a drop that
+Auto-accept took, and why it stopped. It repeats no renamed-files warning (that stays on the finished card), but **Show in folder**
 still asks first after renames. Declined and missed requests add nothing.
 
 History words a stop in its own sentence, which can differ from the card's:
@@ -617,7 +627,7 @@ When a drop stops, the card reads **DROP STOPPED** with one of these, and **Make
 | “You stopped this drop · 4 of 12 files saved” | You clicked **Cancel drop**. | Nothing, or send a new link for the rest. |
 | “The sender stopped this drop · 4 of 12 files saved” | The sender stopped sending, or their device could no longer read a file. | Nothing, unless they want to send the rest. |
 | “The drop reached the 24-hour limit · 4 of 12 files saved” | A single drop stops at 24 hours. | Send a new link for the rest. |
-| “Floe was closed · 4 of 12 files saved” | Shown the next time Floe starts: Floe was closed, by you or by Windows, while the drop arrived. | Send a new link for the rest. |
+| “Floe was closed · 4 of 12 files saved” | Shown the next time Floe starts, if the drop had saved a file: Floe was closed, by you or by Windows, while the drop arrived. | Send a new link for the rest. |
 | “4 of 12 files saved” | The drop stopped for another reason, such as a lost connection. | Send a new link for the rest. |
 
 Every stop sentence on the card ends with the count after a middle dot, such as “· 4 of 12 files saved”. With

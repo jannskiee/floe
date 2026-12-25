@@ -12,9 +12,9 @@ device; they never sit on a server.
 
 ## The short version {#the-short-version}
 
-Drop your files on the card at floe.one, click **Create secure link**, and send that link to one
-person. The files start moving on their own once that person opens it. Keep the tab open until the
-status reads "All Files Sent!". There is no Cancel button: to stop, close the tab.
+Drop your files on the dashed area of the card at floe.one, click **Create secure link**, and send
+that link to one person. The files start moving on their own once that person opens it. Keep the tab
+open until the status reads "All Files Sent!". There is no Cancel button: to stop, close the tab.
 
 ## Add your files
 
@@ -210,7 +210,7 @@ Once it is running, three things show progress:
 - Each file row gets a green check once that file has left your browser, and a spinner while it is
   the one moving.
 
-Three things can stop a running transfer from your side:
+Four things can stop a running transfer from your side:
 
 - **A file you queued can no longer be read**, because it was moved, renamed, or on a drive that
   went away. Floe stops at that file and names it. See
@@ -220,6 +220,8 @@ Three things can stop a running transfer from your side:
 - **The other side's proof of the link key is wrong.** The card shows
   [“Floe couldn't confirm the person who opened your link, so nothing was sent. Make a new link and send it again.”](/troubleshooting#floe-could-not-confirm-the-person-who-opened-your-link)
   The link stops working, and the message stays until you reload.
+- **The page hits an error it did not expect.** The card shows
+  [`Something went wrong while sending, so the transfer was stopped. Reload the page, add the files again, and share the new link.`](/troubleshooting#something-went-wrong-while-sending)
 
 When your page stops by itself, it tells the other side why and closes the connection. The rows
 before the file that stopped keep their checks, so you can see which files still have to go.
@@ -232,7 +234,7 @@ Keep the tab open and in the foreground. Closing it or navigating away ends the 
 immediately and the recipient loses the connection. From **Create secure link** until the send
 ends, your browser asks before the tab is closed or reloaded, or Back leaves the page. It also asks
 before the Floe button or one of the page's own links takes you away. It does not ask once the page
-itself has told you to reload.
+itself has told you to reload, and on an iPhone or iPad it never asks.
 </Warning>
 
 From the moment the link exists until the send ends, the line at the foot of the card is amber and
@@ -241,11 +243,10 @@ a tab in the background to save memory, and that ends the send as closing it wou
 has ended, or the page has told you to reload, the line reads "End-to-end encrypted. Files are never
 stored on a server." again.
 
-For as long as your browser would ask before you leave, the page does not reload by itself either.
-When Floe's web app is updated while you send, the page keeps the version it loaded until the send
-ends. See [The page reloaded by itself](/troubleshooting#the-page-reloaded-by-itself). A link from
-`floe` or Floe Desktop opened in this tab gets your browser's question about leaving if you have
-clicked on the page. If you have not, the page opens it once the send ends.
+From **Create secure link** until the send ends, the page does not reload by itself either. When
+Floe's web app is updated while you send, the page keeps the version it loaded until the send ends.
+See [The page reloaded by itself](/troubleshooting#the-page-reloaded-by-itself). Opening another Floe
+link in this tab leaves the page too, so your browser asks first.
 
 From the moment the other person joins until the send ends, the page asks your browser to keep the
 screen on, where the browser supports it. Browsers let go of that whenever the tab is hidden, and
