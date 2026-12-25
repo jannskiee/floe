@@ -3,7 +3,7 @@
 The Windows desktop app: a Wails v2 (Go) shell around the shared `cli/engine`
 transfer core, with a React + TypeScript + Tailwind frontend in `frontend/`.
 Project settings live in `wails.json`
-(reference: https://wails.io/docs/reference/project-config).
+(reference: https://v2.wails.io/docs/reference/project-config/).
 
 ## Build and develop
 

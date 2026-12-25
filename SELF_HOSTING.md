@@ -162,8 +162,8 @@ Four things catch people out:
   `http://localhost:3000` itself. Left blank otherwise, it builds the link from the
   server address, and the server does not serve the page a sender opens. On one
   domain, leave it blank.
-- Update the web image to 1.12.0 before Floe Desktop 1.1 reaches your users. Every
-  request link Floe Desktop 1.1 and later makes holds a link key, and an older image
+- Run the web image at 1.12.0 or later. Every request link Floe Desktop 1.1 and
+  later makes holds a link key, and an older image
   reads that as an incomplete link. The Microsoft Store updates Floe Desktop on its
   own, and a web image moves only when you pull it, and never while `FLOE_IMAGE_TAG`
   names an older version.
@@ -225,8 +225,9 @@ Then check four things:
 - **Your `docker-compose.yml`.** Pulling images never changes it. A copy from before
   1.11.0 passes neither `POLICY_FILE` nor `MAX_FAILED_CODE_RESOLVES` to the server.
   One from before 1.11.1 also leaves out `TURN_TLS` and `REQUEST_REPORT_EMAIL`, and
-  its two addresses do not follow a change of `PORT` or `CLIENT_PORT`. Download the
-  current file and copy your own changes across.
+  its two addresses do not follow a change of `PORT` or `CLIENT_PORT`. One from before
+  1.11.2 also leaves out `MAX_SOCKETS_PER_IP`. Download the current file and copy your
+  own changes across.
 - **Matching versions.** Run the client and server images at the same version,
   because the page a request-link sender opens comes from the client. Compose does
   that by default: `FLOE_IMAGE_TAG` picks both.
