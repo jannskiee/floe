@@ -142,8 +142,9 @@ go.work                joins cli + desktop into one workspace, active for every 
       request links only while its policy file says so (`server/policy.js`).
 - [ ] System tray / minimize-to-tray (NOT in Wails v2 - `onhold`, deferred to the v3 migration). Transfers already keep running while the window is minimized.
 - [ ] Dark mode toggle (the app already ships dark by default)
-- [x] Update notice: GitHub builds check the releases list at most once a day and show
-      a dismissible notice (notice only, nothing installs; Store builds never check)
+- [x] Update notice: GitHub builds check the releases list at most once a day (a check
+      that failed runs again at the next start) and show a dismissible notice (notice
+      only, nothing installs; Store builds never check)
 - [ ] App auto-update (Sparkle on macOS, WinSparkle on Windows)
 
 ### Phase 3 - Security keystone (ecosystem wide)  [IN PROGRESS]
@@ -185,9 +186,11 @@ verify the connection independently of the server.
 - [x] A receiver holding the link key refuses before any name or byte, a request link
       is checked both ways, and `floe send --link-only` holds its receiver to the link key
 - [ ] The cutover: `ENFORCE_SHARE_LINK_KEY` makes the web sender refuse too. It waits
-      for most people to run a floe that proves the link key. The web sender, plain
-      `floe send` and Desktop Send only detect until then, so a server playing a
-      keyless receiver still gets the file. See docs/how-it-works/known-limitations.mdx
+      for most people to run a floe that proves the link key. The web sender only
+      detects until then. Plain `floe send` and Desktop Send only detect as well, and
+      the cutover does not change them: each prints a room code, which carries no link
+      key. So a server playing a keyless receiver still gets the file. See
+      docs/how-it-works/known-limitations.mdx
 
 *Room codes: PAKE  [LATER]*
 
@@ -206,8 +209,10 @@ A code carries no link key, so a transfer by code has no check yet.
 - [x] Dedupe/expand `server/words.json` (was 275 unique with 13 dupes, then 288 unique; 1,247
       words since v1.11.0)
 - [~] Shorten TURN credential TTL (24h -> 2h; REVERTED to 24h 2026-07-31: senders
-      fetch ICE before an unbounded share-link wait and nothing refreshes, so the
-      credential must outlive the wait, not the transfer)
+      fetch ICE before an unbounded share-link wait, and only the main web page reads
+      the list again, once it is an hour old (`client/lib/iceList.ts`). The CLI and Floe
+      Desktop connect with the list they read first, so the credential must outlive the
+      wait, not the transfer)
 - [~] "Hide my IP" mode: engine (`peer.WithRelayOnly()` -> `iceTransportPolicy: 'relay'`) and
       desktop (the **Hide my IP address** switch in Settings) shipped. In the browser it exists
       in one place since v1.11.0: the request-link page, whose **Hide my IP (relay only, 2 GB
@@ -230,16 +235,17 @@ A code carries no link key, so a transfer by code has no check yet.
       `POST_END_HASH_WAIT_MS` and `hashBoundMs` in `protocol.ts`): past it the sender leaves
       the digest out and the receiver keeps the file on the byte-count check.
 - [x] Delivery confirmation. Every Go receiver's ack carries `confirms: true`, and so does
-      the browser receiver's (`RECEIVER_CONFIRMS` in `client/lib/transfer/protocol.ts`), which
-      sends `received` once every file is handed over. A Go sender that reads it
-      (`parseAckConfirms` in `transfer/sender.go`) ends a send only on the receiver's
-      `received` frame or on the close, never on a drained buffer. A request-link drop always
-      requires `received` (`RequireReceived`).
+      the browser receiver's since web app 1.11.2 (`RECEIVER_CONFIRMS` in
+      `client/lib/transfer/protocol.ts`), which sends `received` once every file is handed
+      over. A Go sender that reads it (`parseAckConfirms` in `transfer/sender.go`) counts a
+      send as delivered only on the receiver's `received` frame, never on a drained buffer:
+      a refusal, a close, or a send buffer that still holds data and does not shrink for 60
+      seconds ends it as a failure. A request-link drop always requires `received` (`RequireReceived`).
 - [x] Receive limits, in two layers (`transfer/limits.go`). Layer 1 is on for every Go
       receiver and cannot be switched off: a relative path of at most 32 components and 235
       UTF-16 units (`maxPathUnits` is 240 because it counts the `.part` suffix), never starting at a drive or a root, and a size the volume can hold. A
-      file that breaks one is refused before anything is saved, with a coded reason for the
-      sender (`transfer/refusal.go`). Layer 2 is the request link's own policy
+      file that breaks one is refused before any of it is saved (files saved before it stay),
+      with a coded reason for the sender (`transfer/refusal.go`). Layer 2 is the request link's own policy
       (`ReceiveLimits`, set in `desktop/transfer.go`): at most 10,000 files, 2 GiB kept
       free, the 2 GB relay cap checked on the host's side, and the file types Explorer parses
       on sight saved as `<name>.floe-blocked` (`transfer/blockshell.go`).
@@ -249,7 +255,7 @@ A code carries no link key, so a transfer by code has no check yet.
       segments and falls back to `received_file`; `TestSafeJoin` covers `../../etc/passwd`,
       `/etc/passwd`, `C:\...`, UNC `\\host\share\...`, dot-segments, empty. All pass.
       Since v1.11.0 and desktop 0.3.0 a rooted or drive path no longer gets that far: the
-      receive limits (3e above) refuse it before anything is saved, and `safeJoin` stays as
+      receive limits (3e above) refuse it before any of it is saved, and `safeJoin` stays as
       the layer underneath.
 
 **Character sanitizing (added 2026-08-19, the traversal audit above missed it):**
@@ -264,15 +270,16 @@ A code carries no link key, so a transfer by code has no check yet.
       `evil.exe`, but `applyMOTW` then wrote `evil.exe :Zone.Identifier`, where the space is
       interior and survives, so the saved file carried no Mark of the Web and Windows applied
       neither SmartScreen nor Office Protected View. A sender chose that by picking a name.
-- [x] Fixed by `sanitizeComponent(name, goos)`, called per component inside `safeJoin`'s
+- [x] Fixed by `sanitizeComponent(name, goos, build)`, called per component inside `safeJoin`'s
       existing loop and before its `..`/`.`/empty filter. Controls and Unicode bidi overrides
       go on every platform; the Win32 reserved characters, trailing dots and spaces, and
       device names are Windows-only, so Linux and macOS keep byte-exact names.
       `TestSanitizeComponent` pins every rule on all three target values, and
       `sanitize_windows_test.go` proves the on-disk result including the zone tag.
-      Note the device-name rule matches the WHOLE component: `CON.txt` and `NUL.txt` create
-      ordinary files on Windows 11, and only bare `NUL` swallows data, so the widespread
-      stem-based rule would rename names that demonstrably work.
+      Note the device-name rule matches the WHOLE component on Windows 11, where `CON.txt`
+      and `NUL.txt` create ordinary files and only bare `NUL` swallows data. Below Windows 11
+      (build 22000) the part before the first dot is matched too, because Windows 10 opens
+      the device for a name such as `aux.h` (#623, `TestDeviceStemRuleByBuild`).
 - [x] Display side (2026-08-28): `sanitizeComponent` only ever ran inside `safeJoin`, which
       sits BELOW the Incoming box, the accept prompt, `OnIncoming` and `OnProgress`, so the
       claim in its doc comment that it protected the terminal was structurally false: every
@@ -297,8 +304,10 @@ A code carries no link key, so a transfer by code has no check yet.
 `ReceiveByCode` used to block indefinitely on peer-connect and WebRTC setup with no
 timeout and no cancel. Fixed since: `CancelTransfer` (transferstate.go) closes the signaling and
 peer connections to unblock both flows, and role selection carries a 20s timeout on the
-send and receive paths. The only remaining unbounded wait is the sender waiting for a
-receiver, which is deliberate (share a link and wait) and cancelable.
+send and receive paths. Two waits have no deadline of their own, and both can be
+canceled: the sender waiting for a receiver, which is deliberate (share a link and
+wait), and a send waiting for the receiver's `received` after the last file (3e above),
+which also ends when ICE gives up on a peer that vanished (`requestconn.go`).
 
 ### Phase 4 - Release pipeline
 - [x] Release workflow: a plain `desktop-release.yml` on `desktop-v*` tags
@@ -365,9 +374,9 @@ the exe/zip serve Store-blocked machines and are the hotfix/rollback path
 
 Versioning: the MSIX Identity Version's first octet cannot be 0 and the fourth
 is reserved, so `pack.ps1` derives it mechanically as (major+1).minor.patch.0
-(0.2.0 -> 1.2.0.0, 1.0.0 -> 2.0.0.0). The product's own 0.x string stays in
-wails.json, the exe version resource, and all marketing. At tag time, bump
-wails.json's `productVersion` and the concrete version examples in
+(0.2.0 -> 1.2.0.0, 1.0.0 -> 2.0.0.0). The product's own X.Y.Z string stays in
+wails.json, the exe version resource, and all marketing. In the prep PR, before the
+tag, bump wails.json's `productVersion` and the concrete version examples in
 docs/desktop/installation.mdx and docs/desktop/settings.mdx; the release workflow
 rewrites wails.json only in the runner's working tree, so the committed value
 goes stale otherwise. The release order, which files carry a version pin, and
@@ -380,8 +389,10 @@ it, and CI refuses a `DESKTOP_VERSION` whose release assets do not exist yet.
 
 Packaged-build behavior (verified empirically 2026-08-02 on a loose-layout
 package of this app): the app's HKCU registry writes are virtualized into the
-package's private hive (Explorer never sees them) while its file writes reach
-the real `%APPDATA%\floe` (so the CLI-shared config and settings survive), and
+package's private hive (Explorer never sees them) while its file writes reached
+the real `%APPDATA%\floe` (so the CLI-shared config and settings survive), a
+folder that already existed on that PC (where it does not, Windows can keep it
+in a private copy that goes with the app when it is uninstalled), and
 the single-instance mutex crosses the package boundary (an NSIS build launched
 alongside the Store build focuses it instead of starting). The "Send with
 Floe" Explorer toggle is therefore hidden when packaged (`packaged_windows.go`
@@ -416,9 +427,9 @@ binary.
 - [ ] g. Each release after, in this order (the runbook is
       `.claude/skills/floe-release/SKILL.md`):
       1. Write the changelog entry BEFORE tagging. Add it under `Unreleased` in
-         `docs/changelog.mdx`, merge, then relabel it to `desktop-vX.Y.Z` with the
-         date at tag time, the way the CLI already does (see commit d7e432f, #296).
-         Tag the entry `["Desktop"]`; the full contract for labels, dates and tag
+         `docs/changelog.mdx`, then give it its final `desktop-vX.Y.Z` label and the
+         UTC tag date in the prep PR, before the tag: the release body links that
+         entry's anchor the moment it is published. Tag the entry `["Desktop"]`; the full contract for labels, dates and tag
          values is the MDX comment at the top of `docs/changelog.mdx`.
       2. Submit with `.claude/skills/store-submit/SKILL.md`, which renders the entry
          into Partner Center's plain-text "What's new in this version" field (1,500
@@ -439,7 +450,11 @@ binary.
 - [ ] h. Each release after: once the GitHub release is published, launch the
       PREVIOUS build and confirm the update notice fires and names the new
       version (the notice shipped in 0.2.3). Use an installer or portable build:
-      the Store build never checks.
+      the Store build never checks. Close any open Floe Desktop first, because one
+      runs at a time, the Store build included. The answer is kept for 24 hours in
+      `%APPDATA%\floe\desktop-update-check.json`, so start the build with `APPDATA`
+      set to an empty folder, with **Check for updates** on and `FLOE_NO_UPDATE_CHECK`
+      unset.
 
 ## Feature roadmap (what makes it best in class)
 
@@ -447,7 +462,8 @@ binary.
 receive streamed to disk with progress, OS notifications, and pairing that
 interoperates with every surface (the web sends link+QR, the CLI code+link, the
 desktop all three). The app is dark by default and has no theme toggle. Still
-open: a system tray with background receive (waits for Wails v3) and auto-update
+open: a system tray with background receive (needs the move to Wails v3, whose
+first stable release came out on 2026-10-26) and auto-update
 (today the GitHub builds show an update notice and install nothing; the Store
 updates its own build).
 

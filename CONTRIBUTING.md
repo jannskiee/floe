@@ -63,7 +63,7 @@ For UI work (pages, components) that never receives a file, you only need to run
   - Directly, with `npm install -g pnpm@11`.
   - Through Corepack: run `corepack enable` once, and Corepack picks up the pinned version automatically. Node 22 through 24 ship Corepack. Node 25 dropped it, so run `npm install -g corepack` first there. On Windows, run these from an elevated terminal.
 - **Go 1.26 or newer** for the CLI and the desktop app.
-- **Docker** (optional) for the full-stack Compose setup below.
+- **Docker** (optional), with Docker Compose 2.8.0 or later, for the full-stack Compose setup below.
 
 ### Test transfers and the public counter
 
@@ -150,7 +150,7 @@ cd ..
 go test ./...
 ```
 
-For a live-reload development window, install the [Wails CLI](https://wails.io/docs/gettingstarted/installation) at the version `desktop/go.mod` links against (currently v2.17.0) and run `wails dev` from `desktop/`.
+For a live-reload development window, install the [Wails CLI](https://v2.wails.io/docs/gettingstarted/installation/) at the version `desktop/go.mod` links against (currently v2.17.0) and run `wails dev` from `desktop/`.
 
 A development build talks to `api.floe.one` until you set **Server address** under Settings, **Advanced** (`http://localhost:3001` for a local server). Before it receives a test transfer through the live server, turn its stats report off, as [Test transfers and the public counter](#test-transfers-and-the-public-counter) shows.
 
@@ -184,7 +184,7 @@ Before you open a docs PR, run the pre-flight from the repository root:
 node .claude/skills/docs-verify/scripts/docs-check.mjs
 ```
 
-It checks links and anchors, the navigation, frontmatter, headings MDX cannot compile, link labels, table shape, the environment-variable tables, and em and en dashes. Three more checks also fail the run: the docs page standard, the message list and the screenshot manifests. The message list, `.claude/skills/docs-verify/references/messages.json`, has a row for each message Floe can show. Rewording a message of the web app, the website, the server or the install scripts that has a row there, renaming a docs heading a row links to, or adding a sentence to the request page's copy (`client/lib/request/visitorCopy.ts`) without a row fails it. Add or change the row in the same PR, then rewrite `docs/messages.mdx` with `node .claude/skills/docs-verify/scripts/messages-index.mjs --write`. A screenshot manifest fails when a string recorded for a docs picture has left the files that type it. Two more checks, readability and glossary first use, only print notes. It reads `docs/` and the root Markdown files, and also the code and configuration that link to the docs or repeat their facts: the web app, CLI and desktop source, `.github/`, the server's settings, both env examples, `docker-compose.yml`, `unraid/` and `.goreleaser.yml`. It exits 1 on a defect it can decide and prints everything else as `NOTE` lines for you to read. CI runs the same command on every pull request, in the `Repo guardrails` job, so a defect it can decide blocks the merge.
+It checks links and anchors, the navigation, frontmatter, headings MDX cannot compile, table shape, the environment-variable tables, and em and en dashes. Three more checks also fail the run: the docs page standard, the message list and the screenshot manifests. The message list, `.claude/skills/docs-verify/references/messages.json`, has a row for each message Floe can show. Rewording a message of the web app, the website, the server or the install scripts that has a row there, renaming a docs heading a row links to, or adding a sentence to the request page's copy (`client/lib/request/visitorCopy.ts`) without a row fails it. Add or change the row in the same PR, then rewrite `docs/messages.mdx` with `node .claude/skills/docs-verify/scripts/messages-index.mjs --write`. Leave the rows of the CLI and of Floe Desktop alone, even when you reword one of their messages: they are checked against the last release, and the maintainer updates them when the next one is prepared. A screenshot manifest fails when a string recorded for a docs picture has left the files that type it. Three more checks, link labels, readability and glossary first use, only print notes. It reads `docs/` and the root Markdown files, and also the code and configuration that link to the docs or repeat their facts: the web app, CLI and desktop source, `.github/`, the server's settings, the three env examples (`server/.env.example`, `client/.env.example` and `.env.docker.example`), `docker-compose.yml`, `unraid/` and `.goreleaser.yml`. It exits 1 on a defect it can decide and prints everything else as `NOTE` lines for you to read. CI runs the same command on every pull request, in the `Repo guardrails` job, so a defect it can decide blocks the merge.
 
 `docs/changelog.mdx` is written by hand. When your change is one a user can see:
 
@@ -345,12 +345,14 @@ Some tests skip themselves unless you set a variable:
 Run `go vet ./...` and `go test ./...` in `cli/`, and in `desktop/` once the frontend is built. CI runs both, in `cli/` on Linux, Windows and macOS and in `desktop/` on Windows. Between the two it runs a dead-code check, `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks U1000 ./...`, which fails on a Go function, type, constant or variable that nothing uses.
 
 - **Your own settings are safe.** The packages whose tests could reach them (`cli/cmd/floe`, `cli/internal/selfupdate` and `desktop`) point the user config, cache, home and temp directories at a temporary folder in `TestMain`.
-- **The long test is opt-in.** One test holds real timers for about 10 minutes: the `long` case of `TestDecideBlockingDoesNotTripWatchdog` in `cli/engine/transfer`. It skips unless `FLOE_LONG_TESTS=1`, and it needs an explicit `-timeout`, because it finishes within seconds of Go's 10 minute default:
+- **The long tests are opt-in.** One test holds real timers for about 10 minutes: the `long` case of `TestDecideBlockingDoesNotTripWatchdog` in `cli/engine/transfer`. It skips unless `FLOE_LONG_TESTS=1`, and it needs an explicit `-timeout`, because it finishes within seconds of Go's 10 minute default:
 
   ```bash
   cd cli
   FLOE_LONG_TESTS=1 go test -run 'TestDecideBlockingDoesNotTripWatchdog/long' -timeout 20m ./engine/transfer/
   ```
+
+  The same variable runs three tests that each hold a real 15 second timer, for the wait on the link key's proof: `FLOE_LONG_TESTS=1 go test ./cmd/floe/ ./internal/e2ehost/`, from `cli/`.
 
 - **Fuzz targets keep their seeds in git.** The `Fuzz*` functions in `cli/engine/code`, `cli/engine/linkkey`, `cli/engine/signaling` and `cli/engine/transfer` exercise the decoders of what a peer, the signaling server or a pasted link hands the engine. Their seed inputs are committed under each package's `testdata/fuzz/`, and a plain `go test ./...` replays every one, so CI runs them as ordinary tests. To fuzz a target, name exactly one:
 
@@ -423,7 +425,7 @@ A workflow that breaks either one fails to start, before any of its jobs run, an
 
 - TypeScript for all new client code
 - Match the formatting of the surrounding code, and lint before pushing: `pnpm lint` (in `client/`)
-- Do not run `npm run format`. There is a root `.prettierrc`, but no CI job runs it and almost nothing in the repo is formatted to it: the config leaves `printWidth` at the default 80 against a codebase written to about 120, so it would reflow essentially every file in the repository. Formatting a file you are already editing is fine; reformatting one you are not is a diff nobody can review. (Measured on 2026-09-05: of 320 tracked files Prettier will parse, 315 are unformatted, and the 5 it accepts are lockfiles and generated JSON.)
+- Do not run `npm run format`. There is a root `.prettierrc`, but no CI job runs it and almost nothing in the repo is formatted to it: the config leaves `printWidth` at the default 80 against a codebase written to about 120, so it would reflow essentially every file in the repository. Do not run Prettier on a single file either, even one you are editing, and turn off format on save for TypeScript and JavaScript here. It rewraps most lines over 80 columns, which buries your change in the diff and breaks tests that read a source file as text: `client/lib/request/visitorBoundaries.test.ts`, for example, matches whole lines of `client/components/RequestVisitor.tsx`. (Measured on 2026-09-05: of 320 tracked files Prettier will parse, 315 are unformatted, and the 5 it accepts are lockfiles and generated JSON.)
 - Go code is formatted with `gofmt`, and CI fails a pull request that leaves any tracked `.go` file unformatted. Run `gofmt -w` on the Go files you changed, or let your editor format on save. On a Windows checkout with CRLF line endings, `gofmt -l` flags every file it reads, formatted or not, so it is not a usable check there.
 - Docs and Markdown are written in American English, with no em dashes and no en dashes. Inside `docs/`, a Vale check on Mintlify's side enforces both (`docs/.vale.ini` and the two rules in `docs/styles/Floe/`). Everywhere else it is a convention, and it covers the text a user can see in the product as well, with one check: the docs pre-flight above fails on an em or en dash in the root Markdown files, the Markdown under `unraid/`, the `.md`, `.yml` and `.mjs` files under `.github/`, `desktop/README.md`, `desktop/build/README.md` and `.goreleaser.yml`.
 - Keep components focused and readable

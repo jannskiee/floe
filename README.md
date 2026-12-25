@@ -36,7 +36,7 @@ A link also carries a link key that no server receives, so a receiver can catch 
 
 Each file is checked when it arrives, against its size and, when the sender provides one, its SHA-256. A file that fails is deleted and the transfer stops (see [File checks](https://www.floe.one/docs/how-it-works/file-checks)). Floe does not scan files for malware.
 
-The desktop app and the CLI contain no analytics or telemetry. They send only two things: an anonymous byte count, which the receiving side reports to the public counter, and an update check against GitHub. The desktop app checks at most once a day, and never in the Microsoft Store build. The CLI checks only when you run `floe version` or `floe update`. Both can be turned off. The floe.one website uses cookieless, anonymous analytics and error monitoring, described in [Security and privacy](https://www.floe.one/docs/security-privacy).
+The desktop app and the CLI contain no analytics or telemetry. They send only two things: an anonymous byte count, which the receiving side reports to the public counter, and an update check against GitHub. The desktop app checks when it starts, at most once a day (a check that failed runs again at the next start), and never in the Microsoft Store build. The CLI checks only when you run `floe version` or `floe update`. Both can be turned off. The floe.one website uses cookieless, anonymous analytics and error monitoring, described in [Security and privacy](https://www.floe.one/docs/security-privacy).
 
 Three clients share one protocol: the web app at [floe.one](https://floe.one), Floe Desktop for Windows, and the `floe` CLI. Any of them can send to any other, even across different networks.
 
