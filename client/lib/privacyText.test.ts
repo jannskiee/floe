@@ -27,8 +27,8 @@ describe('the privacy page: Umami', () => {
     // checkable: it hashes the address with the user agent and a rotating
     // salt into a session id, and writes the id and the location, never the
     // address (the send route of umami-software/umami, read 2026-10-14). Its
-    // policy of 2026-10-19 adds that Umami and its hosting providers may record
-    // addresses in operational and security logs, so "does not keep your IP
+    // policy of 2026-10-19 adds that Umami and its infrastructure providers may
+    // record addresses in operational and security logs, so "does not keep your IP
     // address" claimed too much, and the page speaks of the analytics records.
     it('says the analytics records do not hold the address, and makes no wider claim', () => {
         expect(page).not.toContain('personally identifiable');
@@ -37,11 +37,11 @@ describe('the privacy page: Umami', () => {
             'Umami does not use cookies and stores nothing on your device. Its analytics records do not hold your IP address: the address and your browser signature are hashed with a salt that rotates on a schedule,',
         );
         expect(page).toContain(
-            'Umami and its hosting providers may also record IP addresses in operational and security logs, apart from those records.',
+            'Umami and its infrastructure providers may also record IP addresses in operational and security logs, which are separate from its analytics records.',
         );
         // The list item the sentence has to agree with.
         expect(page).toContain(
-            'approximate location (country, region, and city), which Umami works out from your IP address. Its analytics records do not hold the address',
+            'approximate location (country, region, and city), which Umami works out from your IP address; its analytics records do not hold the address',
         );
     });
 });

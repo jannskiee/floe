@@ -127,11 +127,12 @@ export const metadata: Metadata = {
 // title out of every payload.
 // Rechecked on 2026-12-25: each side learns the other's address while the two
 // look for a path, whichever path then carries the files; Umami's policy of
-// 2026-10-19, which says that its own and its hosts' logs may hold addresses
-// and its analytics records do not; Share, which writes the clipboard where the
-// browser cannot open a share sheet (P2PTransfer.tsx handleShare); the
-// notification keys under CLSID (Wails and go-toast write one each when
-// desktop/app.go calls InitializeNotifications); and the private copy of the
+// 2026-10-19, which says that logs of its own and of its infrastructure
+// providers may hold addresses and its analytics records do not; Share, which
+// writes the clipboard after any failure but a cancel
+// (P2PTransfer.tsx handleShare); the notification keys under CLSID (Wails and
+// go-toast write one each when desktop/app.go calls InitializeNotifications,
+// so the page gives no count of entries); and the private copy of the
 // profile folder that Windows can give the Microsoft Store build and deletes
 // with it.
 // Rechecked on 2026-11-01: a click breadcrumb holds no aria-label, title or alt
@@ -533,18 +534,18 @@ export default function PrivacyPolicy() {
                         'Transfer outcomes: for a completed transfer, the number of files, the total size in bytes, whether you were sending or receiving, and whether the connection was direct or relayed; for a failure, your role, one of ten fixed labels (for example "ice-failed" or "out-of-memory"), and, when you were sending, the file count and total size',
                         "Which download button you clicked on the download page, the homepage, or the navigation bar, and, when Floe opens inside another app's built-in browser (such as Facebook or Instagram), the name of that app and whether it was Android or iOS",
                         'Standard page view data: the page path, referring site, browser, operating system, device type, screen size, and language',
-                        'Your approximate location (country, region, and city), which Umami works out from your IP address. Its analytics records do not hold the address',
+                        'Your approximate location (country, region, and city), which Umami works out from your IP address; its analytics records do not hold the address',
                     ]}
                 />
                 <p>
                     Umami does not use cookies and stores nothing on your device. Its analytics
                     records do not hold your IP address: the address and your browser signature are
                     hashed with a salt that rotates on a schedule, so Umami can count a returning
-                    visitor for a while without keeping the address there, and the hash is tied to
-                    floe.one, so it cannot follow you to other websites. Umami&apos;s policy says that
-                    Umami and its hosting providers may also record IP addresses in operational and
-                    security logs, apart from those records. File names and file contents
-                    are never recorded. It is configured to drop the URL fragment and the query string
+                    visitor for a while by that hash. The hash is tied to floe.one, so it cannot
+                    follow you to other websites. Umami&apos;s policy says that Umami and its
+                    infrastructure providers may also record IP addresses in operational and security
+                    logs, which are separate from its analytics records. File names and file contents
+                    are never recorded. Umami is configured to drop the URL fragment and the query string
                     before reporting a page view, so the room link never reaches it, and Floe takes the
                     page title out of everything it sends. Umami does not
                     load on a request link&apos;s page at all. If your browser sends the Do Not Track
@@ -584,8 +585,8 @@ export default function PrivacyPolicy() {
                     stay in that tab until it loads again or you close it. While a transfer is running
                     the app asks your browser to keep the screen awake and releases that when the
                     transfer ends. The app writes to your clipboard only when you press Copy, or when
-                    you press Share and your browser cannot open its share sheet, and never reads it,
-                    and it never asks for notification permission.
+                    you press Share and your browser cannot share the link. It never reads your
+                    clipboard, and it never asks for notification permission.
                 </p>
             </LegalSection>
 
@@ -676,9 +677,9 @@ export default function PrivacyPolicy() {
                                     gets its row; the file is deleted when the drop ends, or read and
                                     deleted the next time the app starts. It never leaves your device. Remove one entry
                                     with Remove inside its row, or all of them with Clear in the History
-                                    view. Reset in Settings leaves it in place. So does uninstalling the
-                                    app, except that Windows can delete it together with the Microsoft
-                                    Store build.
+                                    view. Reset in Settings leaves the list in place. So does uninstalling
+                                    the app, except that Windows can delete the list together with the
+                                    Microsoft Store build.
                                 </p>
                             ),
                         },
@@ -725,8 +726,8 @@ export default function PrivacyPolicy() {
                                     A notification never shows a file name, your label, or anything
                                     the sender chose. &quot;Notifications&quot; in Settings turns
                                     them off or makes them silent; a request then still flashes the
-                                    taskbar button and shows in the window title. On the GitHub
-                                    build, Windows needs two per-user registry entries (under{' '}
+                                    taskbar button and shows in the window title. The GitHub
+                                    build writes per-user registry entries (under{' '}
                                     <InlineCode wrap>
                                         HKCU\<wbr />Software\<wbr />Classes\<wbr />AppUserModelId
                                     </InlineCode>{' '}
@@ -735,9 +736,10 @@ export default function PrivacyPolicy() {
                                         HKCU\<wbr />Software\<wbr />Classes\<wbr />CLSID
                                     </InlineCode>
                                     )
-                                    and a small icon file in your temp folder to show Floe&apos;s name
-                                    on its notifications; the app writes them, and uninstalling
-                                    leaves them.
+                                    and a small icon file in your temp folder, so that Windows can
+                                    show Floe&apos;s name and icon on its notifications and can tell
+                                    which program they belong to. Uninstalling the app does not remove
+                                    those registry entries or the icon file.
                                 </p>
                             ),
                         },
