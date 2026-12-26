@@ -159,7 +159,10 @@ describe('the /r layout at every size', () => {
         expect(rows).toMatch(
             /dir=\{rtl \? 'ltr' : 'rtl'\}\s+className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre"/
         );
-        expect(rows).toContain("<bdi dir={rtl ? 'rtl' : 'ltr'}>{tail}</bdi>");
+        // The <bdi> holds the tail less any U+2069 that would close the <bdi>
+        // itself (oneIsolate), and nothing else of the row goes through it.
+        expect(rows).toContain("<bdi dir={rtl ? 'rtl' : 'ltr'}>{oneIsolate(tail)}</bdi>");
+        expect(rows.split('oneIsolate(').length - 1).toBe(1);
         expect(read('RequestProgress.tsx')).toContain('<PathText path={props.currentPath} own />');
         expect(read('RequestProgress.tsx')).not.toMatch(/\btruncate\b/);
         // Every path this page draws is the visitor's own, so each use says
