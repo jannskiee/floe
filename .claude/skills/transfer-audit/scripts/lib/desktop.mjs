@@ -195,7 +195,14 @@ export const RE = Object.freeze({
     pillAuto: /^(Ready|Active|Direct|Relay|Auto-accept)$/i,
     status: /^(Connecting\.\.\.(?: keep this window open\.)?|(?:Please e|E)nter a code or link\.?|Canceled\.?|Error: .*)$/i,
     error: /^Error: /i,
-    progress: /^(\[\d+\/\d+\] )?.+ - \d+%  \(/i,
+    // Two shapes, because the audit drives released builds too. Floe Desktop
+    // 1.1.9 and earlier draw one line: "[1/3] a.bin - 42%  (4.2 MB / 10.0 MB),
+    // 5.0 MB/s, ETA 1s". Later builds (#1207) draw the name and the percent
+    // above the bar and the numbers on a line of their own under it, "4.2 MB /
+    // 10.0 MB, 5.0 MB/s, ETA 1s", and that line is what the second branch
+    // reads: nothing else the app draws has two sizes around a slash (the
+    // request card says "1.2 GB of 2.5 GB").
+    progress: /^(?:(?:\[\d+\/\d+\] )?.+ - \d+%  \(|\d+(?:\.\d)? (?:B|[KMGT]B) \/ \d+(?:\.\d)? (?:B|[KMGT]B)(?:, |$))/i,
     busyFooter: /^(?:Keep this window open\. Closing it cancels the transfer\.|Keep this window open until it's done)$/i,
     peerConnected: /^(?:Peer connected\. )?Sending\.\.\.$/i,
     checkForUpdates: /^Check for updates$/i,
