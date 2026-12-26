@@ -105,7 +105,12 @@ export function ReceiverPanel({
                             ) : (
                                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-400" />
                             )}
-                            Secure room joined
+                            {/* A text beside an icon that changes has an element of
+                                its own, here and on the two buttons below. Page
+                                translation puts elements of its own in place of a bare
+                                text, and React then throws when it next swaps the icon
+                                before it (e2e/translated-page.spec.ts). */}
+                            <span>Secure room joined</span>
                         </div>
                         {senderAbsentShown ? (
                             // No spinner: nothing is in progress. The second
@@ -127,7 +132,7 @@ export function ReceiverPanel({
                                 ) : (
                                     <Circle className="h-3.5 w-3.5 shrink-0 text-zinc-700" />
                                 )}
-                                Waiting for the sender to start
+                                <span>Waiting for the sender to start</span>
                             </div>
                         )}
                         <div className="flex items-center gap-2.5 text-sm text-zinc-600">
@@ -154,7 +159,7 @@ export function ReceiverPanel({
                             ) : (
                                 <Download className="w-4 h-4 mr-2" />
                             )}
-                            {isDownloading ? 'Downloading...' : 'Download All'}
+                            <span>{isDownloading ? 'Downloading...' : 'Download All'}</span>
                         </Button>
                         <Button
                             onClick={onDownloadZip}
@@ -166,15 +171,15 @@ export function ReceiverPanel({
                             ) : (
                                 <FileArchive className="w-4 h-4 mr-2" />
                             )}
-                            {isZipping
-                                ? 'Zipping...'
-                                : 'Download ZIP'}
+                            <span>{isZipping ? 'Zipping...' : 'Download ZIP'}</span>
                         </Button>
                     </div>
                 )}
 
             {(isZipping || isDownloading) && downloadProgress.total > 0 && (
-                <div className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700 space-y-2">
+                // Not for a translator: a file's name, and counts that would stand
+                // still on a page the browser has translated.
+                <div translate="no" className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                         <span id={downloadLabelId} className="text-zinc-400 truncate max-w-[120px] sm:max-w-[180px]">
                             {downloadProgress.label}
@@ -208,7 +213,7 @@ export function ReceiverPanel({
             {receivedFiles.length > 0 && (
                 <div className="pt-1 pb-0.5 px-0.5">
                     <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
-                        {receivedFiles.length} {receivedFiles.length === 1 ? 'file' : 'files'} ({formatBytes(receivedFiles.reduce((s, f) => s + f.fileSize, 0))})
+                        {`${receivedFiles.length} ${receivedFiles.length === 1 ? 'file' : 'files'} (${formatBytes(receivedFiles.reduce((s, f) => s + f.fileSize, 0))})`}
                     </span>
                 </div>
             )}
