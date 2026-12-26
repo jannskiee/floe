@@ -154,8 +154,16 @@ describe('the /r layout at every size', () => {
         // Every path this page draws is the visitor's own, so each use says
         // `own` and the first letter settles the direction. A use without it
         // (the main page's lists, whose names the other side may have chosen)
-        // gets the stricter isRtlName.
-        expect(rows).toContain('own ? isRtl(shown) : isRtlName(path)');
+        // never turns its row, and draws a name that holds a right-to-left
+        // character in one piece. `rtl` is the only thing a direction is read
+        // from: three attributes, none of them dir="auto".
+        expect(rows).toContain('const rtl = own && isRtl(shown);');
+        expect(rows).toContain("const [head, tail] = !own && holdsRtl(shown) ? (['', shown] as const) : splitTail(shown);");
+        expect(rows.match(/\bdir=\{/g)).toHaveLength(3);
+        expect(rows.match(/\bdir=\{rtl \? '(?:rtl|ltr)' : '(?:ltr|rtl)'\}/g)).toHaveLength(3);
+        const code = rows.split('\n').filter((line) => !/^\s*(?:\*|\/\/|\/\*)/.test(line)).join('\n');
+        expect(code).not.toMatch(/\bdir="/);
+        expect(rows).not.toContain('isRtlName');
         expect(rows).toContain('own = false,');
         expect(rows).toContain('<PathText path={r.relativePath} own className="text-sm text-zinc-200" />');
         for (const file of readdirSync(DIR).filter((f) => f.endsWith('.tsx'))) {

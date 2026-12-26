@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PATH_TAIL, PATH_TEXT_MAX, isRtl, isRtlName, splitTail } from './pathTail';
+import { PATH_TAIL, PATH_TEXT_MAX, holdsRtl, isRtl, splitTail } from './pathTail';
 import { displayPath } from './visitorCopy';
 
 describe('splitTail', () => {
@@ -99,83 +99,63 @@ describe('isRtl', () => {
     });
 });
 
-describe('isRtlName', () => {
-    const pad = ' '.repeat(30);
+describe('holdsRtl', () => {
+    // A row that may not turn (PathText without `own`) draws a name that holds
+    // a right-to-left character in one piece, and every other name in two
+    // halves. Neither way turns the row, so nothing here can move the end of
+    // a name: a wrong answer costs a name its best cut and nothing else.
     const hex = (text: string) => `U+${text.codePointAt(0)!.toString(16).toUpperCase()}`;
 
-    it('turns the row of a name that is right to left throughout', () => {
-        expect(isRtlName('דוח רבעוני.pdf')).toBe(true);
-        expect(isRtlName('تقرير مجلس.docx')).toBe(true);
-        expect(isRtlName('2026 - تقرير (1).pdf')).toBe(true);
-        expect(isRtlName('\u0661\u0662\u0663 \u062A\u0642\u0631\u064A\u0631.pdf')).toBe(true);
-        expect(isRtlName('\uFEFF\u05D3\u05D5\u05D7_2026-12-25 [3].jpg')).toBe(true);
-        // A path in a dropped folder, a name with no extension and a name that
-        // starts with its only dot.
-        expect(isRtlName('תמונות/חופשה 2026/דוח.pdf')).toBe(true);
-        expect(isRtlName('דוח')).toBe(true);
-        expect(isRtlName('.דוח')).toBe(true);
-    });
-
-    it('turns nothing that isRtl leaves alone', () => {
-        for (const name of ['report.pdf', '2026_10_08.jpg', '', 'Резюме.txt', '履歴書.txt', '2026 - report تقرير.pdf']) {
-            expect(isRtl(name), name).toBe(false);
-            expect(isRtlName(name), name).toBe(false);
-        }
-        expect(isRtlName(`\uFEFFScan_2026-12-25.pdf${pad}.exe`)).toBe(false);
-        expect(isRtlName(`\u0660Scan_2026-12-25.pdf${pad}.exe`)).toBe(false);
-    });
-
-    // The names isRtl turns by their first letter alone. The first four leads
-    // are letters the size of a dot, a comma or an apostrophe; the next two
-    // draw nothing in a row (measured in Chromium 159 on Windows, Arial).
-    it('lets no right-to-left letter in front of a Latin name move its extension', () => {
-        const latin = 'Scan_2026-12-25.pdf';
-        const leads = ['\u05D9', '\uFE7A', '\uFE76', '\u08AD', '\u0674', '\uFC5E', '\u05D0', '\u0627'];
-        for (const lead of leads) {
-            const name = `${lead}${latin}${pad}.exe`;
-            expect(isRtl(name), hex(lead)).toBe(true);
-            expect(isRtlName(name), hex(lead)).toBe(false);
-        }
-        // A whole right-to-left word in front changes nothing.
-        expect(isRtlName(`\u05D3\u05D5\u05D7 ${latin}${pad}.exe`)).toBe(false);
-        // A dot at the very end is the last dot.
-        expect(isRtlName(`\u05D9${latin}${pad}.exe.`)).toBe(false);
-        expect(isRtlName(`\u05D92026${pad}.exe.`)).toBe(false);
-    });
-
-    // isRtl knows the Latin blocks and the scripts of the left-to-right
-    // world, and not the look-alikes: fullwidth, mathematical and circled
-    // letters. Before the last dot they keep the row from the left all the
-    // same, because only what is on the list may stand there.
-    it('counts a letter that only looks Latin as one', () => {
-        const fakes = [
-            '\uFF33\uFF43\uFF41\uFF4E\uFF0E\uFF50\uFF44\uFF46',
-            '\u{1D5B2}\u{1D5BC}\u{1D5BA}\u{1D5C7}.\u{1D5C9}\u{1D5BD}\u{1D5BF}',
-            '\u24C8\u24D2\u24D0\u24DD.\u24DF\u24D3\u24D5',
-            'Scan\u2024pdf',
-        ];
-        for (const fake of fakes) {
-            const name = `\u05D9${fake}${pad}.exe`;
-            expect(isRtl(name), hex(fake)).toBe(true);
-            expect(isRtlName(name), hex(fake)).toBe(false);
+    it('finds a right-to-left character wherever it stands in a name', () => {
+        for (const name of [
+            '\u05D3\u05D5\u05D7.pdf',
+            '2026 \u062A\u0642\u0631\u064A\u0631.pdf',
+            'Report \u05D3\u05D5\u05D7 2026.pdf',
+            'Scan_2026-12-25.pdf \u05D0.exe',
+            'report.\u05D3\u05D5\u05D7',
+            '\uFB50\uFB51.txt',
+            '\uFEED\uFEE1\uFEAF.1000234567.exe',
+        ]) {
+            expect(holdsRtl(name), name).toBe(true);
         }
     });
 
-    it('keeps a name of mixed scripts from the left', () => {
-        // Each of these turns on the request page, where the name is the
-        // person's own. An emoji and a dash outside ASCII are not on the list
-        // either: such a name loses the turn and nothing else.
-        const mixed = ['(\u05D0) a.txt', 'דוח final.pdf', 'ארכיון.tar.gz', 'דוח 履歴.pdf', 'דוח \u{1F600}.pdf', 'דוח \u2013 טיוטה.pdf'];
-        for (const name of mixed) {
-            expect(isRtl(name), name).toBe(true);
-            expect(isRtlName(name), name).toBe(false);
+    it('counts every character of those blocks, a letter or not', () => {
+        // A digit, a point, a full stop, the tatweel, a letter that draws
+        // nothing, a letter of the last block, an unassigned code point and
+        // the invisible U+FEFF.
+        for (const one of ['\u0660', '\u05B4', '\u06D4', '\u0640', '\u0674', '\uFE76', '\u0590', '\uFEFF']) {
+            expect(holdsRtl(`Scan${one}.pdf`), hex(one)).toBe(true);
         }
     });
 
-    // The limit of the rule, pinned so that it is a known one: with nothing
-    // but digits behind the letter, the row turns and reads "exe." at its
-    // left. Nothing before the last dot can spell another file type there.
-    it('still turns a name whose part before the last dot is digits behind a right-to-left letter', () => {
-        expect(isRtlName(`\u05D92026-12-25${pad}.exe`)).toBe(true);
+    it('finds none in a name of other scripts', () => {
+        for (const name of [
+            '',
+            'Scan_2026-12-25.pdf',
+            'r\u00E9sum\u00E9 final.docx',
+            '\u62A5\u544A 2026.pdf',
+            '\uD83D\uDCC4 notes.txt',
+            // Fullwidth letters, and the block right before the Hebrew one.
+            '\uFF33\uFF43\uFF41\uFF4E.pdf',
+            '\u0531\u0532.txt',
+            // A text-direction override is no character of those blocks. The
+            // receiving page has taken it out by then (sanitizeFileName).
+            'photo\u202Egnp.exe',
+        ]) {
+            expect(holdsRtl(name), name).toBe(false);
+        }
+    });
+
+    it('does not count the right-to-left scripts beyond U+FFFF', () => {
+        // Phoenician and Adlam. Such a name is drawn in two halves, and no row
+        // without `own` turns, however its name is drawn.
+        expect(holdsRtl('\u{10900}\u{10901}.txt')).toBe(false);
+        expect(holdsRtl('\u{1E900}\u{1E901}.txt')).toBe(false);
+    });
+
+    it('gives the same answer every time it is asked', () => {
+        // A pattern with the g flag would remember where its last match ended.
+        for (let k = 0; k < 4; k++) expect(holdsRtl('Scan \u05D0.pdf')).toBe(true);
     });
 });
