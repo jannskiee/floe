@@ -82,3 +82,29 @@ export function isRtl(text: string): boolean {
     }
     return false;
 }
+
+// All that may stand before the last dot of a name that isRtlName turns: the
+// right-to-left blocks, and the ASCII digits, spaces and punctuation. A list
+// of what is allowed, not of what is refused, because a Latin letter has
+// look-alikes all over Unicode (fullwidth, mathematical, circled) and a
+// refused list would have to name every one.
+const RTL_STEM = /^[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u0020-\u0040\u005B-\u0060\u007B-\u007E]*$/;
+
+/** Whether a name that someone else may have chosen lays its row out from the
+ *  right. isRtl follows the first letter alone, which suits a person's own
+ *  files and not these: one right-to-left letter in front of "Scan.pdf" and
+ *  enough spaces before ".exe" would draw "exe." at the left and "Scan.pdf"
+ *  at the right, where the extension is looked for. Some of those letters are
+ *  the size of a dot, and seven draw nothing in a row at all (U+0674 and
+ *  U+FC5E to U+FC63 in Arial, measured in Chromium 159 on Windows).
+ *
+ *  So the part before the last dot must be right-to-left script throughout,
+ *  with ASCII digits, spaces and punctuation, and no letter there can then
+ *  spell a file type the name does not have. A name that mixes scripts keeps
+ *  its row from the left, where every row was before the lists shortened a
+ *  name in the middle. */
+export function isRtlName(text: string): boolean {
+    if (!isRtl(text)) return false;
+    const dot = text.lastIndexOf('.');
+    return RTL_STEM.test(dot > 0 ? text.slice(0, dot) : text);
+}

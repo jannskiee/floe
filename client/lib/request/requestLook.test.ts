@@ -149,8 +149,20 @@ describe('the /r layout at every size', () => {
         expect(rows).toContain("dir={rtl ? 'rtl' : 'ltr'}");
         expect(rows).toContain("dir={rtl ? 'ltr' : 'rtl'}");
         expect(rows).toContain('<bdi');
-        expect(read('RequestProgress.tsx')).toContain('<PathText path={props.currentPath} />');
+        expect(read('RequestProgress.tsx')).toContain('<PathText path={props.currentPath} own />');
         expect(read('RequestProgress.tsx')).not.toMatch(/\btruncate\b/);
+        // Every path this page draws is the visitor's own, so each use says
+        // `own` and the first letter settles the direction. A use without it
+        // (the main page's lists, whose names the other side may have chosen)
+        // gets the stricter isRtlName.
+        expect(rows).toContain('own ? isRtl(shown) : isRtlName(path)');
+        expect(rows).toContain('own = false,');
+        expect(rows).toContain('<PathText path={r.relativePath} own className="text-sm text-zinc-200" />');
+        for (const file of readdirSync(DIR).filter((f) => f.endsWith('.tsx'))) {
+            for (const use of read(file).match(/<PathText\b[^>]*>/g) ?? []) {
+                expect(use, file).toMatch(/\sown\s/);
+            }
+        }
         // Four rows instead of six on a window under 800 px tall, so Send
         // stays in view on a 1366 x 768 laptop.
         expect(rows).toContain('max-h-60');
