@@ -100,6 +100,8 @@ export interface RequestLinkViewProps {
      *  for the view's own tests, which let the form keep its own state. */
     draft?: RequestDraft;
     onDraftChange?: (draft: RequestDraft) => void;
+    /** Incremented by App on Start over so Auto-accept resets to off. */
+    resets?: number;
     /** Make link, with the form's Auto-accept check: true only while it is
      *  on (D-173). */
     onMake: (label: string, lifetime: Lifetime, autoAccept: boolean) => void;
@@ -155,15 +157,16 @@ export default function RequestLinkView(props: RequestLinkViewProps) {
 }
 
 // ---- Ready, making and error (DY-01 to DY-03, DE-01 to DE-08) --------------
-function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, draft: draftProp, onDraftChange, onMake, onBrowse, onEdit}: RequestLinkViewProps) {
+function ReadyForm({phase, errorCode, hideIP, saveDir, onSaveDirChange, draft: draftProp, onDraftChange, resets, onMake, onBrowse, onEdit}: RequestLinkViewProps) {
     // The view's own tests render the form without App's draft, so it keeps one
-    // locally in that case. Auto-accept starts off on every mount, Make another
-    // link included, and is never stored anywhere (D-173, G2): the choice is
-    // this link's alone.
+    // locally in that case. Auto-accept starts off on every mount (Make another
+    // link included), turns off on Start over, and is never stored anywhere
+    // (D-173, G2): the choice is this link's alone.
     const [localDraft, setLocalDraft] = useState<RequestDraft>(EMPTY_DRAFT);
     const draft = draftProp ?? localDraft;
     const setDraft = onDraftChange ?? setLocalDraft;
     const [autoAccept, setAutoAccept] = useState(false);
+    useEffect(() => { setAutoAccept(false); }, [resets]);
     const [saveFocused, setSaveFocused] = useState(false);
     const making = phase === 'making';
     const edited = () => { if (phase === 'error') onEdit(); };

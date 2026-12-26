@@ -3030,6 +3030,100 @@ describe('the request link in the app', () => {
         expect(form()).toEqual(FRESH);
     });
 
+    // Start over makes it a fresh form, so Auto-accept goes off and an error
+    // under Make link goes away. Both were left behind.
+    const AUTO_LINE = 'Anyone with this link can send you files without asking';
+    const OFF_LINE = 'Request links are off on this server';
+    const redLine = () => screen.queryByRole('alert')?.textContent ?? '';
+
+    it('Start over on the form turns Auto-accept off, also when nothing else was filled in', async () => {
+        await fillForm();
+        await press('Start over');
+        expect(newForm()).toEqual(FRESH);
+        await userEvent.click(autoAccept());
+        expect(screen.getByText(AUTO_LINE)).toBeTruthy();
+        await press('Start over');
+        expect(newForm()).toEqual(FRESH);
+        expect(screen.queryByText(AUTO_LINE)).toBeNull();
+        await press('Make link');
+        expect(wails.go.MakeRequestLink).toHaveBeenCalledWith('', 'D:\\Drops', '24h', false);
+    });
+
+    it('Ctrl+R on the Auto-accept check turns it off and leaves the keyboard on it', async () => {
+        await fillForm();
+        act(() => autoAccept().focus());
+        await userEvent.keyboard('{Control>}r{/Control}');
+        expect(newForm()).toEqual(FRESH);
+        // A few animation frames, so a focus move that was scheduled has run.
+        await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+        expect(document.activeElement).toBe(autoAccept());
+    });
+
+    it('Start over that asks first leaves Auto-accept and the error on Keep going, and takes both away on Start over', async () => {
+        await fillForm();
+        await press('Send', 'Text');
+        await userEvent.type(screen.getByPlaceholderText('Type or paste text to send'), 'a note');
+        await press('Receive', 'Request link');
+        await userEvent.click(autoAccept());
+        await press('Make link');
+        push(lane('error', {link: '', code: 'disabled'}));
+        await press('Start over', 'Keep going');
+        expect(autoAccept().checked, 'Auto-accept after Keep going').toBe(true);
+        expect(redLine()).toBe(OFF_LINE);
+        await press('Start over');
+        await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Start over'}));
+        expect(newForm()).toEqual(FRESH);
+        expect(redLine()).toBe('');
+    });
+
+    it('Start over on the form takes the error under Make link away', async () => {
+        await fillForm();
+        await press('Make link');
+        push(lane('error', {link: '', code: 'disabled'}));
+        expect(redLine()).toBe(OFF_LINE);
+        await press('Start over');
+        expect(redLine()).toBe('');
+        expect(newForm()).toEqual(FRESH);
+    });
+
+    // An error that ends a link while something else is on the screen.
+    it.each<[string, string[]]>([
+        ['Send', ['Receive']],
+        ['Code', ['Request link']],
+        ['Settings', []],
+    ])('Start over on %s keeps an error the form has not shown yet', async (where, back) => {
+        await fillForm();
+        await press('Make link', where);
+        push(lane('waiting'));
+        push(lane('error', {link: '', code: 'disabled'}));
+        await press('Start over', ...back);
+        expect(newForm()).toEqual(FRESH);
+        expect(redLine()).toBe(OFF_LINE);
+    });
+
+    it('editing Label and Link ends leaves Auto-accept on, also the edit that takes an error away', async () => {
+        await fillForm();
+        await press('Make link');
+        push(lane('error', {link: '', code: 'disabled'}));
+        await userEvent.clear(field('Label'));
+        await userEvent.selectOptions(field('Link ends'), '24h');
+        // The two fields are as on a fresh form, but nobody started over.
+        expect(form()).toEqual(FRESH);
+        expect(redLine()).toBe('');
+        expect(autoAccept().checked, 'Auto-accept').toBe(true);
+    });
+
+    it('Start over leaves a finished drop on the card', async () => {
+        await fillForm();
+        await press('Make link');
+        push(lane('waiting'));
+        push(lane('done', {link: '', result: {files: 1, saved: 1, bytes: 4, verified: 1, renamed: 0, folder: 'D:\\Drops\\Acme footage 2026-12-25 1405', names: ['a.mov']}}));
+        const done = screen.getByRole('button', {name: 'Show in folder'});
+        await press('Start over');
+        expect(screen.getByRole('button', {name: 'Show in folder'})).toBe(done);
+        expect(screen.queryByRole('button', {name: 'Make link'})).toBeNull();
+    });
+
     it('the next launch starts with a fresh form, and no storage holds the label', async () => {
         const app = await fillForm();
         await press('Settings');
