@@ -69,7 +69,7 @@ export function RequestProgress(props: RequestProgressProps) {
                 <RouteBadge route={props.route} />
             </div>
             <p className="mt-4 text-sm font-medium text-white">
-                <PathText path={props.currentPath} />
+                <PathText path={props.currentPath} own />
             </p>
             <div
                 role="progressbar"
