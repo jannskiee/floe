@@ -138,7 +138,13 @@ describe('the /r layout at every size', () => {
 
     it('a path row keeps its end: no row truncates the whole path from the right', () => {
         const rows = read('ArrivedList.tsx');
-        expect(rows).toContain('displayPath(path.replace(');
+        // The text a row draws is folded to one line first (oneLine), then
+        // shortened, and PathText reads the path that once: its parameter,
+        // the parameter's type and the read.
+        expect(rows).toContain('const shown = displayPath(oneLine(path), PATH_TEXT_MAX);');
+        const start = rows.indexOf('export const PathText');
+        const body = rows.slice(start, rows.indexOf('\n});', start));
+        expect(body.match(/\bpath\b/g)).toHaveLength(3);
         expect(rows).toContain('splitTail(shown)');
         expect(rows).not.toMatch(/\btruncate\b/);
         // Read once and whole by assistive tech; drawn as two aria-hidden
@@ -146,9 +152,14 @@ describe('the /r layout at every size', () => {
         // way from its start.
         expect(rows).toContain('<span className="sr-only">{shown}</span>');
         expect(rows.split('aria-hidden="true"').length - 1).toBe(2);
-        expect(rows).toContain("dir={rtl ? 'rtl' : 'ltr'}");
-        expect(rows).toContain("dir={rtl ? 'ltr' : 'rtl'}");
-        expect(rows).toContain('<bdi');
+        // Which element carries which direction: the row and the <bdi> the
+        // name's, the tail's box the other one, so that a tail wider than its
+        // line gives way from its start while the name in it keeps its order.
+        expect(rows).toMatch(/<span dir=\{rtl \? 'rtl' : 'ltr'\} className=\{`relative flex min-w-0 \$\{className\}`\}>/);
+        expect(rows).toMatch(
+            /dir=\{rtl \? 'ltr' : 'rtl'\}\s+className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre"/
+        );
+        expect(rows).toContain("<bdi dir={rtl ? 'rtl' : 'ltr'}>{tail}</bdi>");
         expect(read('RequestProgress.tsx')).toContain('<PathText path={props.currentPath} own />');
         expect(read('RequestProgress.tsx')).not.toMatch(/\btruncate\b/);
         // Every path this page draws is the visitor's own, so each use says
