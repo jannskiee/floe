@@ -72,3 +72,41 @@ describe('the name tooltips\' Escape', () => {
         expect([...props.matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1])).toEqual(['item', 'mark', 'moving', 'filesLocked', 'onDelete']);
     });
 });
+
+// Both file lists draw a name with PathText and hand it no `own`, so no name
+// turns its row (the rule and the row's three dir attributes are pinned in
+// lib/request/requestLook.test.ts). With `own` a row follows the name's first
+// letter, which suits the request page's rows of a person's own files and
+// nothing else: a turned row draws the end of a name at the left
+// (e2e/file-row-direction.spec.ts). A name in the receiving list is the other
+// side's choice, and what the list hands over is the cleaned name:
+// sanitizeFileName takes out the controls that set a direction of their own
+// (U+202B, U+202E, U+2067), which PathText draws as they come.
+describe('the direction of a file list\'s rows', () => {
+    const uses = (file: string) =>
+        read(`../components/${file}`)
+            .split('<PathText')
+            .slice(1)
+            .map((rest) => rest.slice(0, rest.indexOf('/>')));
+
+    it('draws a received name cleaned, with PathText, and never as the person\'s own', () => {
+        expect(read('../components/ReceivedFilesList.tsx')).toContain('const safeName = sanitizeFileName(file.fileName);');
+        // The name as it came is read once, where it is cleaned: the tooltip, the download
+        // attribute and the link's label take the cleaned one too.
+        expect(read('../components/ReceivedFilesList.tsx').match(/file\.fileName/g)).toHaveLength(1);
+        const rows = uses('ReceivedFilesList.tsx');
+        expect(rows.length).toBe(1);
+        expect(rows[0]).toMatch(/\bpath=\{safeName\}/);
+        expect(rows[0]).not.toMatch(/\bown\b/);
+        // A spread could hand `own` over unseen.
+        expect(rows[0]).not.toContain('...');
+    });
+
+    it('draws a name of the sending list with PathText and without `own`', () => {
+        const rows = uses('SelectedFilesList.tsx');
+        expect(rows.length).toBe(1);
+        expect(rows[0]).toMatch(/\bpath=\{selectionPath\(item\)\}/);
+        expect(rows[0]).not.toMatch(/\bown\b/);
+        expect(rows[0]).not.toContain('...');
+    });
+});

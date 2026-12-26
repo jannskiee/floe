@@ -81,11 +81,11 @@ const ReceivedFileRow = memo(function ReceivedFileRow({
     file: ReceivedFile;
     onSaved: (ids: readonly string[]) => void;
 }) {
-    // The peer chose this name. Show it cleaned, so a
-    // text-direction override cannot make the row read "photo.png"
-    // while the saved file is an executable. This matches the
-    // individual download; a ZIP entry keeps its folders and so can
-    // differ (`project/src/main.go` shows here as `main.go`).
+    // The peer chose this name. Show it cleaned, so a text-direction override cannot make
+    // the row read "photo.png" while the saved file is an executable, and hand PathText no
+    // `own`, so that no name turns its row: a turned row draws a name's end at its left.
+    // The cleaned name is the one the individual download is saved under; a ZIP entry
+    // keeps its folders and so can differ (`project/src/main.go` shows here as `main.go`).
     const safeName = sanitizeFileName(file.fileName);
     return (
         <div

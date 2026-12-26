@@ -9,7 +9,7 @@ export interface PathRow {
     size: number;
 }
 
-/** One line of the visitor's own path, shortened in the MIDDLE at any width:
+/** One line of a path or a file name, shortened in the MIDDLE at any width:
  *  the head may end in an ellipsis, the tail (file name and extension) stays
  *  whole (pathTail.ts).
  *

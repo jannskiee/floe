@@ -423,7 +423,7 @@ function App() {
     // Label and Link ends stay in memory until a link is made or Start over, so
     // another view does not clear them; Auto-accept stays with the form.
     const [requestDraft, setRequestDraft] = useState<RequestDraft>(EMPTY_DRAFT);
-    const [formResets, setFormResets] = useState(0);
+    const [formResets, setFormResets] = useState(0); // Start overs so far; each turns Auto-accept off.
 
     // Ctrl+O, files that arrive, Ctrl+Z and a Start over that asks nothing
     // change the card with no tab pressed, so the control the keyboard is on
@@ -1838,8 +1838,8 @@ function App() {
 
         // Receive
         setCode('');
-        // Start over also empties the request form's Label and Link ends, turns
-        // Auto-accept off, and clears an error under Make link while the form is open.
+        // Start over also empties the request form's Label and Link ends, turns Auto-accept off,
+        // and clears an error under Make link while the form is on screen. Off screen it stays, to be seen.
         setRequestDraft(EMPTY_DRAFT);
         setFormResets((n) => n + 1);
         if (onRequestView) dispatchReq({type: 'ACK_ERROR'});

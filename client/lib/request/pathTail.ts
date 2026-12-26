@@ -21,8 +21,8 @@ export const PATH_TEXT_MAX = 120;
  *  extension ("DSC_4000.NEF"), or a version and its extension ("FINAL_v12.docx"). */
 export const PATH_TAIL = 14;
 
-/** C-91: the visitor's own relative path, shortened in the middle so both the
- *  folder it starts in and the file name it ends with stay readable. */
+/** C-91: a path or a file name, shortened in the middle so both its start and its
+ *  end stay readable: for a path, the folder it starts in and the file name. */
 export function displayPath(path: string, max = 56): string {
     const chars = Array.from(path);
     if (chars.length <= max) return path;
@@ -133,9 +133,11 @@ const ISOLATES = /[\u2066-\u2069]/g;
  *  then laid out by the box around the <bdi>, and the box of PathText's tail
  *  runs from the right: "a.pdf", U+2069 and ".exe" read "exe.a.pdf" in
  *  Chromium, Firefox and WebKit. Real names hold one, files named from text
- *  that was copied with its isolates around a name or a number. Where there
- *  is no isolate to close, such a U+2069 does nothing, so leaving it out
- *  draws what a plain line of text draws. A pair that belongs together
+ *  that was copied with its isolates around a name or a number. Leaving it
+ *  out draws the name as it reads without the character. That is not always
+ *  what a plain line of text draws: there such a U+2069 closes nothing, but
+ *  it still parts what stands on its two sides, and a date written around
+ *  one in a right-to-left name reads "25-12". A pair that belongs together
  *  stays, and so does an opener that nothing closes: it changes what follows
  *  it as it does anywhere, and nothing follows the <bdi> in its box. Counted
  *  in the piece that is drawn, because a pair parted by the split leaves its
