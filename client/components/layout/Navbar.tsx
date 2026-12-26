@@ -135,7 +135,7 @@ export const Navbar = () => {
                         </span>
                         Floe
                         {/* aria-live so a status change (direct -> offline) is announced */}
-                        <span className="sr-only" aria-live="polite">, {status.label}</span>
+                        <span className="sr-only" aria-live="polite">{`, ${status.label}`}</span>
                     </button>
                 ) : (
                     /* Off the homepage there is no peer connection to report or clear:
