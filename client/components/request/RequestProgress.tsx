@@ -92,7 +92,7 @@ export function RequestProgress(props: RequestProgressProps) {
                     <span key={part}>{part}</span>
                 ))}
             </p>
-            <ArrivedList rows={props.arrived} />
+            <ArrivedList heading={visitorCopy.arrivedHeading} rows={props.arrived} />
             {confirming ? (
                 <div
                     role="group"

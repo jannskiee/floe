@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { formatBytes } from '@/lib/utils';
-import { displayPath, visitorCopy } from '@/lib/request/visitorCopy';
-import { PATH_TEXT_MAX, holdsRtl, isRtl, oneIsolate, oneLine, splitTail } from '@/lib/request/pathTail';
+import { PATH_TEXT_MAX, displayPath, holdsRtl, isRtl, oneIsolate, oneLine, splitTail } from '@/lib/request/pathTail';
 
 export interface PathRow {
     id: string;
@@ -94,12 +93,12 @@ export const PathRows = memo(function PathRows({ rows }: { rows: PathRow[] }) {
 /** C-93 and the files that arrived. The rows come from the visitor's own
  *  selection by the sender's own index: files 1 to N-1 after the ack of file
  *  N, never a count the host reported. Kept out of the live region. */
-export function ArrivedList({ rows }: { rows: PathRow[] }) {
+export function ArrivedList({ heading, rows }: { heading: string; rows: PathRow[] }) {
     if (rows.length === 0) return null;
     return (
         <div className="mt-5">
             <p className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-zinc-400">
-                {visitorCopy.arrivedHeading}
+                {heading}
             </p>
             <PathRows rows={rows} />
         </div>

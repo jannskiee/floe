@@ -22,6 +22,8 @@ import type { EtaAdvice } from './eta';
 import { formatBytes } from '../utils';
 import { formatETA, formatSpeed } from '../transferUtils';
 
+export { displayPath } from './pathTail';
+
 export const visitorCopy = {
     /** C-01: the Ready eyebrow, drawn as a mono line.
      *  Written in capitals rather than lowercased and transformed, so the DOM
@@ -379,17 +381,6 @@ export function adviceLines(advice: readonly EtaAdvice[], slept: boolean): strin
         }
     }
     return lines;
-}
-
-/** C-91: the visitor's own relative path, shortened in the middle so both the
- *  folder it starts in and the file name it ends with stay readable. */
-export function displayPath(path: string, max = 56): string {
-    const chars = Array.from(path);
-    if (chars.length <= max) return path;
-    const room = Math.max(2, max - 3);
-    const head = Math.ceil(room / 2);
-    const tail = Math.floor(room / 2);
-    return `${chars.slice(0, head).join('')}...${chars.slice(chars.length - tail).join('')}`;
 }
 
 /** C-111. The flow form ("to send the rest.") when nothing is left or the

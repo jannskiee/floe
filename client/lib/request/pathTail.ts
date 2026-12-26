@@ -21,6 +21,17 @@ export const PATH_TEXT_MAX = 120;
  *  extension ("DSC_4000.NEF"), or a version and its extension ("FINAL_v12.docx"). */
 export const PATH_TAIL = 14;
 
+/** C-91: the visitor's own relative path, shortened in the middle so both the
+ *  folder it starts in and the file name it ends with stay readable. */
+export function displayPath(path: string, max = 56): string {
+    const chars = Array.from(path);
+    if (chars.length <= max) return path;
+    const room = Math.max(2, max - 3);
+    const head = Math.ceil(room / 2);
+    const tail = Math.floor(room / 2);
+    return `${chars.slice(0, head).join('')}...${chars.slice(chars.length - tail).join('')}`;
+}
+
 let segmenter: Intl.Segmenter | null | undefined;
 
 /** One grapheme segmenter for the page, or null where there is none (no
