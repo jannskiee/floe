@@ -92,3 +92,22 @@ export function isRtl(text: string): boolean {
 export function holdsRtl(text: string): boolean {
     return RTL.test(text);
 }
+
+// Every character that ends a line or a bidi paragraph, or parts two bidi
+// segments: the tab, the line breaks of ASCII, the four information
+// separators, the next-line control, and the Unicode line and paragraph
+// separators. That is all of the bidi classes B and S, with the two other
+// characters a browser breaks a line at (U+000C and U+2028).
+const BREAKS = /[\t\n\v\f\r\u001C-\u001F\u0085\u2028\u2029]/g;
+
+/** `text` for one row: each character that would end the row's line, or the
+ *  bidi paragraph the name is in, becomes a space. PathText draws a name in a
+ *  left-to-right <bdi> inside a box that runs from the right, and a paragraph
+ *  separator ends the <bdi>'s say over what comes after it, so the box drew
+ *  the rest from the right: "a.pdf", U+2029 and ".exe" read "exe. a.pdf" in
+ *  Chromium 159. The cleaner of received names (sanitizeFileName) takes the
+ *  control characters out and leaves U+2028 and U+2029 in; a person's own
+ *  names come here as they are. One space for each, so no length changes. */
+export function oneLine(text: string): string {
+    return text.replace(BREAKS, ' ');
+}

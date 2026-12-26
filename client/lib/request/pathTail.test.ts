@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PATH_TAIL, PATH_TEXT_MAX, holdsRtl, isRtl, splitTail } from './pathTail';
+import { PATH_TAIL, PATH_TEXT_MAX, holdsRtl, isRtl, oneLine, splitTail } from './pathTail';
 import { displayPath } from './visitorCopy';
 
 describe('splitTail', () => {
@@ -157,5 +157,53 @@ describe('holdsRtl', () => {
     it('gives the same answer every time it is asked', () => {
         // A pattern with the g flag would remember where its last match ended.
         for (let k = 0; k < 4; k++) expect(holdsRtl('Scan \u05D0.pdf')).toBe(true);
+    });
+});
+
+describe('oneLine', () => {
+    // PathText draws a name in a left-to-right <bdi> inside a box that runs
+    // from the right. A character that ends the bidi paragraph ends the <bdi>'s
+    // say over the rest of the name, and the box then draws that rest from the
+    // right: "a.pdf", U+2029 and ".exe" read "exe. a.pdf" in Chromium. WebKit
+    // starts a second line at U+2028 and U+2029.
+    const hex = (text: string) => `U+${text.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+    const BREAKS = ['\t', '\n', '\v', '\f', '\r', '\u001C', '\u001D', '\u001E', '\u001F', '\u0085', '\u2028', '\u2029'];
+
+    it('folds each character that ends a line or a bidi paragraph into one space', () => {
+        for (const one of BREAKS) {
+            expect(oneLine(`a.pdf${one}.exe`), hex(one)).toBe('a.pdf .exe');
+        }
+    });
+
+    it('folds every one of them, wherever it stands, and keeps the length', () => {
+        const name = `${BREAKS.join('')}Scan\u2029\u2029.pdf\r\n.exe\u2028`;
+        const folded = oneLine(name);
+        expect(folded).toBe(`${' '.repeat(BREAKS.length)}Scan  .pdf  .exe `);
+        expect(folded.length).toBe(name.length);
+    });
+
+    it('leaves every other character as it is', () => {
+        for (const name of [
+            '',
+            'Scan 2026-12-25.pdf',
+            // The neighbors of the folded ranges: U+001B and U+0020, U+0084
+            // and U+0086, U+2027 and U+202A. And the ellipsis, U+2026, which
+            // displayPath writes into a long name after this.
+            'a\u001Bb c',
+            'a\u0084b\u0086c',
+            'a\u2027b\u202Ac',
+            'a\u2026b',
+            // Spaces that are no separators, a zero-width joiner and U+FEFF.
+            'a\u00A0b\u3000c',
+            'a\u200Db\uFEFFc',
+            '\u05D3\u05D5\u05D7 \u05E1\u05D5\u05E4\u05D9.pdf',
+            '\uD83D\uDCC4 notes.txt',
+        ]) {
+            expect(oneLine(name), JSON.stringify(name)).toBe(name);
+        }
+    });
+
+    it('gives the same answer every time it is asked', () => {
+        for (let k = 0; k < 3; k++) expect(oneLine('a\u2029b\u2029c')).toBe('a b c');
     });
 });

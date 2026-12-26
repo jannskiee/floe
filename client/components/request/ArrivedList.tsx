@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { formatBytes } from '@/lib/utils';
 import { displayPath, visitorCopy } from '@/lib/request/visitorCopy';
-import { PATH_TEXT_MAX, holdsRtl, isRtl, splitTail } from '@/lib/request/pathTail';
+import { PATH_TEXT_MAX, holdsRtl, isRtl, oneLine, splitTail } from '@/lib/request/pathTail';
 
 export interface PathRow {
     id: string;
@@ -32,9 +32,12 @@ export interface PathRow {
  *  - When the tail alone is wider than the line (a 280 px phone at large
  *    text), it gives way from its START: its box runs the other way round
  *    and the <bdi> keeps the name's own order, so the extension stays.
- *  - Line breaks and tabs in a name fold into spaces (legal on macOS and
- *    Linux; whitespace-pre would draw them), and whitespace-pre keeps a space
- *    at the split on its side of the line. */
+ *  - Line breaks, tabs and the other separators in a name fold into spaces
+ *    (oneLine). whitespace-pre would draw a line break, which macOS and Linux
+ *    allow in a name, and a paragraph separator ends the <bdi>'s say over the
+ *    rest of the name, which the tail's box then draws from the right: "a.pdf",
+ *    U+2029 and ".exe" read "exe. a.pdf" in Chromium. whitespace-pre keeps a
+ *    space at the split on its side of the line. */
 export const PathText = memo(function PathText({
     path,
     own = false,
@@ -44,7 +47,7 @@ export const PathText = memo(function PathText({
     own?: boolean;
     className?: string;
 }) {
-    const shown = displayPath(path.replace(/[\t\n\v\f\r]/g, ' '), PATH_TEXT_MAX);
+    const shown = displayPath(oneLine(path), PATH_TEXT_MAX);
     const rtl = own && isRtl(shown);
     const [head, tail] = !own && holdsRtl(shown) ? (['', shown] as const) : splitTail(shown);
     return (
