@@ -290,6 +290,30 @@ test('RE table matches the rendered-case names UIA reports', () => {
         )
     );
     assert.ok(RE.progress.test('a.bin - 100%  (10.0 MB / 10.0 MB)'));
+    // A build later than desktop-v1.1.9 (#1207): the numbers have a line of
+    // their own, and the name and the percent are other nodes.
+    for (const numbers of [
+        '0 B / 10.0 MB',
+        '4.2 MB / 10.0 MB, 5.0 MB/s, ETA 1s',
+        '1023.9 KB / 1.5 GB, 512.0 KB/s, ETA 2h 46m',
+        '10.0 MB / 10.0 MB',
+        '10.0 MB / 10.0 MB, 5.0 MB/s',
+        '512 B / 1.0 TB',
+    ])
+        assert.ok(RE.progress.test(numbers), numbers);
+    for (const other of [
+        '42%',
+        '[1/3] a.bin',
+        '[1/3] a.bin 42 %',
+        'a.bin42%',
+        'Incoming: report.pdf · 30.0 MB',
+        '30.0 MB',
+        '1.2 GB of 2.5 GB',
+        'RECEIVED 12 FILES, 38.0 GB',
+        '4.2 MB / 10.0 MB.zip',
+        '5.0 MB/s',
+    ])
+        assert.ok(!RE.progress.test(other), other);
 });
 
 test('parseTasklist and listDesktopProcesses with an injected lister', async () => {
@@ -2983,6 +3007,53 @@ test('awaitConnected accepts a completion that landed between two polls (fast tr
     );
     assert.equal((await s.leg.awaitDone(2000)).ok, true);
     await s.leg.stop('test');
+});
+
+test('awaitConnected reads the numbers line of the three-part progress row (builds later than desktop-v1.1.9)', async () => {
+    // Since #1207 the row is the name and the percent above the bar, and the
+    // numbers on a line of their own under it. When the Incoming line and a
+    // DIRECT or RELAY pill were both missed, that line is the receiver's only
+    // sign of a connection before the end, so nothing else is on the screen
+    // here: the name's run of leaves ("[1/3] a.bin", "42", "%") must not
+    // match, joined or leaf by leaf, and the numbers must.
+    const state = {
+        values: { [STRINGS.saveDirPlaceholder]: 'C:\\old\\dir' },
+        texts: ['READY', 'Enter a code or link, then click Receive.'],
+        buttons: ['SEND', 'RECEIVE', 'Browse', 'Receive'],
+    };
+    state.onClick = (name, opts) => {
+        if (sameText(name, 'Receive') && opts.after === STRINGS.codePlaceholder)
+            state.texts = [
+                'ACTIVE',
+                STRINGS.connecting,
+                'KEEP THIS WINDOW OPEN. CLOSING IT CANCELS THE TRANSFER.',
+            ];
+    };
+    const { leg, driver } = legWith(
+        {
+            role: 'receiver',
+            input: 'code',
+            code: 'olive-tiger-castle',
+            outDir: 'C:\\out\\row',
+            build: { launch: 'portable', path: 'x' },
+        },
+        state
+    );
+    await leg.start();
+    state.texts = [
+        'ACTIVE',
+        ['[1/3] a.bin', '42', '%'],
+        '4.2 MB / 10.0 MB, 5.0 MB/s, ETA 1s',
+        'KEEP THIS WINDOW OPEN. CLOSING IT CANCELS THE TRANSFER.',
+    ];
+    const conn = await leg.awaitConnected(2000);
+    assert.equal(conn.line, '4.2 MB / 10.0 MB, 5.0 MB/s, ETA 1s');
+    assert.ok(leg.marks.connected);
+    const read = driver.reads.find((r) => r.re === RE.progress);
+    assert.ok(read && read.opts.join, 'the progress read asks for joined runs');
+    state.texts = ['READY', 'Saved to C:\\out\\row'];
+    assert.equal((await leg.awaitDone(2000)).kind, 'transfer');
+    await leg.stop('test');
 });
 
 // ----------------------------------------------------------- head builds
