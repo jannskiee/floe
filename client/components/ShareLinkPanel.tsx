@@ -100,7 +100,7 @@ export function ShareLinkPanel({
                             ) : (
                                 <>
                                     <Copy className="h-3.5 w-3.5" />
-                                    Copy
+                                    <span>Copy</span>
                                 </>
                             )}
                         </button>
@@ -115,7 +115,7 @@ export function ShareLinkPanel({
                                 }`}
                         >
                             <QrCode className="h-3.5 w-3.5" />
-                            {showQr ? 'Hide QR' : 'Show QR'}
+                            <span>{showQr ? 'Hide QR' : 'Show QR'}</span>
                         </button>
                         {typeof navigator !== 'undefined' && !!navigator.share && (
                             <button

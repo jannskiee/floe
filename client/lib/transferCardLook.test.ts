@@ -46,7 +46,7 @@ describe('the transfer card lines', () => {
     it('draws the receiving count line at zinc-400', () => {
         const cls = classes(
             read('ReceiverPanel.tsx'),
-            /<span className="([^"]*)">\s*\{receivedFiles\.length\} \{receivedFiles\.length === 1/
+            /<span className="([^"]*)">\s*\{`\$\{receivedFiles\.length\} \$\{receivedFiles\.length === 1/
         );
         expect(cls).toContain('text-zinc-400');
         expect(cls).not.toContain('text-zinc-600');

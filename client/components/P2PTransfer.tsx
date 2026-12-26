@@ -2105,7 +2105,7 @@ export function P2PTransfer() {
                                                 <span id={filesLabelId} className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
                                                     Files
                                                 </span>
-                                                <span className={`text-right font-mono text-[10px] uppercase tracking-[0.2em] ${showRelayLimitNotice ? 'text-amber-500' : 'text-zinc-400'
+                                                <span translate="no" className={`text-right font-mono text-[10px] uppercase tracking-[0.2em] ${showRelayLimitNotice ? 'text-amber-500' : 'text-zinc-400'
                                                     }`}>
                                                     {files.length} · {formatBytes(totalBytes)}{connectionType === 'relay' || relayBlocked ? ` / ${formatBytes(RELAY_SIZE_LIMIT)}` : ''}
                                                 </span>
@@ -2133,7 +2133,10 @@ export function P2PTransfer() {
                                                     disabled={reading}
                                                     className="w-full bg-white text-black hover:bg-zinc-200 font-bold text-xs sm:text-sm"
                                                 >
-                                                    Create secure link ({files.length} {files.length === 1 ? 'file' : 'files'})
+                                                    {/* One string, in an element of its own: a count
+                                                        that is a text apart stands still on a page the
+                                                        browser has translated. */}
+                                                    <span>{`Create secure link (${files.length} ${files.length === 1 ? 'file' : 'files'})`}</span>
                                                     <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1.5 sm:ml-2 shrink-0" />
                                                 </Button>
                                             </div>
@@ -2150,7 +2153,7 @@ export function P2PTransfer() {
                                             <div className="flex w-full items-center justify-center gap-2 text-xs text-zinc-400 animate-pulse pt-2">
                                                 <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
                                                 <span className="truncate max-w-[280px]">
-                                                    Sending file {currentFileIndex + 1} of {files.length}...
+                                                    {`Sending file ${currentFileIndex + 1} of ${files.length}...`}
                                                 </span>
                                             </div>
                                         )}
@@ -2208,8 +2211,15 @@ export function P2PTransfer() {
                         </p>
                     ) : (
                         <p className="text-balance text-[10px] uppercase tracking-wide text-amber-300/80 text-center leading-relaxed">
-                            Keep this tab open and in front. Closing it{' '}
-                            {isSender ? 'cancels the transfer' : 'interrupts the download'}.
+                            {/* In an element of its own, so that React takes the
+                                line out in one piece. On a page the browser has
+                                translated, the texts in it are no longer the ones
+                                React made, and taking them out one by one throws
+                                (e2e/translated-page.spec.ts). */}
+                            <span>
+                                Keep this tab open and in front. Closing it{' '}
+                                {isSender ? 'cancels the transfer' : 'interrupts the download'}.
+                            </span>
                         </p>
                     )}
                 </CardFooter>

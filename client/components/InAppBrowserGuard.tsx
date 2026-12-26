@@ -283,12 +283,12 @@ export function InAppBrowserGuard({
                             {copied ? (
                                 <>
                                     <Check className="h-4 w-4 text-green-600" strokeWidth={2.5} />
-                                    Link copied
+                                    <span>Link copied</span>
                                 </>
                             ) : (
                                 <>
                                     <Copy className="h-4 w-4" />
-                                    Copy link to paste in browser
+                                    <span>Copy link to paste in browser</span>
                                 </>
                             )}
                         </button>

@@ -48,7 +48,11 @@ export function TransferProgressBar({
                             ? status
                             : 'Receiving...'}
                 </span>
-                <span className="flex items-center gap-2">
+                {/* Numbers and units: nothing to translate. Page translation puts
+                    elements of its own in place of a text, React goes on writing
+                    into the text that is gone, and these would stand still for
+                    the whole transfer (e2e/translated-page.spec.ts). */}
+                <span translate="no" className="flex items-center gap-2">
                     {/* A send that has ended is not moving: its last speed and
                         time remaining are not shown beside it. */}
                     {transferSpeed && estimatedTime && progress < 100 && (!isSender || sendEnd === 'open') && (
