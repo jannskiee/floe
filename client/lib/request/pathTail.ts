@@ -111,3 +111,33 @@ const BREAKS = /[\t\n\v\f\r\u001C-\u001F\u0085\u2028\u2029]/g;
 export function oneLine(text: string): string {
     return text.replace(BREAKS, ' ');
 }
+
+// The characters that open and close a bidi isolate inside a text: U+2066,
+// U+2067 and U+2068 open one, and U+2069 closes the nearest one still open.
+const ISOLATES = /[\u2066-\u2069]/g;
+
+/** `text` for the inside of a <bdi>: without each U+2069 that closes nothing
+ *  in `text` itself. A <bdi> is an isolate too, and a U+2069 that no U+2066,
+ *  U+2067 or U+2068 before it opened closes the <bdi>'s own. What follows is
+ *  then laid out by the box around the <bdi>, and the box of PathText's tail
+ *  runs from the right: "a.pdf", U+2069 and ".exe" read "exe.a.pdf" in
+ *  Chromium, Firefox and WebKit. Real names hold one, files named from text
+ *  that was copied with its isolates around a name or a number. Where there
+ *  is no isolate to close, such a U+2069 does nothing, so leaving it out
+ *  draws what a plain line of text draws. A pair that belongs together
+ *  stays, and so does an opener that nothing closes: it changes what follows
+ *  it as it does anywhere, and nothing follows the <bdi> in its box. Counted
+ *  in the piece that is drawn, because a pair parted by the split leaves its
+ *  U+2069 alone in the tail. */
+export function oneIsolate(text: string): string {
+    let open = 0;
+    return text.replace(ISOLATES, (ch) => {
+        if (ch !== '\u2069') {
+            open++;
+            return ch;
+        }
+        if (open === 0) return '';
+        open--;
+        return ch;
+    });
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PATH_TAIL, PATH_TEXT_MAX, holdsRtl, isRtl, oneLine, splitTail } from './pathTail';
+import { PATH_TAIL, PATH_TEXT_MAX, holdsRtl, isRtl, oneIsolate, oneLine, splitTail } from './pathTail';
 import { displayPath } from './visitorCopy';
 
 describe('splitTail', () => {
@@ -205,5 +205,80 @@ describe('oneLine', () => {
 
     it('gives the same answer every time it is asked', () => {
         for (let k = 0; k < 3; k++) expect(oneLine('a\u2029b\u2029c')).toBe('a b c');
+    });
+});
+
+describe('oneIsolate', () => {
+    // PathText draws the end of a name in a <bdi> inside a box that runs the
+    // other way. A <bdi> is a bidi isolate, and a U+2069 in the name that
+    // closes no isolate opened in the name closes the <bdi>'s: the box then
+    // lays out what follows it, and "a.pdf", U+2069 and ".exe" read
+    // "exe.a.pdf" in Chromium, Firefox and WebKit.
+    const [LRI, RLI, FSI, PDI] = ['\u2066', '\u2067', '\u2068', '\u2069'];
+
+    it('leaves out a U+2069 that closes nothing in the text', () => {
+        expect(oneIsolate(`a.pdf${PDI}.exe`)).toBe('a.pdf.exe');
+        expect(oneIsolate(`${PDI}Scan${PDI}${PDI}.pdf${PDI}`)).toBe('Scan.pdf');
+        // The shape of two real names: a Hebrew word and a date, each with a
+        // U+2069 behind it that nothing opened.
+        expect(oneIsolate(`\u05D4\u05D0\u05E8\u05E5${PDI},_26_\u05D0\u05E4\u05E8\u05D9\u05DC_1923${PDI}.jpg`)).toBe(
+            '\u05D4\u05D0\u05E8\u05E5,_26_\u05D0\u05E4\u05E8\u05D9\u05DC_1923.jpg'
+        );
+    });
+
+    it('keeps a pair that belongs together, whichever character opened it', () => {
+        for (const open of [LRI, RLI, FSI]) {
+            const name = `Scan_${open}final${PDI}.pdf`;
+            expect(oneIsolate(name), JSON.stringify(name)).toBe(name);
+        }
+    });
+
+    it('counts pairs inside pairs, and leaves out only the one too many', () => {
+        expect(oneIsolate(`${LRI}${RLI}x${PDI}${PDI}${PDI}.exe`)).toBe(`${LRI}${RLI}x${PDI}${PDI}.exe`);
+        expect(oneIsolate(`${RLI}x${PDI}y${PDI}${FSI}z${PDI}`)).toBe(`${RLI}x${PDI}y${FSI}z${PDI}`);
+        // One that stands before its opener closes nothing either.
+        expect(oneIsolate(`${PDI}${RLI}x${PDI}.exe`)).toBe(`${RLI}x${PDI}.exe`);
+    });
+
+    it('keeps an opener that nothing closes', () => {
+        for (const open of [LRI, RLI, FSI]) {
+            const name = `a.pdf${open}.exe`;
+            expect(oneIsolate(name), JSON.stringify(name)).toBe(name);
+        }
+    });
+
+    it('takes nothing else for an opener', () => {
+        // U+202A to U+202E open and close embeddings and overrides, U+200E,
+        // U+200F and U+061C are marks, and U+2065 and U+206A are the neighbors
+        // of the four. None of them opens an isolate, so a U+2069 behind one
+        // still closes nothing.
+        for (const other of ['\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u200E', '\u200F', '\u061C', '\u2065', '\u206A']) {
+            expect(oneIsolate(`a${other}${PDI}.exe`), JSON.stringify(other)).toBe(`a${other}.exe`);
+        }
+    });
+
+    it('leaves every other character as it is', () => {
+        for (const name of [
+            '',
+            'Scan 2026-12-25.pdf',
+            // U+202C ends an embedding or an override, never an isolate, and
+            // U+2065 and U+206A are the neighbors of the four.
+            'a\u202C.exe',
+            'a\u202E\u202C.exe',
+            'a\u202B\u202C.exe',
+            'a\u2065b\u206Ac',
+            'a\u200E\u200F\u061Cb',
+            '\u05D3\u05D5\u05D7 \u05E1\u05D5\u05E4\u05D9.pdf',
+            '\uD83D\uDCC4 notes.txt',
+        ]) {
+            expect(oneIsolate(name), JSON.stringify(name)).toBe(name);
+        }
+    });
+
+    it('gives the same answer every time it is asked, and counts each text on its own', () => {
+        for (let k = 0; k < 3; k++) expect(oneIsolate(`a${PDI}${FSI}b${PDI}${PDI}c`)).toBe(`a${FSI}b${PDI}c`);
+        // An opener left open in one text opens nothing in the next.
+        expect(oneIsolate(`a${RLI}b`)).toBe(`a${RLI}b`);
+        expect(oneIsolate(`a.pdf${PDI}.exe`)).toBe('a.pdf.exe');
     });
 });

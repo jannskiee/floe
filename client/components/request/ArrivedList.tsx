@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { formatBytes } from '@/lib/utils';
 import { displayPath, visitorCopy } from '@/lib/request/visitorCopy';
-import { PATH_TEXT_MAX, holdsRtl, isRtl, oneLine, splitTail } from '@/lib/request/pathTail';
+import { PATH_TEXT_MAX, holdsRtl, isRtl, oneIsolate, oneLine, splitTail } from '@/lib/request/pathTail';
 
 export interface PathRow {
     id: string;
@@ -37,7 +37,10 @@ export interface PathRow {
  *    allow in a name, and a paragraph separator ends the <bdi>'s say over the
  *    rest of the name, which the tail's box then draws from the right: "a.pdf",
  *    U+2029 and ".exe" read "exe. a.pdf" in Chromium. whitespace-pre keeps a
- *    space at the split on its side of the line. */
+ *    space at the split on its side of the line.
+ *  - A U+2069 in the tail that closes no isolate opened in the tail is left
+ *    out of what is drawn (oneIsolate): it would close the <bdi>, and the
+ *    tail's box would then draw the rest of the name from its own side. */
 export const PathText = memo(function PathText({
     path,
     own = false,
@@ -63,7 +66,7 @@ export const PathText = memo(function PathText({
                 dir={rtl ? 'ltr' : 'rtl'}
                 className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre"
             >
-                <bdi dir={rtl ? 'rtl' : 'ltr'}>{tail}</bdi>
+                <bdi dir={rtl ? 'rtl' : 'ltr'}>{oneIsolate(tail)}</bdi>
             </span>
         </span>
     );
