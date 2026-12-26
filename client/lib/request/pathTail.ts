@@ -60,16 +60,24 @@ export function splitTail(text: string, tail = PATH_TAIL): [string, string] {
 // extensions and presentation forms: the scripts a name can be written in
 // right to left.
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+// Those blocks hold more than letters: digits, points, punctuation, the
+// tatweel and, as their last code point, the invisible U+FEFF. Only a letter
+// proper (Lo) turns a row. A row drawn from the right has the end of its name,
+// the extension, at the left, so one of the others in front of a Latin name
+// would move "Scan.pdf" to where the extension is looked for.
+const LETTER = /\p{Lo}/u;
 // A letter of a left-to-right script (Latin, Greek, Cyrillic, Armenian,
 // Indic, Thai, CJK, Hangul and the rest), the other kind of strong character.
 const LTR = /[A-Za-z\u00C0-\u02AF\u0370-\u058F\u0900-\u1FFF\u2C00-\uD7FF\uF900-\uFB1C]/;
 
-/** Whether `text` reads right to left: its first strong character is in a
- *  right-to-left script, the rule dir="auto" applies. Digits, spaces and
- *  punctuation are not strong, so "2026 \u062A\u0642\u0631\u064A\u0631.pdf" is right to left. */
+/** Whether `text` reads right to left: the first letter in it that settles a
+ *  direction is one of a right-to-left script. That is the rule dir="auto"
+ *  applies, with fewer characters counted as strong: digits, spaces,
+ *  punctuation and marks are passed over whatever their script, so
+ *  "2026 \u062A\u0642\u0631\u064A\u0631.pdf" is right to left and "\u0661\u0662\u0663 report.pdf" is not. */
 export function isRtl(text: string): boolean {
     for (const ch of text) {
-        if (RTL.test(ch)) return true;
+        if (RTL.test(ch) && LETTER.test(ch)) return true;
         if (LTR.test(ch)) return false;
     }
     return false;
