@@ -21,6 +21,8 @@ export interface Prog {
 
 export type Marker = {t: number; bytes: number} | null;
 
+export type TransferProgress = {pct: number; name: string; numbers: string};
+
 // Both mirror client/lib/transferUtils.ts, which mirrors
 // cli/engine/transfer/format.go. The web and the CLI already agreed; the
 // desktop was the outlier on both counts, so the desktop is what moves.
@@ -57,7 +59,7 @@ export function track(
     ref: MutableRefObject<Marker>,
     p: Prog,
     now: () => number = Date.now
-): {pct: number; label: string} {
+): TransferProgress {
     const denom = p.grandTotal > 0 ? p.grandTotal : p.fileSize;
     const num = p.grandTotal > 0 ? p.totalBytes : p.fileBytes;
     const pct = denom > 0 ? Math.min(100, Math.round((num / denom) * 100)) : 0;
@@ -69,10 +71,11 @@ export function track(
     const eta = speed > 0 ? (denom - num) / speed : Infinity;
 
     const tag = p.fileCount > 1 ? `[${p.fileIndex}/${p.fileCount}] ` : '';
-    let label = `${tag}${p.savedName || p.fileName} - ${pct}%  (${fmtBytes(num)} / ${fmtBytes(denom)})`;
+    const name = `${tag}${p.savedName || p.fileName}`;
+    let numbers = `${fmtBytes(num)} / ${fmtBytes(denom)}`;
     const s = fmtSpeed(speed);
     const e = fmtEta(eta);
-    if (s) label += `, ${s}`;
-    if (e && pct < 100) label += `, ETA ${e}`;
-    return {pct, label};
+    if (s) numbers += `, ${s}`;
+    if (e && pct < 100) numbers += `, ETA ${e}`;
+    return {pct, name, numbers};
 }
