@@ -96,7 +96,7 @@ export function RequestStatus({
                     )}
                 </p>
             ))}
-            {copy.showArrived && <ArrivedList rows={arrived} />}
+            {copy.showArrived && <ArrivedList heading={visitorCopy.arrivedHeading} rows={arrived} />}
             {copy.action === 'cancel' && (
                 <Button type="button" variant="outline" className="touch-button mt-5 w-full h-auto min-h-9 max-w-full whitespace-normal py-[7px] text-center" onClick={onAction}>
                     {visitorCopy.cancel}
