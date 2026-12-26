@@ -26,9 +26,9 @@ export function VerifiedMark({className}: {className: string}) {
 }
 
 export function ProgressRow({prog}: {prog: TransferProgress}) {
-    // The bar is named by the file name and numbers beside it.
-    // useId, not fixed ids like SUMMARY_LIST_ID below: App renders this row
-    // in two places, one for a send and one for a receive.
+    // The bar is named by the name above it and the numbers under it. Those have a line of
+    // their own and no live region: they change about ten times a second. useId, not fixed
+    // ids like SUMMARY_LIST_ID below: App renders this row twice, for a send and a receive.
     const nameId = useId();
     const numbersId = useId();
     return (

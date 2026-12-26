@@ -21,6 +21,8 @@ export interface Prog {
 
 export type Marker = {t: number; bytes: number} | null;
 
+/** What ProgressRow draws. The numbers are apart from the name, because the
+ *  row cuts a long name at its end, which is where they used to stand. */
 export type TransferProgress = {pct: number; name: string; numbers: string};
 
 // Both mirror client/lib/transferUtils.ts, which mirrors

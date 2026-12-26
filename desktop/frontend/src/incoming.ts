@@ -12,7 +12,7 @@ export interface IncomingPreview {
 }
 
 // fmtBytes renders a byte count the way the rest of the app does (also used by
-// the progress label and history rows in App.tsx).
+// the numbers under a progress bar, in progress.ts, and by the history rows).
 // The unit is settled after rounding, as in client/lib/utils.ts: a count that
 // rounds to 1024.0 in one unit steps up to the next, unless it is already TB.
 export function fmtBytes(n: number): string {
