@@ -119,3 +119,66 @@ for (const { name, open } of CARDS) {
         );
     });
 }
+
+// ---------------------------------------------------------------------------
+// The check mark in a Windows contrast theme (forced colors). The browser
+// paints the box in the theme's colors, but leaves a color written on the
+// check mark as it is. Written near black, it was lost on a dark theme's black
+// box, and a ticked box looked the same as an unticked one.
+// ---------------------------------------------------------------------------
+
+/** What the eye gets inside a box, from a picture of it: the color that stands
+ *  out the most, which is the check mark's, "on" the color that fills the box.
+ *  With no check mark the two are the same. */
+async function painted(box: Locator): Promise<string> {
+    const picture = await box.screenshot({ animations: 'disabled' });
+    return box.evaluate(async (_, png) => {
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+        ctx.drawImage(bitmap, 0, 0);
+        // The middle of the box, past the outline and its round corners. The
+        // check mark leaves the first pixel of it, at the top left, free.
+        const edge = 4 * devicePixelRatio;
+        const { data } = ctx.getImageData(edge, edge, bitmap.width - 2 * edge, bitmap.height - 2 * edge);
+        const pixel = (i: number) => [...data.slice(i, i + 3)];
+        const fill = pixel(0);
+        const away = (color: number[]) => Math.max(...color.map((v, i) => Math.abs(v - fill[i])));
+        let mark = fill;
+        for (let i = 0; i < data.length; i += 4) if (away(pixel(i)) > away(mark)) mark = pixel(i);
+        return `${mark} on ${fill}`;
+    }, picture.toString('base64'));
+}
+
+test.describe('the check mark', () => {
+    // At four pixels to the CSS pixel, the thin check mark has some inside
+    // that no smoothing of its edges reaches.
+    test.use({ deviceScaleFactor: 4 });
+
+    for (const { name, open } of CARDS) {
+        test(`${name}: in a contrast theme it has the theme's text color`, async ({ page }) => {
+            await open(page);
+            const checkbox = page.getByRole('checkbox', { name });
+            const box = checkbox.locator('xpath=following-sibling::div[1]');
+            // The two themes that Chromium has for this are white on black, and
+            // black on white.
+            const theme = (colorScheme: 'dark' | 'light') => page.emulateMedia({ forcedColors: 'active', colorScheme });
+            await theme('dark');
+            expect.soft(await painted(box), 'the ticked box, dark theme').toBe('255,255,255 on 0,0,0');
+            await theme('light');
+            expect.soft(await painted(box), 'the ticked box, light theme').toBe('0,0,0 on 255,255,255');
+            await untick(checkbox);
+            expect.soft(await painted(box), 'the unticked box, light theme').toBe('255,255,255 on 255,255,255');
+            await theme('dark');
+            expect.soft(await painted(box), 'the unticked box, dark theme').toBe('0,0,0 on 0,0,0');
+        });
+
+        test(`${name}: without a contrast theme it is near black on white`, async ({ page }) => {
+            await open(page);
+            const box = page.getByRole('checkbox', { name }).locator('xpath=following-sibling::div[1]');
+            for (const colorScheme of ['dark', 'light'] as const) {
+                await page.emulateMedia({ forcedColors: 'none', colorScheme });
+                expect.soft(await painted(box), `the ticked box, ${colorScheme} mode`).toBe('9,9,11 on 255,255,255');
+            }
+        });
+    }
+});

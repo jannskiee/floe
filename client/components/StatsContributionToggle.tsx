@@ -20,12 +20,12 @@ export function StatsContributionToggle({ enabled, onChange }: StatsContribution
                         className="peer sr-only"
                     />
                     <div className={`h-4 w-4 rounded-sm border transition-all duration-150 flex items-center justify-center peer-focus-visible:ring-[3px] peer-focus-visible:ring-ice/50 peer-focus-visible:outline-hidden ${enabled
-                            ? 'bg-white border-white'
+                            ? 'bg-white border-white text-zinc-950'
                             : 'bg-transparent border-zinc-500 group-hover/report:border-zinc-400'
                         }`}>
                         {enabled && (
                             <svg viewBox="0 0 10 8" fill="none" className="h-2.5 w-2.5">
-                                <path d="M1 4l2.5 2.5L9 1" stroke="#09090b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                <path d="M1 4l2.5 2.5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                         )}
                     </div>
