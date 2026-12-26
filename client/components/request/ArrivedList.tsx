@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { formatBytes } from '@/lib/utils';
 import { displayPath, visitorCopy } from '@/lib/request/visitorCopy';
-import { PATH_TEXT_MAX, isRtl, isRtlName, splitTail } from '@/lib/request/pathTail';
+import { PATH_TEXT_MAX, holdsRtl, isRtl, splitTail } from '@/lib/request/pathTail';
 
 export interface PathRow {
     id: string;
@@ -18,12 +18,17 @@ export interface PathRow {
  *    drawn halves are aria-hidden (two flex items read as two lines, cut
  *    mid-word: "full se" then "t DSC_4000.NEF").
  *  - A right-to-left name lays the row out right to left (head on the right,
- *    its ellipsis beside the tail), the order dir="auto" would choose. `own`
- *    says the path is the person's own, as every path of the request page is,
- *    and its first letter then decides (isRtl). Without it the name may be
- *    one that someone else chose, and only a name that is right to left
- *    throughout turns its row (isRtlName), so that no such name can move its
- *    extension to the left.
+ *    its ellipsis beside the tail), the order dir="auto" would choose, but
+ *    only in a row marked `own`: its path is then the person's own, as every
+ *    path of the request page is, and its first letter decides (isRtl). A row
+ *    without `own` may hold a name someone else chose, and it never turns. A
+ *    turned row draws the end of a name at the left, and Hebrew or NKo
+ *    letters that look like Latin ones can then spell another file type at
+ *    the right: "2026-12-25.ini" over a name that ends ".exe". No list of
+ *    allowed characters closed that. Such a row draws a name that holds a
+ *    right-to-left character in one piece (holdsRtl), because two halves
+ *    side by side would stand in the wrong order, and one wider than its line
+ *    gives way at its left edge, as the next point says of a tail.
  *  - When the tail alone is wider than the line (a 280 px phone at large
  *    text), it gives way from its START: its box runs the other way round
  *    and the <bdi> keeps the name's own order, so the extension stays.
@@ -40,8 +45,8 @@ export const PathText = memo(function PathText({
     className?: string;
 }) {
     const shown = displayPath(path.replace(/[\t\n\v\f\r]/g, ' '), PATH_TEXT_MAX);
-    const [head, tail] = splitTail(shown);
-    const rtl = own ? isRtl(shown) : isRtlName(path);
+    const rtl = own && isRtl(shown);
+    const [head, tail] = !own && holdsRtl(shown) ? (['', shown] as const) : splitTail(shown);
     return (
         <span dir={rtl ? 'rtl' : 'ltr'} className={`relative flex min-w-0 ${className}`}>
             <span className="sr-only">{shown}</span>
