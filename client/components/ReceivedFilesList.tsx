@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { CheckCircle2, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PathText } from '@/components/request/ArrivedList';
 import { formatBytes } from '@/lib/utils';
 import { sanitizeFileName } from '@/lib/download';
 import { fileListScrolls } from '@/lib/fileListScroll';
@@ -95,9 +96,10 @@ const ReceivedFileRow = memo(function ReceivedFileRow({
                     <CheckCircle2 className="h-5 w-5" />
                 </div>
                 <div className="flex flex-col min-w-0 relative">
-                    <span className="text-sm font-medium text-white truncate max-w-[140px] sm:max-w-[250px] cursor-help">
-                        {safeName}
-                    </span>
+                    <PathText
+                        path={safeName}
+                        className="text-sm font-medium text-white max-w-[140px] sm:max-w-[250px] cursor-help"
+                    />
                     <div
                         aria-hidden="true"
                         className="absolute top-full left-0 mt-1 opacity-0 group-hover/fname:not-in-data-[tips=dismissed]:opacity-100 z-[9999] w-max max-w-[min(240px,calc(100vw-8rem))] px-3 py-2 text-xs font-medium text-white bg-zinc-950 rounded-lg border border-zinc-800 shadow-2xl break-all pointer-events-none"

@@ -27,6 +27,10 @@ describe('the sending page\'s file list', () => {
     it('hands the rows a delete callback that never changes', () => {
         expect(src).toContain('const onDelete = useCallback((id: string) => deleteRef.current(id), []);');
     });
+
+    it('draws the name of the file on its way in white, and every other name in gray', () => {
+        expect(src).toMatch(/moving\s*\?\s*'text-white'\s*:\s*'text-zinc-400'/);
+    });
 });
 
 describe('the receiving page\'s file list', () => {

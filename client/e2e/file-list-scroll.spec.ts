@@ -41,6 +41,9 @@ async function senderSetup(page: Page, paths: string[]): Promise<string> {
 const fileList = (page: Page, name: string) =>
     page.locator('.space-y-3', { has: page.getByText(name, { exact: true }) }).last();
 
+/** A name as its row draws it: the element right before the name's tooltip. */
+const nameLine = (tooltip: Locator) => tooltip.locator('xpath=preceding-sibling::*[1]');
+
 /**
  * How far the list can really be scrolled: 0 when it cannot. Asked of the
  * browser by trying, because scrollHeight counts the tooltip under the last
@@ -96,7 +99,7 @@ test('a file list that fits has nothing to scroll, and the name tooltip shows wh
                 await receiver.goto(link);
                 await expect(receiver.locator('a[download]')).toHaveCount(1, { timeout: 30_000 });
             }
-            // The name is in each row twice: the visible line, then its tooltip.
+            // The whole name is in each row twice, the tooltip last.
             const list = fileList(page, name);
             const names = list.getByText(name, { exact: true });
             await expect(names).toHaveCount(2);
@@ -108,7 +111,7 @@ test('a file list that fits has nothing to scroll, and the name tooltip shows wh
             expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
 
             await expect(tooltip).toHaveCSS('opacity', '0');
-            await names.first().hover();
+            await nameLine(tooltip).hover();
             await expect(tooltip).toHaveCSS('opacity', '1');
             expect(await clippedBy(tooltip), `${who} page: what clips the tooltip of the only row`).toEqual([]);
             // And showing it gives the list nothing to scroll either.
@@ -188,8 +191,8 @@ test('Escape hides a file name tooltip until the pointer comes back to it', asyn
 
         for (const [who, page] of [['sending', sender], ['receiving', receiver]] as const) {
             const list = fileList(page, names[0]);
-            // The name is in each row twice: the visible line, then its tooltip.
-            const name = (i: number) => list.getByText(names[i], { exact: true }).first();
+            // The whole name is in each row twice, the tooltip last.
+            const name = (i: number) => nameLine(tooltip(i));
             const tooltip = (i: number) => list.getByText(names[i], { exact: true }).nth(1);
             // Waits for row i's tooltip to show, or with false to go.
             const shows = (i: number, yes = true) =>
@@ -302,8 +305,8 @@ test('Escape leaves a file list that scrolls where it was', async ({ browser }) 
 
         for (const [who, page] of [['sending', sender], ['receiving', receiver]] as const) {
             const list = fileList(page, last);
-            const lastName = list.getByText(last, { exact: true }).first();
             const lastTooltip = list.getByText(last, { exact: true }).nth(1);
+            const lastName = nameLine(lastTooltip);
             // At its end: the receiving page scrolls there as each file lands.
             if (who === 'sending') await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
             await expect

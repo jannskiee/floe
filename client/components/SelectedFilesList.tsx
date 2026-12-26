@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { CheckCircle2, Loader2, X } from 'lucide-react';
 import { FileIcon } from '@/components/FileIcon';
+import { PathText } from '@/components/request/ArrivedList';
 import { formatBytes } from '@/lib/utils';
 import { fileListScrolls } from '@/lib/fileListScroll';
 import { sendRowMark, type SendEnd, type SendRowMark } from '@/lib/sendSummary';
@@ -145,11 +146,10 @@ const FileRow = memo(function FileRow({ item, mark, moving, filesLocked, onDelet
                 />
             </div>
             <div className="flex flex-col min-w-0 relative">
-                <span
-                    className={`peer text-sm font-medium truncate cursor-help transition-colors ${moving ? 'text-white' : 'text-zinc-400'}`}
-                >
-                    {selectionPath(item)}
-                </span>
+                <PathText
+                    path={selectionPath(item)}
+                    className={`peer text-sm font-medium cursor-help transition-colors ${moving ? 'text-white' : 'text-zinc-400'}`}
+                />
                 <div
                     aria-hidden="true"
                     className="absolute top-full left-0 mt-1 opacity-0 peer-hover:not-in-data-[tips=dismissed]:opacity-100 z-[9999] w-max max-w-[min(240px,calc(100vw-8rem))] px-3 py-2 text-xs font-medium text-white bg-zinc-950 rounded-lg border border-zinc-800 shadow-2xl break-all pointer-events-none"
