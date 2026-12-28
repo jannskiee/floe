@@ -12,6 +12,7 @@ import (
 
 	"github.com/jannskiee/floe/cli/engine/signaling"
 	"github.com/jannskiee/floe/cli/engine/transfer"
+	"github.com/pion/ice/v4"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -217,6 +218,13 @@ func New(iceServers []webrtc.ICEServer, sc *signaling.Client, opts ...Option) (*
 	if f := MakeInterfaceAllowFilter(cfg.ifaceAllowlist); f != nil {
 		se.SetInterfaceFilter(f)
 	}
+	// pion looks up a .local name in a peer's candidate by asking the local
+	// network for it, from this device's own address. A relay-only connection
+	// hides that address, so it looks none up. Chrome and Firefox look none up
+	// under this policy either.
+	if cfg.relayOnly {
+		se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+	}
 	// pion's loggers write through newLoggerFactory, which escapes the
 	// terminal controls a peer can put in a log line. pion/webrtc hands it to
 	// the ICE agent too, whose TURN client logs through it (logging.go).
@@ -244,6 +252,9 @@ func New(iceServers []webrtc.ICEServer, sc *signaling.Client, opts ...Option) (*
 	pc.OnICECandidate(func(c *webrtc.ICECandidate) {
 		if c == nil {
 			return // nil signals that gathering is complete
+		}
+		if cfg.relayOnly {
+			hideRelatedAddress(c)
 		}
 		init := c.ToJSON()
 		sc.SendSignal(map[string]interface{}{"candidate": init})
