@@ -15,6 +15,7 @@ import (
 	"go/printer"
 	"go/token"
 	"net"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -28,7 +29,9 @@ import (
 )
 
 // relayTestIP is the first private IPv4 address of an interface that is up and
-// not the loopback, which peer.New gathers nothing on.
+// not the loopback, which peer.New gathers nothing on. A machine with none skips
+// the test, except on CI: go test prints no skip there without -v, so a leg on
+// which these tests never ran would look like one on which they passed.
 func relayTestIP(t *testing.T) string {
 	t.Helper()
 	ifaces, err := net.Interfaces()
@@ -48,7 +51,11 @@ func relayTestIP(t *testing.T) string {
 			}
 		}
 	}
-	t.Skip("no private IPv4 address on an interface that is up")
+	const none = "no private IPv4 address on an interface that is up"
+	if os.Getenv("CI") != "" {
+		t.Fatal(none)
+	}
+	t.Skip(none)
 	return ""
 }
 
