@@ -208,6 +208,96 @@ describe('the settings screen', () => {
         expect(document.activeElement).toBe(web);
     });
 
+    // An address holds Advanced open, so emptying the only one set, to type
+    // another or to go back to Floe's server, closed it over the field being
+    // typed in. An edit of either field counts as opening Advanced, until
+    // Settings closes.
+    const ADDRESS = 'https://floe.example.com';
+    const serverRow = () => screen.getByRole('button', {name: /^Server/});
+    const advanced = () => serverRow().getAttribute('aria-expanded');
+    // Opens Settings with one address saved, which opens Advanced by itself.
+    async function withSaved(which: string) {
+        wails.go.GetSettings.mockImplementation(async () => ({
+            server: '', web: '', hideIP: false, reportStats: true, noUpdateCheck: false, noToasts: false, silentToasts: false, migrated: true,
+            [which]: ADDRESS,
+        }));
+        const user = userEvent.setup();
+        mount();
+        await settled();
+        await user.click(screen.getByRole('button', {name: 'Settings'}));
+        await waitFor(() => expect(advanced()).toBe('true'));
+        return user;
+    }
+
+    it.each([
+        ['Delete', 'Server address', 'server', '{Delete}'],
+        ['a space', 'Server address', 'server', ' '],
+        ['Cut', 'Share link address', 'web', ''], // from its menu, with no key pressed
+    ])('%s over the only address set, in %s, leaves Advanced open', async (_what, label, which, key) => {
+        const user = await withSaved(which);
+        const field = screen.getByLabelText(label) as HTMLInputElement;
+        await user.tripleClick(field); // selects the whole address
+        await (key ? user.keyboard(key) : user.cut());
+        expect(field.value.trim()).toBe('');
+        expect(advanced(), 'is Advanced open').toBe('true');
+        // Nor does leaving the field close it, or using the control after it.
+        await user.keyboard('{Tab}{Enter}');
+        expect(document.activeElement).not.toBe(field);
+        expect(advanced(), 'is Advanced open').toBe('true');
+    });
+
+    // An edit counts however it was made: user-event's clear presses no key
+    // and cuts nothing.
+    it('an edit that presses no key leaves Advanced open', async () => {
+        const user = await withSaved('server');
+        await user.clear(screen.getByLabelText('Server address'));
+        expect(advanced(), 'is Advanced open').toBe('true');
+    });
+
+    it('Use default server still closes Advanced when no address was edited', async () => {
+        const user = await withSaved('server');
+        // Focus in the field is not an edit, nor is a key that changes nothing.
+        await user.click(screen.getByLabelText('Server address'));
+        await user.keyboard('{Home}');
+        // Nor is a Test.
+        await user.click(screen.getByRole('button', {name: 'Test'}));
+        await screen.findByText('Connected');
+        await user.click(screen.getByRole('button', {name: 'Use default server'}));
+        expect(advanced()).toBe('false');
+    });
+
+    it('an edit holds Advanced open for this visit only, and the Server row still closes it', async () => {
+        const user = await withSaved('server');
+        await user.clear(screen.getByLabelText('Server address'));
+        await user.keyboard('{Control>},{/Control}'); // closes Settings
+        await user.click(screen.getByRole('button', {name: 'Settings'}));
+        await user.click(screen.getByRole('checkbox', {name: /^Hide my IP address/})); // not an address
+        expect(advanced()).toBe('false');
+        await user.click(serverRow());
+        await user.type(screen.getByLabelText('Server address'), ADDRESS);
+        expect(advanced()).toBe('true');
+        await user.click(serverRow());
+        expect(advanced()).toBe('false');
+    });
+
+    // Escape, Back, the gear and Ctrl+, are not the only ways out: Start over,
+    // Ctrl+O and files that arrive close Settings too.
+    it('Start over closes Settings and forgets an edit too', async () => {
+        const user = await withSaved('server');
+        await user.clear(screen.getByLabelText('Server address'));
+        await user.click(screen.getByRole('button', {name: 'Start over'}));
+        await user.click(screen.getByRole('button', {name: 'Settings'}));
+        expect(advanced()).toBe('false');
+    });
+
+    it('an edit of Server address still clears the last Test result', async () => {
+        const user = await withSaved('server');
+        await user.click(screen.getByRole('button', {name: 'Test'}));
+        await screen.findByText('Connected');
+        await user.type(screen.getByLabelText('Server address'), '/');
+        expect(screen.queryByText('Connected')).toBeNull();
+    });
+
     // Copied lasts 1.5 s from the copy that set it, as Copy link on a request
     // link does: a second copy inside the window keeps its own 1.5 s.
     it('About Copy: a second copy keeps Copied for 1.5 s', async () => {
