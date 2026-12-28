@@ -4,7 +4,7 @@ import {useEffect, useId, useRef, useState, type CSSProperties} from 'react';
 import {AlertCircle, ChevronDown, CircleCheck, Files, Folder, Loader2, UploadCloud, X} from 'lucide-react';
 import {Button, cn} from './ui';
 import FileIcon from './FileIcon';
-import {baseName} from '../paths';
+import {baseName, shortPath} from '../paths';
 import type {TransferProgress} from '../progress';
 import {VERIFIED_LINE} from '../requestCopy';
 import {ignoreRepeat} from './RequestLinkView';
@@ -167,6 +167,18 @@ export function Dropzone({expanded, onPickFiles, onPickFolder}: {
     );
 }
 
+// A staged name gets 38 display columns before it is cut in its middle:
+// measured in the scrolling FileList, where a name has 310 px and 38 digits
+// fit while 39 do not. The cut keeps the end of the name, extension and all,
+// and the whole name is the title only when the name was cut.
+const STAGED_NAME_MAX = 38;
+
+function StagedName({path, className}: {path: string; className: string}) {
+    const whole = baseName(path) ?? '';
+    const shown = shortPath(whole, STAGED_NAME_MAX);
+    return <span className={className} title={shown !== whole ? whole : undefined}>{shown}</span>;
+}
+
 /** FileList is the editable selection: compact rows with a remove control. */
 export function FileList({files, onRemove}: {files: string[]; onRemove: (path: string) => void}) {
     const listRef = useRef<HTMLUListElement>(null);
@@ -190,7 +202,7 @@ export function FileList({files, onRemove}: {files: string[]; onRemove: (path: s
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/[0.04] ring-1 ring-inset ring-white/10">
                         <FileIcon name={f}/>
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-sm text-zinc-300">{baseName(f)}</span>
+                    <StagedName path={f} className="min-w-0 flex-1 truncate text-sm text-zinc-300"/>
                     <button
                         onClick={() => remove(f, i)}
                         onKeyDown={ignoreRepeat}
@@ -233,7 +245,7 @@ export function FileSummary({files, open, onToggle}: {files: string[]; open: boo
                     {files.map((f) => (
                         <li key={f} className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
                             <FileIcon name={f}/>
-                            <span className="min-w-0 truncate text-sm text-zinc-300">{baseName(f)}</span>
+                            <StagedName path={f} className="min-w-0 truncate text-sm text-zinc-300"/>
                         </li>
                     ))}
                 </ul>
