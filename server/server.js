@@ -1779,6 +1779,22 @@ function signalFits(signal) {
     return fits(signal, 0);
 }
 
+// A relay candidate also names the address its sender reached the relay from,
+// raddr and rport. No peer uses it, it is there for diagnosis, and a relay-only
+// connection promises the other side the relay's address alone, so none is
+// passed on with it, whatever build it comes from. The values are the ones
+// RFC 8839, 5.1, asks for when that address stays private.
+const RELAY_ORIGIN = /^(candidate:\S+ \d+ \S+ \d+ (\S+) \d+ typ relay )raddr \S+ rport \d+/i;
+
+function withoutRelayOrigin(signal) {
+    const line = signal.candidate?.candidate;
+    if (typeof line !== 'string') return signal;
+    const blank = line.replace(RELAY_ORIGIN, (all, head, address) =>
+        `${head}raddr ${address.includes(':') ? '::' : '0.0.0.0'} rport 9`);
+    if (blank === line) return signal;
+    return { ...signal, candidate: { ...signal.candidate, candidate: blank } };
+}
+
 function handleSignal(senderPeer, signal, targetId) {
     if (!signal) return;
 
@@ -1822,7 +1838,7 @@ function handleSignal(senderPeer, signal, targetId) {
     // for a browser one, and throws where nothing catches it. Silent on purpose:
     // logging per attempt is a flood lever at a rate the caller picks.
     try {
-        targetPeer.send('signal', { signal, sender: senderPeer.id });
+        targetPeer.send('signal', { signal: withoutRelayOrigin(signal), sender: senderPeer.id });
     } catch {
         // Undeliverable. The peers time out on their own.
     }
