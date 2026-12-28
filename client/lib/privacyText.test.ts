@@ -95,6 +95,25 @@ describe('the privacy page: the request link page\'s two counts', () => {
     });
 });
 
+describe('the privacy page: what a finished transfer tells Umami', () => {
+    // The names in the object a call to track() is given, in order.
+    const fieldsOf = (event: string) => {
+        const source = read('../components/P2PTransfer.tsx');
+        const calls = source.split(`track('${event}', {`);
+        expect(calls, event).toHaveLength(2);
+        return [...calls[1].slice(0, calls[1].indexOf('});')).matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
+    };
+
+    // The sentence has to name every field of both events, and neither may carry another.
+    it('names every field the two events carry', () => {
+        expect(page).toContain(
+            'for a completed transfer, the number of files, the total size in bytes, whether you were sending or receiving, whether the connection was direct or relayed, and, when you were sending, whether the receiver proved the link key (yes or no);',
+        );
+        expect(fieldsOf('transfer-complete')).toEqual(['files', 'bytes', 'connection', 'role', 'keyProved']);
+        expect(fieldsOf('transfer-received')).toEqual(['files', 'bytes', 'connection', 'role']);
+    });
+});
+
 describe('the privacy page: what a failed transfer tells Umami', () => {
     // The page states how many labels there are, and a new one has to change the word.
     it('counts the labels in a word tied to the list', () => {

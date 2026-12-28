@@ -356,8 +356,14 @@ export default function PrivacyPolicy() {
                                         server keeps the times of new links for 24 hours under a keyed
                                         hash of the address, never the address itself, and under the same
                                         hash it counts the links each network has open, to hold it to 10
-                                        at a time. Who else sees your IP address, and how to hide it from
-                                        the other person, is under How the transfer works.
+                                        at a time.
+                                    </p>
+                                    <p>
+                                        Others can see your IP address too. The other person, and how to
+                                        hide it from them, is under How the transfer works. Cloudflare is
+                                        under Relay server, services such as Google and GitHub are under
+                                        Third-party services, and Umami&apos;s logs are under Usage
+                                        analytics.
                                     </p>
                                 </>
                             ),
@@ -531,7 +537,7 @@ export default function PrivacyPolicy() {
                 </p>
                 <LegalList
                     items={[
-                        'Transfer outcomes: for a completed transfer, the number of files, the total size in bytes, whether you were sending or receiving, and whether the connection was direct or relayed; for a failure, your role, one of ten fixed labels (for example "ice-failed" or "out-of-memory"), and, when you were sending, the file count and total size',
+                        'Transfer outcomes: for a completed transfer, the number of files, the total size in bytes, whether you were sending or receiving, whether the connection was direct or relayed, and, when you were sending, whether the receiver proved the link key (yes or no); for a failure, your role, one of ten fixed labels (for example "ice-failed" or "out-of-memory"), and, when you were sending, the file count and total size',
                         "Which download button you clicked on the download page, the homepage, or the navigation bar, and, when Floe opens inside another app's built-in browser (such as Facebook or Instagram), the name of that app and whether it was Android or iOS",
                         'Standard page view data: the page path, referring site, browser, operating system, device type, screen size, and language',
                         'Your approximate location (country, region, and city), which Umami works out from your IP address; its analytics records do not hold the address',

@@ -143,6 +143,15 @@ export interface KeySession {
     dispose(): void;
 }
 
+/** What a finished send tells the usage analytics about its receiver: whether this page
+ *  saw it prove the key. Nothing on a link with no key, so that a send that could ask for
+ *  no proof is not counted as one that got none. A 'no' is a send the cutover
+ *  (ENFORCE_SHARE_LINK_KEY) would have refused, the number that decides it (#916). */
+export function keyProvedLabel(ks: Pick<KeySession, 'keyed' | 'verdict'>): 'yes' | 'no' | undefined {
+    if (!ks.keyed) return undefined;
+    return ks.verdict() === 'verified' ? 'yes' : 'no';
+}
+
 const sessions = new WeakMap<object, KeySession>();
 
 /** The session of a peer instance, for code that only holds the peer. A WeakMap, not a

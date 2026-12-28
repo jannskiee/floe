@@ -151,6 +151,13 @@ describe('the key never reaches', () => {
         });
     }
 
+    it('the usage analytics hear one yes or no about it, on a finished send, and nothing else of the session', () => {
+        const told = callArgs(pageCode, 'track').filter((args) => /\bks\b/.test(args));
+        expect(told).toHaveLength(1);
+        expect(told[0]).toContain("'transfer-complete'");
+        expect(told[0].replace('keyProved: keyProvedLabel(ks),', '')).not.toMatch(/\bks\b/);
+    });
+
     it('a report by any other route: the one report is an enum, from the session', () => {
         expect(pageCode.match(/reportLinkKey\(/g)).toHaveLength(2);
         expect(pageCode).not.toContain('Link key check failed');
