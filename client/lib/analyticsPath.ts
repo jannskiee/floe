@@ -42,8 +42,8 @@ export function loadsUmami(pathname: string | null | undefined): boolean {
 //
 // The pinned tracker reads data-before-send as the NAME of a window function,
 // calls it with (type, payload) before every send, and sends only what it
-// returns when that is truthy (read 2026-12-13 in the 9,490-byte copy, sha256
-// prefix 417a0b92f86899cb, public/vendor/umami-417a0b92.js). It looks the name
+// returns when that is truthy (read 2026-12-28 in the 9,727-byte copy, sha256
+// prefix ecbd9e7fc3deedc2, public/vendor/umami-ecbd9e7f.js). It looks the name
 // up at send time, and sends everything when no function is there. The hook
 // answers at once and never with a promise: for a promise the tracker holds a
 // click on a tagged link until it settles, then follows the link itself.
