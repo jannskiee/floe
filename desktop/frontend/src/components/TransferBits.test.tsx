@@ -8,8 +8,8 @@
 import {useState} from 'react';
 import {render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {describe, expect, it} from 'vitest';
-import {FileSummary, ProgressRow, StatusLine} from './TransferBits';
+import {describe, expect, it, vi} from 'vitest';
+import {FileList, FileSummary, ProgressRow, StatusLine} from './TransferBits';
 
 // A top-level component, not one declared inside a test body, so the harness
 // cannot remount what it is testing.
@@ -184,5 +184,102 @@ describe('StatusLine', () => {
         expect(region.getAttribute('aria-live')).toBe('polite');
         expect(region.textContent).toBe(FAILED);
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+});
+
+// The Send tab draws a staged file's name in two lists: FileList, while the
+// files are staged, and the list FileSummary opens under "N items" while a
+// send runs. A name of more than 38 display columns is cut in its middle
+// (shortPath), so its end and its extension show and two parts of one export
+// read differently, and its title has the whole name. jsdom has no layout, so
+// the text, the title and the classes are the assertion.
+describe('a long name in the Send list', () => {
+    // The columns a name gets before it is cut.
+    const MAX = 38;
+    const PART_1 = 'Quarterly_Board_Pack_FINAL_reviewed_by_legal_and_the_finance_team_part_1.pdf';
+    const PART_2 = PART_1.replace('part_1', 'part_2');
+    // Eighteen Chinese characters, each two columns wide, and an extension: 41
+    // columns in 23 characters, and what a cut leaves of it is 23 characters too.
+    const WIDE = '\u6d77'.repeat(18) + '.xlsx';
+    // One column more than fits, and exactly as many as fit.
+    const ONE_MORE = 'x'.repeat(MAX - 3) + '.pdf';
+    const FITS = 'x'.repeat(MAX - 4) + '.pdf';
+    // A name that fits and has three full stops of its own.
+    const DOTS = 'wait...what.txt';
+    const LONG = [PART_1, PART_2, WIDE, ONE_MORE];
+    const CUT = [
+        'Quarterly_Board_P...ce_team_part_1.pdf',
+        'Quarterly_Board_P...ce_team_part_2.pdf',
+        '\u6d77'.repeat(8) + '...' + '\u6d77'.repeat(7) + '.xlsx',
+        'x'.repeat(17) + '...' + 'x'.repeat(14) + '.pdf',
+    ];
+    // Each list, with the classes its names have today, sorted.
+    const LISTS = [
+        ['FileList', 'flex-1 min-w-0 text-sm text-zinc-300 truncate'],
+        ['the list under N items', 'min-w-0 text-sm text-zinc-300 truncate'],
+    ];
+    // A Windows path and a POSIX path in turn.
+    const staged = (names: string[]) => names.map((name, i) => (i % 2 ? '/home/x/' : 'C:\\x\\') + name);
+
+    // The element of each name on screen: the one part of its row that has text.
+    const onScreen = () => screen.getAllByRole('listitem').map((row) => {
+        const parts = [...row.children].filter((part) => part.textContent);
+        expect(parts).toHaveLength(1);
+        return parts[0] as HTMLElement;
+    });
+
+    // Draws the names in one of the two lists and returns the element of each.
+    async function draw(list: string, names: string[]) {
+        if (list === 'FileList') render(<FileList files={staged(names)} onRemove={() => {}}/>);
+        else {
+            render(<Harness files={staged(names)}/>);
+            await userEvent.setup().click(screen.getByRole('button', {name: `${names.length} items`}));
+        }
+        return onScreen();
+    }
+
+    it.each(LISTS)('%s cuts a long name in its middle, and its title has the whole name', async (list) => {
+        const drawn = await draw(list, LONG);
+        expect(drawn.map((name) => name.textContent)).toEqual(CUT);
+        expect(drawn.map((name) => name.getAttribute('title'))).toEqual(LONG);
+    });
+
+    // Guards: the tests below pass before the change too.
+    it.each(LISTS)('%s draws a name that fits whole, with no title', async (list) => {
+        const drawn = await draw(list, [FITS, 'a.txt', DOTS]);
+        expect(drawn.map((name) => name.textContent)).toEqual([FITS, 'a.txt', DOTS]);
+        expect(drawn.map((name) => name.getAttribute('title'))).toEqual([null, null, null]);
+    });
+
+    // truncate stays: CSS still cuts a name whose letters are wider than a column.
+    // The span stays: the stylesheet underlines an abbr that has a title.
+    it.each(LISTS)('%s keeps the classes of a name, cut or not, and adds no attribute but the title', async (list, classes) => {
+        for (const name of await draw(list, [PART_1, 'a.txt'])) {
+            expect(name.tagName).toBe('SPAN');
+            expect([...name.classList].sort().join(' ')).toBe(classes);
+            expect(name.getAttributeNames().filter((attr) => attr !== 'title')).toEqual(['class']);
+        }
+    });
+
+    it('Remove still names the whole file and is handed its whole path', async () => {
+        const removed: string[] = [];
+        render(<FileList files={staged(LONG)} onRemove={(path) => removed.push(path)}/>);
+        await userEvent.setup().click(screen.getByRole('button', {name: `Remove ${PART_2}`}));
+        expect(removed).toEqual([staged(LONG)[1]]);
+    });
+
+    // One name in two folders, drawn twice in both lists. A row's key stays the
+    // whole path, or React reports two rows with one key. The helper is declared
+    // once at the top level, or every name's element is made again at each draw,
+    // which a running send does at every progress report.
+    it('two files of one name get a row each, and a name keeps its element when it is drawn again', () => {
+        const errors = vi.spyOn(console, 'error');
+        const files = staged([PART_1, PART_1]);
+        const lists = () => <><FileList files={files} onRemove={() => {}}/><FileSummary files={files} open onToggle={() => {}}/></>;
+        const view = render(lists());
+        const first = onScreen();
+        view.rerender(lists());
+        expect(onScreen().map((name, i) => name === first[i])).toEqual([true, true, true, true]);
+        expect(errors).not.toHaveBeenCalled();
     });
 });
