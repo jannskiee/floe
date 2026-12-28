@@ -337,11 +337,11 @@ Current release: `desktop-v1.1.10`, tagged 2026-12-28: a GitHub pre-release at
 once, and the Microsoft Store build (9NBQ8ZQ1065L) once it passes certification.
 Cut from the same commit as CLI `v1.12.13`, and paired by need: `cli/engine`
 changed. Both version lines carry the fix that stops Hide my IP address and
-`--relay-only` from giving away this computer's own address, the check that
-every file opens before a send connects (#1154), and the number a folder takes
-when a file already has its name (#1187). The other user-visible changes are in
-`desktop/` (#1126, #1137, #1144, #1152, #1157, #1191, #1192, #1194, #1202,
-#1207).
+`--relay-only` from giving away this computer's own address (#1222, and
+#1221 on the server), the check that every file opens before a send connects
+(#1154), and the number a folder takes when a file already has its name (#1187).
+The other user-visible changes are in `desktop/` (#1126, #1137, #1144, #1152,
+#1157, #1191, #1192, #1194, #1202, #1207).
 
 The list below is the verified order the first public release (0.1.0 Beta)
 actually followed. Steps 1-3 shipped the GitHub Beta; the plan then pivoted
