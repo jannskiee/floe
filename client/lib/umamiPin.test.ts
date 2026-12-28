@@ -23,7 +23,7 @@ const BYTES = readFileSync(`${VENDOR_DIR}${FILE_NAME}`);
 const TRACKER = BYTES.toString('utf8');
 
 /** The reviewed copy's size. It moves only with a new review. */
-const REVIEWED_LENGTH = 9490;
+const REVIEWED_LENGTH = 9727;
 
 describe('the pinned file', () => {
     it('is served from /vendor under a name made of its own hash', () => {
@@ -150,11 +150,17 @@ function runTracker(href: string, options: RunOptions = {}) {
         sent.push({ url, init, type, payload });
         return { json: async () => ({ cache: 'opaque' }) };
     });
-    const history = { pushState: vi.fn(), replaceState: vi.fn() };
+    const location = new URL(href);
+    // As in a browser, the address moves inside the call: the tracker reads it
+    // from there once the call has returned.
+    const move = (_state: unknown, _unused: string, url?: string) => {
+        if (url) location.href = new URL(url, location.href).href;
+    };
+    const history = { pushState: vi.fn(move), replaceState: vi.fn(move) };
     const fakeWindow: Record<string, unknown> = {
         screen: { width: 1280, height: 720 },
         navigator: { language: 'en-US', doNotTrack: options.doNotTrack },
-        location: new URL(href),
+        location,
         document: {
             currentScript: { getAttribute: (name: string) => attributes[name] ?? null },
             referrer: options.referrer ?? '',
