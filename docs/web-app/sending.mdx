@@ -213,7 +213,8 @@ Once it is running, three things show progress:
 Four things can stop a running transfer from your side:
 
 - **A file you queued can no longer be read**, because it was moved, renamed, or on a drive that
-  went away. Floe stops at that file and names it. See
+  went away. Floe stops at that file and names it. An empty file is read before anything is sent,
+  so one that cannot be read stops the transfer before the first file. See
   [Troubleshooting](/troubleshooting#could-not-read-a-file).
 - **The other side does not accept a file within 2 minutes.** The card shows
   [`Transfer timed out waiting for receiver. Please try again.`](/troubleshooting#transfer-timed-out-waiting-for-receiver-please-try-again)

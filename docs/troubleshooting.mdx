@@ -494,12 +494,15 @@ On the page you send from, as a red banner with the file's name in it:
 Could not read "report.pdf". It may have been moved, renamed, or on a drive or folder that is no longer available. Nothing further was sent.
 ```
 
-The browser could not read a file you picked when its turn came. It was moved, renamed, or deleted
-after you picked it, its drive was disconnected, or it is a cloud file whose local copy is gone. On
-Windows, Chrome and Edge also cannot read a file whose full path is over 260 characters.
+The browser could not read a file you picked. It was moved, renamed, or deleted after you picked
+it, its drive was disconnected, or it is a cloud file whose local copy is gone. On Windows, Chrome
+and Edge also cannot read a file whose full path is over 260 characters, and see it as an empty
+file.
 
-The files before it arrived, and nothing after it was sent. The receiving side is told why ("The
-sender stopped: a file could not be read on their device.") and the connection closes.
+Before anything is sent, the browser reads every empty file, and if it cannot read one of them,
+nothing is sent. A file that cannot be read when its turn comes stops the transfer there: the files
+before it arrived, and nothing after it was sent. The receiving side is told why ("The sender
+stopped: a file could not be read on their device.") and the connection closes.
 
 Put the file back, move it to a folder with a shorter path, or zip it, then send it in a new
 transfer.

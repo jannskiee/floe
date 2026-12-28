@@ -1061,10 +1061,10 @@ describe('sender: visitor options', () => {
     it('a dropped folder stops the batch at the folder, naming it (W3 R3-02)', async () => {
         // Chromium on Windows hands a folder dropped on the main page over as
         // a File of size 0 whose read throws NotFoundError (measured in
-        // Chromium 151). Since T13-F3 the files before it go, and the folder
-        // and every file after it do not; it used to go out as an empty file.
-        // Pinned on purpose: refusing a folder at drop time instead needs
-        // copy of its own (listed for the owner in the deep QA report).
+        // Chromium 151). Every file of size 0 is read before any file is
+        // named, so no file goes, and the message and the index are still the
+        // folder's. Before that the files ahead of it went and the rest did
+        // not, and before T13-F3 the folder went out as an empty file.
         const gone = () => Promise.reject(new Error('NotFoundError'));
         const folder = { name: 'Photos', size: 0, type: '', arrayBuffer: gone, slice: () => ({ arrayBuffer: gone }) } as unknown as File;
         const v = visitorDeps();
@@ -1075,12 +1075,334 @@ describe('sender: visitor options', () => {
             { id: 'f', file: folder },
             { id: 'b', file: makeFile(16, 'b.bin') },
         ], { onFailed: (f) => failures.push(f), onError: (m) => errors.push(m) }, { sendHashes: false }));
-        expect(v.names()).toEqual(['a.bin']);
+        expect(v.names()).toEqual([]);
         expect(failures).toEqual([{ kind: 'unreadable', index: 2 }]);
         expect(errors).toHaveLength(1);
         expect(errors[0]).toContain('Photos');
         v.close();
     });
+
+    // A picked file of size 0 whose read the test scripts. Chromium on Windows
+    // hands over a file whose full path is over 260 characters, and an empty
+    // file that was moved or deleted after it was picked, as size 0 with an
+    // arrayBuffer() that rejects, while a slice of it reads as nothing
+    // (measured in Chromium 159).
+    const emptyFile = (name: string, read: () => Promise<ArrayBuffer>) =>
+        ({ name, size: 0, type: '', arrayBuffer: read, slice: () => new Blob([]) }) as unknown as File;
+    const cannotRead = (name: string) => emptyFile(name, () => Promise.reject(new Error('NotFoundError')));
+    const couldNotRead = (name: string) =>
+        `Could not read "${name}". It may have been moved, renamed, ` +
+        'or on a drive or folder that is no longer available. Nothing further was sent.';
+
+    it('an empty file that cannot be read stops the send before any file is named', async () => {
+        const v = visitorDeps();
+        const frames: unknown[] = [];
+        const deps: SenderDeps = { ...v.deps, send: (d) => { frames.push(d); v.deps.send(d); } };
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        let allSent = 0;
+        await within(sendFiles(deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: 'g', file: cannotRead('gone.txt') },
+            { id: 'b', file: makeFile(16, 'b.bin') },
+        ], {
+            onFailed: (f) => failures.push(f),
+            onError: (m) => errors.push(m),
+            onAllSent: () => { allSent += 1; },
+        }, { sendHashes: false }));
+        expect(frames).toEqual([]);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 2 }]);
+        expect(errors).toEqual([couldNotRead('gone.txt')]);
+        expect(allSent).toBe(0);
+        v.close();
+    });
+
+    it('with a request link\'s options it is reported before the other side is asked, by its path', async () => {
+        const v = visitorDeps();
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        const acks: number[] = [];
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin'), relativePath: 'trip/a.bin' },
+            { id: 'g', file: cannotRead('gone.txt'), relativePath: 'trip/notes/gone.txt' },
+        ], {
+            isDestroyed: () => false,
+            onAck: (i) => acks.push(i),
+            onFailed: (f) => failures.push(f),
+            onError: (m) => errors.push(m),
+        }, { ackTimeoutMs: 5_000, requireReceived: true, sendHashes: false }));
+        expect(v.names()).toEqual([]);
+        expect(acks).toEqual([]);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 2 }]);
+        expect(errors).toEqual([couldNotRead('trip/notes/gone.txt')]);
+        v.close();
+    });
+
+    it('names the first unreadable empty file in list order, not the first read to fail', async () => {
+        const v = visitorDeps();
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        const slow = emptyFile('slow.txt', async () => {
+            await settleTick();
+            throw new Error('NotFoundError');
+        });
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: 's', file: slow },
+            { id: 'f', file: cannotRead('fast.txt') },
+        ], { onFailed: (f) => failures.push(f), onError: (m) => errors.push(m) }, { sendHashes: false }));
+        expect(v.names()).toEqual([]);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 2 }]);
+        expect(errors).toEqual([couldNotRead('slow.txt')]);
+        v.close();
+    });
+
+    it('names the first file when it is the first of two that cannot be read', async () => {
+        const v = visitorDeps();
+        const failures: Failure[] = [];
+        await within(sendFiles(v.deps, [
+            { id: 'f', file: cannotRead('first.txt') },
+            { id: 'l', file: cannotRead('later.txt') },
+        ], { onFailed: (f) => failures.push(f) }, { sendHashes: false }));
+        expect(v.names()).toEqual([]);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 1 }]);
+        v.close();
+    });
+
+    it('asks for the empty files together, not one after another', async () => {
+        // Each read answers only once all three have been asked for. Asked one
+        // after another, the first would never answer.
+        let asked = 0;
+        let release: () => void = () => { };
+        const allAsked = new Promise<void>((resolve) => { release = resolve; });
+        const held = (name: string) => emptyFile(name, async () => {
+            asked += 1;
+            if (asked >= 3) release();
+            await allAsked;
+            return new ArrayBuffer(0);
+        });
+        const v = visitorDeps();
+        let allSent = 0;
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: '1', file: held('e1.txt') },
+            { id: '2', file: held('e2.txt') },
+            { id: '3', file: held('e3.txt') },
+        ], { onAllSent: () => { allSent += 1; } }, { sendHashes: false }), 1000);
+        expect(v.names()).toEqual(['a.bin', 'e1.txt', 'e2.txt', 'e3.txt']);
+        expect(allSent).toBe(1);
+        v.close();
+    });
+
+    it('says nothing when the page goes away while the empty files are read', async () => {
+        const v = visitorDeps();
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        let gone = false;
+        const leaves = emptyFile('gone.txt', async () => {
+            gone = true;
+            throw new Error('NotFoundError');
+        });
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: 'g', file: leaves },
+        ], {
+            isDestroyed: () => gone,
+            onFailed: (f) => failures.push(f),
+            onError: (m) => errors.push(m),
+        }, { sendHashes: false }));
+        expect(v.names()).toEqual([]);
+        expect(errors).toEqual([]);
+        expect(failures).toEqual([]);
+        v.close();
+    });
+
+    it('a stop from the other side while the empty files are read is the only thing reported', async () => {
+        const v = visitorDeps();
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        const stops: Stop[] = [];
+        const refused = emptyFile('gone.txt', async () => {
+            v.deliver(refusal({ code: 'declined', saved: 0 }));
+            await settleTick();
+            throw new Error('NotFoundError');
+        });
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: 'g', file: refused },
+        ], {
+            onFailed: (f) => failures.push(f),
+            onError: (m) => errors.push(m),
+            onStopped: (s) => stops.push(s),
+        }, { sendHashes: false }));
+        expect(v.names()).toEqual([]);
+        expect(stops).toEqual([{ code: 'declined', saved: 0, rangeOverlaps: true }]);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).not.toContain('gone.txt');
+        expect(failures).toEqual([]);
+        v.close();
+    });
+
+    it('an empty file that can no longer be read at its own turn still stops the send there', async () => {
+        // The read before any file is named does not replace the read at the
+        // file's own turn: a long send leaves time for a file to go away.
+        let ended = false;
+        const v = visitorDeps({ onEnd: () => { ended = true; } });
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        const late = emptyFile('late.txt', async () => {
+            if (ended) throw new Error('NotFoundError');
+            return new ArrayBuffer(0);
+        });
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: 'l', file: late },
+            { id: 'b', file: makeFile(16, 'b.bin') },
+        ], { onFailed: (f) => failures.push(f), onError: (m) => errors.push(m) }, { sendHashes: false }));
+        expect(v.names()).toEqual(['a.bin']);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 2 }]);
+        expect(errors).toEqual([couldNotRead('late.txt')]);
+        v.close();
+    });
+
+    it('a file with bytes is not read before its own turn', async () => {
+        let ends = 0;
+        const v = visitorDeps({ onEnd: (_deliver, n) => { ends = n; } });
+        const real = makeFile(16, 'c.bin');
+        const readsAt: number[] = [];
+        const watched = {
+            name: real.name,
+            size: real.size,
+            type: real.type,
+            arrayBuffer: () => { readsAt.push(ends); return real.arrayBuffer(); },
+            slice: (start?: number, end?: number) => { readsAt.push(ends); return real.slice(start, end); },
+        } as unknown as File;
+        await within(sendFiles(v.deps, [
+            { id: 'a', file: makeFile(16, 'a.bin') },
+            { id: 'e', file: makeFile(0, 'empty.txt') },
+            { id: 'c', file: watched },
+        ], {}, { sendHashes: false }));
+        expect(v.names()).toEqual(['a.bin', 'empty.txt', 'c.bin']);
+        // Each read of it came after both files ahead of it had ended.
+        expect(readsAt.length).toBeGreaterThan(0);
+        expect(Math.min(...readsAt)).toBe(2);
+        v.close();
+    });
+
+    it('reads every empty file first, however many there are and wherever they are in the list', async () => {
+        // 10,000 files is the most a request link takes. No file here has
+        // bytes, and only the last cannot be read. The page is gone as soon as
+        // a frame leaves, so a send that names a file ends there. The time
+        // limits are long for a send that rests between two batches of reads.
+        const v = visitorDeps();
+        let sentAny = false;
+        const deps: SenderDeps = { ...v.deps, send: (d) => { sentAny = true; v.deps.send(d); } };
+        const failures: Failure[] = [];
+        const errors: string[] = [];
+        const list = Array.from({ length: 9_999 }, (_, i) => ({
+            id: `e${i}`,
+            file: emptyFile(`e${i}.txt`, async () => new ArrayBuffer(0)),
+        }));
+        list.push({ id: 'g', file: cannotRead('gone.txt') });
+        await within(sendFiles(deps, list, {
+            isDestroyed: () => sentAny,
+            onFailed: (f) => failures.push(f),
+            onError: (m) => errors.push(m),
+        }, { sendHashes: false }), 15_000);
+        expect(v.names()).toEqual([]);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 10_000 }]);
+        expect(errors).toEqual([couldNotRead('gone.txt')]);
+        v.close();
+    }, 20_000);
+
+    it('waits for a slow read of an empty file, and names no file meanwhile', async () => {
+        // No clock runs on these reads: the read at a file's own turn has none
+        // either.
+        vi.useFakeTimers();
+        try {
+            const v = visitorDeps();
+            const failures: Failure[] = [];
+            const slow = emptyFile('slow.txt', () => new Promise<ArrayBuffer>((_resolve, reject) => {
+                setTimeout(() => reject(new Error('NotFoundError')), 60_000);
+            }));
+            const done = sendFiles(v.deps, [
+                { id: 'a', file: makeFile(16, 'a.bin') },
+                { id: 's', file: slow },
+            ], { onFailed: (f) => failures.push(f) }, { sendHashes: false });
+            await vi.advanceTimersByTimeAsync(59_000);
+            expect(v.names()).toEqual([]);
+            expect(failures).toEqual([]);
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
+            await done;
+            expect(v.names()).toEqual([]);
+            expect(failures).toEqual([{ kind: 'unreadable', index: 2 }]);
+            v.close();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('asks for no more than 64 empty files at a time', async () => {
+        // A read in flight costs the browser memory whatever the file's size:
+        // about 2 MB each in Chrome 159 on Windows, where a few of 10,000
+        // files asked together failed to read although they were on disk.
+        // 300 files here, and only the last cannot be read. The page is gone
+        // as soon as a frame leaves, so a send that names a file ends there.
+        // Each read lasts a turn of the event loop, as a read from disk does
+        // at the least, so reads that are started without a wait for the
+        // ones before them are all counted. The time limits are long for a
+        // send that keeps only a few reads under way: on Windows such a turn
+        // takes about 15 ms.
+        let inFlight = 0;
+        let most = 0;
+        const counted = (name: string, ok: boolean) => emptyFile(name, async () => {
+            inFlight += 1;
+            most = Math.max(most, inFlight);
+            await new Promise((r) => setTimeout(r, 0));
+            inFlight -= 1;
+            if (!ok) throw new Error('NotFoundError');
+            return new ArrayBuffer(0);
+        });
+        const v = visitorDeps();
+        let sentAny = false;
+        const deps: SenderDeps = { ...v.deps, send: (d) => { sentAny = true; v.deps.send(d); } };
+        const failures: Failure[] = [];
+        const list = Array.from({ length: 300 }, (_, i) => ({
+            id: `e${i}`,
+            file: counted(`e${i}.txt`, i < 299),
+        }));
+        await within(sendFiles(deps, list, {
+            isDestroyed: () => sentAny,
+            onFailed: (f) => failures.push(f),
+        }, { sendHashes: false }), 15_000);
+        expect(v.names()).toEqual([]);
+        expect(failures).toEqual([{ kind: 'unreadable', index: 300 }]);
+        expect(most).toBeLessThanOrEqual(64);
+        v.close();
+    }, 20_000);
+
+    it('finds the empty file that cannot be read at every place in a list of 70', async () => {
+        // Read in batches, no place may fall between two of them. One send
+        // for each place, and the page is gone as soon as a frame leaves. The
+        // time limit is long for a send that rests between two batches.
+        for (let bad = 1; bad <= 70; bad++) {
+            const v = visitorDeps();
+            let sentAny = false;
+            const deps: SenderDeps = { ...v.deps, send: (d) => { sentAny = true; v.deps.send(d); } };
+            const failures: Failure[] = [];
+            const list = Array.from({ length: 70 }, (_, i) => ({
+                id: `e${i}`,
+                file: i + 1 === bad ? cannotRead(`e${i}.txt`) : emptyFile(`e${i}.txt`, async () => new ArrayBuffer(0)),
+            }));
+            await within(sendFiles(deps, list, {
+                isDestroyed: () => sentAny,
+                onFailed: (f) => failures.push(f),
+            }, { sendHashes: false }));
+            expect(v.names()).toEqual([]);
+            expect(failures).toEqual([{ kind: 'unreadable', index: bad }]);
+            v.close();
+        }
+    }, 20_000);
 
     it('ackTimeoutMs applies to the first file only', async () => {
         vi.useFakeTimers();

@@ -611,6 +611,96 @@ describe('a keyed send that is delivered', () => {
     });
 });
 
+// Every file of size 0 is read before any file is named. That read stands after the
+// wait for the proof, and a bad proof that is already here keeps its own stop, so what a
+// person reads after a failed check is what it was before the read moved.
+describe('an empty file that cannot be read, on a keyed send', () => {
+    // A file with bytes, then a file of size 0 whose read rejects, then a file with bytes.
+    const batch = () => [
+        { id: 'a', file: new File([new Uint8Array(16)], 'a.bin') },
+        {
+            id: 'g',
+            file: {
+                name: 'gone.txt',
+                size: 0,
+                type: '',
+                arrayBuffer: () => Promise.reject(new Error('NotFoundError')),
+                slice: () => new Blob([]),
+            } as unknown as File,
+        },
+        { id: 'b', file: new File([new Uint8Array(16)], 'b.bin') },
+    ];
+    const notKc = (rig: Rig) => rig.sent.map(typeOf).filter((t) => t !== 'kc');
+
+    it('enforce: once the proof has checked out, it stops the send before any file is named', async () => {
+        const rig = makeRig();
+        const { ks, reports } = sessionOn(rig, 'enforce');
+        const r = recorder();
+        rig.deliver(receiverKc());
+        acking(rig);
+        await sendFiles(depsOn(rig, ks), batch(), { ...r.cb, isDestroyed: () => false }, { keyCheck: ks, requireReceived: true });
+        expect(rig.sent).toEqual([senderKc()]);
+        expect(r.log).toEqual(['error', 'failed:unreadable']);
+        expect(r.errors[0]).toContain('gone.txt');
+        expect(r.failed).toEqual([]);
+        expect(reports).toEqual([]);
+    });
+
+    it('detect: with no proof at all, it stops the send before any file is named', async () => {
+        const rig = makeRig();
+        const { ks, reports } = sessionOn(rig, 'detect');
+        const r = recorder();
+        acking(rig);
+        await sendFiles(depsOn(rig, ks), batch(), r.cb, { keyCheck: ks });
+        expect(notKc(rig)).toEqual([]);
+        expect(r.log).toEqual(['error', 'failed:unreadable']);
+        expect(r.errors[0]).toContain('gone.txt');
+        expect(r.failed).toEqual([]);
+        expect(reports).toEqual([]);
+    });
+
+    it('detect: a bad proof that is already here still stops the send, and no file message is shown', async () => {
+        const rig = makeRig();
+        const { ks, reports } = sessionOn(rig, 'detect');
+        const r = recorder();
+        rig.deliver(receiverKc(OTHER_KEY));
+        acking(rig);
+        await sendFiles(depsOn(rig, ks), batch(), r.cb, { keyCheck: ks });
+        expect(rig.sent).toEqual([senderKc(), UNVERIFIED_ABORT]);
+        expect(r.failed).toEqual([{ outcome: 'bad-tag', where: 'before-metadata' }]);
+        expect(r.log).toEqual(['keyCheckFailed']);
+        expect(reports.map((x) => x.outcome)).toEqual(['bad-tag']);
+    });
+
+    it('enforce: a bad proof still stops the send in the wait, and no file message is shown', async () => {
+        const rig = makeRig();
+        const { ks } = sessionOn(rig, 'enforce');
+        const r = recorder();
+        const done = sendFiles(depsOn(rig, ks), batch(), r.cb, { keyCheck: ks, requireReceived: true });
+        // Long enough for a read that did not wait for the proof to have failed.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        rig.deliver(receiverKc(OTHER_KEY));
+        await done;
+        expect(rig.sent).toEqual([senderKc(), UNVERIFIED_ABORT]);
+        expect(r.failed).toEqual([{ outcome: 'bad-tag', where: 'wait' }]);
+        expect(r.log).toEqual(['keyCheckFailed']);
+    });
+
+    it('observe: a failed check does not keep it from stopping the send before any file is named', async () => {
+        const rig = makeRig();
+        const { ks, reports } = sessionOn(rig, 'observe');
+        const r = recorder();
+        rig.deliver(receiverKc(OTHER_KEY));
+        acking(rig);
+        await sendFiles(depsOn(rig, ks), batch(), r.cb, { keyCheck: ks });
+        expect(notKc(rig)).toEqual([]);
+        expect(r.log).toEqual(['error', 'failed:unreadable']);
+        expect(r.errors[0]).toContain('gone.txt');
+        expect(r.failed).toEqual([]);
+        expect(reports.map((x) => x.outcome)).toEqual(['bad-tag']);
+    });
+});
+
 describe('the abort frame', () => {
     it('reads as a deliberate stop with this code on a current peer', () => {
         const msg = classifyControl(UNVERIFIED_ABORT) as Incompatible;
