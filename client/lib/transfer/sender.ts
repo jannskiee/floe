@@ -125,6 +125,13 @@ const PROGRESS_TICK_MS = 500;
 // deadline from having to absorb a multi-MB drain on a slow relay.
 const METADATA_DRAIN_THRESHOLD = 64 * 1024;
 
+// How many files of size 0 are read at a time before any file is named. A read
+// in flight costs the browser memory whatever the file's size. Measured in
+// Chrome 159 on Windows: about 2 MB of committed memory each, and of 10,000
+// asked together a few that were on disk failed with NotReadableError. 64 at a
+// time read 10,000 files on a local drive as fast as any larger batch did.
+const EMPTY_READS_AT_ONCE = 64;
+
 // Tracks the file currently shown in the UI. Progress is derived from
 // DELIVERED bytes (queued offset minus what still sits in the channel buffer),
 // not queued bytes: with an 8 MB high-water mark the two can differ by a
@@ -258,6 +265,38 @@ export async function sendFiles(
 
     try {
         if (keyCheck?.mode === 'enforce' && !(await waitForKeyProof(keyCheck, deps, cb, session))) return;
+
+        // Every file of size 0 is read once before any file is named. Read only
+        // at its own turn, one that could not be read stopped the send after
+        // the files before it had gone, and on a request link the host had
+        // accepted by then, so the link was used up. They are asked together,
+        // EMPTY_READS_AT_ONCE at a time, and never one after another: a Go
+        // receiver gives up when 30 s pass with nothing from the sender before
+        // the first file is named. A file with bytes is not read here. After
+        // the key wait, and with a bad proof already here the stop is left to
+        // the first file's turn, as before.
+        const empties = files
+            .map((entry, i) => ({ entry, index: i + 1 }))
+            .filter(({ entry }) => entry.file.size === 0);
+        for (let from = 0; from < empties.length; from += EMPTY_READS_AT_ONCE) {
+            const batch = empties.slice(from, from + EMPTY_READS_AT_ONCE);
+            const readable = await Promise.all(
+                batch.map(async ({ entry }) => {
+                    try {
+                        await entry.file.arrayBuffer();
+                        return true;
+                    } catch {
+                        return false;
+                    }
+                })
+            );
+            if (destroyed() || session.reportStop()) return;
+            const first = readable.indexOf(false);
+            if (first === -1) continue;
+            if (detectFailed(keyCheck, 1)) break;
+            reportUnreadable(cb, batch[first].entry, batch[first].index);
+            return;
+        }
 
         for (let i = 0; i < files.length; i++) {
             if (destroyed()) return;
@@ -447,6 +486,18 @@ function drainBelow(
     });
 }
 
+// A file this page cannot read: the sentence, then its typed twin with the
+// file's place in the list. One function for the read before any file is named
+// and for the reads at a file's own turn, so both say the same thing.
+function reportUnreadable(cb: SenderCallbacks, entry: FileEntry, index: number): void {
+    const wireName = entry.relativePath ?? entry.file.name;
+    cb.onError?.(
+        `Could not read "${wireName}". It may have been moved, renamed, ` +
+        `or on a drive or folder that is no longer available. Nothing further was sent.`
+    );
+    cb.onFailed?.({ kind: 'unreadable', index });
+}
+
 // Result of waiting for the receiver's ack. `stopped` means the session latch
 // holds an incompatible frame; `closed` means the channel closed first.
 type AckResult =
@@ -478,11 +529,7 @@ async function sendSingleFile(
     // things. Identical to file.name for every caller that picks flat files.
     const wireName = entry.relativePath ?? file.name;
     const unreadable = () => {
-        cb.onError?.(
-            `Could not read "${wireName}". It may have been moved, renamed, ` +
-            `or on a drive or folder that is no longer available. Nothing further was sent.`
-        );
-        cb.onFailed?.({ kind: 'unreadable', index });
+        reportUnreadable(cb, entry, index);
         return false;
     };
 
@@ -504,6 +551,8 @@ async function sendSingleFile(
     // and reading it throws NotFoundError; the chunk and digest loops never
     // read a zero-size file, so it went out empty and both sides showed
     // "SHA-256 matched" (deep QA T13-F3). A real empty file reads as nothing.
+    // sendFiles has read it once already, before any file was named; this
+    // read is for one that went away since.
     if (file.size === 0) {
         try {
             await file.arrayBuffer();
