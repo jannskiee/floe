@@ -320,8 +320,19 @@ export function latestCliTag({ gh }) {
     ]);
 }
 
+/**
+ * Tag and draft state alone: with every release's notes the answer passed
+ * execFileSync's default buffer of 1 MiB on 2026-12-28 (1,088,524 bytes), the
+ * lookup failed with ENOBUFS, and the run went on with every desktop cell
+ * SKIP desktop-unavailable.
+ */
 export function latestDesktopTag({ gh }) {
-    const json = gh(['api', `repos/${REPO}/releases?per_page=100`]);
+    const json = gh([
+        'api',
+        `repos/${REPO}/releases?per_page=100`,
+        '--jq',
+        '[.[] | {tag_name, draft}]',
+    ]);
     return pickLatestDesktop(JSON.parse(json));
 }
 
