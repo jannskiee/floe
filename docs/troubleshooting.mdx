@@ -1576,16 +1576,18 @@ someone on `floe receive` or Floe Desktop, both of which accept the link too.
 ## In Floe Desktop {#in-floe-desktop}
 
 Every failure on the **Send** and **Receive** tabs is shown with an `Error: ` prefix, so a message
-on screen reads `Error: That code wasn't recognized`. While a custom **Server address** is set, the
-line also names that server's host, with its port if it has one, because two people on different
+on screen reads `Error: That code wasn't recognized`. While a custom **Server address** is set, three
+lines also name that server's host, with its port if it has one, because two people on different
 servers never find each other:
 
 ```text Status line
 Error: That code wasn't recognized · Both people must use files.example.com:8443
 ```
 
-A send that Floe refuses as you click **Send**, for a file it cannot read or a folder with no files,
-does not name the server, because Floe has not contacted one yet.
+The three are "Can't reach the server", "That code wasn't recognized" and "this code or link is no
+longer active; ask the sender for a new one". No other line ends that way. In Floe Desktop 1.1.10 and
+earlier, every failed receive names the server, and so does every send that fails after Floe contacts
+the server.
 
 Request-link messages carry no prefix.
 

@@ -269,8 +269,11 @@ link address too, and saves at once.
 </Info>
 
 While a server address is set, the **Server** row's line reads, for example, "Uses files.example.com, so
-people on floe.one can't reach you". The error line of a failed receive, or of a send that fails after Floe
-contacts the server, ends with the server's host, as in `· Both people must use files.example.com`.
+people on floe.one can't reach you". Three error lines of a failed send or receive then end with the server's
+host, as in `· Both people must use files.example.com`. They are "Can't reach the server", "That code wasn't
+recognized" and "this code or link is no longer active; ask the sender for a new one". Two different servers
+can be the reason for each. In Floe Desktop 1.1.10 and earlier, every failed receive names the server, and so
+does every send that fails after Floe contacts the server.
 
 Being on the same server is not enough on its own to reach you: whoever wants to receive still needs the
 [room code](/glossary#room-code) or link, which only exists while you are sharing.

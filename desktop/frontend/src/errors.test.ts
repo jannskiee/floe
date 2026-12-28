@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {PASSTHROUGH, RULES, calm, friendlyError} from './errors';
+import {PASSTHROUGH, RULES, calm, friendlyError, serverMatters} from './errors';
 
 describe('friendlyError', () => {
     it('always starts with the Error prefix StatusLine keys its styling off', () => {
@@ -594,5 +594,98 @@ describe('a pasted request link', () => {
         const out = friendlyError('could not resolve "https://floe.one/r/Xk3p9Q0aB1c#6f1c2b9e-4a5d-4c3b-9f7e-2d1a0b9c8e7f": ' + engine);
         expect(out).not.toContain('Xk3p9Q0aB1c');
         expect(out).not.toContain('6f1c2b9e');
+    });
+});
+
+describe('the server note', () => {
+    // While a Server address is set, App.tsx ends a failed send or receive in
+    // " · Both people must use <host>" when serverMatters says so of the
+    // finished line, the one friendlyError returns. These three keep the note:
+    // two people on different servers can be the reason for each.
+    const KEEP = [
+        "Can't reach the server",
+        "That code wasn't recognized",
+        'this code or link is no longer active; ask the sender for a new one',
+    ];
+    // Every other sentence of RULES, then a line for each other entry of
+    // PASSTHROUGH, as Go words it. The server had no part in these, or the line
+    // says what to do itself.
+    const DROP = [
+        'Request links open in a web browser',
+        'The server is limiting requests from this network. Wait a minute and try again',
+        'That link is incomplete',
+        'The sender canceled before it started',
+        'The receiver left or declined',
+        'The sender never started sending',
+        'The transfer stalled',
+        "They discarded a file that didn't match what was sent",
+        "They didn't get a file whole, so it was discarded",
+        'They stopped the transfer',
+        "Couldn't confirm who opened your link. Nothing was sent",
+        "A file arrived incomplete and wasn't kept",
+        "A file changed while sending and wasn't delivered",
+        'They left before the connection was made',
+        'The server is limiting connections from this network. Wait a minute and try again',
+        'Canceled',
+        'Both people need Floe open at the same time',
+        "Couldn't connect the two devices",
+        'The folders you chose have no files to send',
+        'The connection dropped before the transfer finished',
+        'The receiver left before it started',
+        "A file's path is too deep or too long to save in this folder",
+        'A file is larger than the save drive can hold',
+        "A received file couldn't be saved, so it was kept with a .part ending",
+        "Couldn't confirm who sent this link. Nothing was received",
+        'The drive ran out of space',
+        "Can't write to the save folder",
+        'transfer blocked: relay connections are capped at 2 GB (selected 2.5 GB)',
+        "Hide my IP needs a relay this server doesn't have",
+        "Couldn't read this server's relay details for Hide my IP",
+        'room is full (someone else may already be receiving)',
+        'That link is for floe.one, but Floe is set to use another server. Clear Server address in Settings, then try again',
+        'That link is for another Floe server. Set its address as Server address in Settings, then try again',
+        "transfer failed: this connection's certificates could not be read to check the link's key",
+    ];
+
+    it('keeps the note after three lines and after no other', () => {
+        for (const line of KEEP) expect(serverMatters('Error: ' + line), line).toBe(true);
+        for (const line of DROP) expect(serverMatters('Error: ' + line), line).toBe(false);
+    });
+
+    // receiveByCode wraps every failed lookup in 'could not resolve: ', so the
+    // engine's words cannot say whether the note helps. The finished line can.
+    it('reads the finished line, never the engine beginning it came from', () => {
+        const noted = (inner: string) => serverMatters(friendlyError('could not resolve: ' + inner));
+        expect(noted('could not reach signaling server: dial tcp: refused')).toBe(true);
+        expect(noted('code "olive-tiger-castle" not found: it was already used, the sender left, or it expired (a code lasts 10 minutes at most)')).toBe(true);
+        expect(noted('server returned 429 when resolving code')).toBe(false);
+        expect(noted('the room id in this link is incomplete or mistyped')).toBe(false);
+    });
+
+    // A line nobody has sorted gets no note, whatever it quotes: a file's name
+    // can hold the words of a line that keeps it, and so can the reason an older
+    // Floe stopped with, which arrives behind 'transfer failed: '.
+    it('gives an unknown line no note', () => {
+        for (const raw of [
+            'transfer failed: something a later build says',
+            'the server answered with an error this version of Floe does not know',
+            ...KEEP.map((line) => `transfer failed: error sending ${line}.txt: open D:\\${line}.txt: Access is denied.`),
+            ...KEEP.map((line) => `transfer failed: ${line}`),
+        ]) {
+            expect(friendlyError(raw), raw).toBe('Error: ' + calm(raw));
+            expect(serverMatters(friendlyError(raw)), raw).toBe(false);
+        }
+    });
+
+    // The next sentence somebody adds to RULES or PASSTHROUGH fails here until
+    // it is put in one of the two lists above, on purpose.
+    it('has every sentence of RULES and every entry of PASSTHROUGH in one of its two lists', () => {
+        const sorted = [...KEEP, ...DROP];
+        const sentences = [...new Set(RULES.map(([, sentence]) => sentence))];
+        const holds = (line: string) => PASSTHROUGH.filter((entry) => line.includes(entry)).length;
+        expect(sentences.filter((sentence) => !sorted.includes(sentence)), 'sentences in neither list').toEqual([]);
+        expect(PASSTHROUGH.filter((entry) => !sorted.some((line) => line.includes(entry))), 'PASSTHROUGH entries in neither list').toEqual([]);
+        expect(sorted.filter((line) => !sentences.includes(line) && holds(line) !== 1), 'lines that are neither').toEqual([]);
+        expect(sorted, 'a line listed twice, or two lines for one entry').toHaveLength(sentences.length + PASSTHROUGH.length);
     });
 });
