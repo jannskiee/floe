@@ -1,11 +1,14 @@
 package peer
 
-// ICE candidate gathering filters. Both are consulted by New when it builds
-// the pion SettingEngine.
+// ICE candidate gathering filters, which New consults when it builds the pion
+// SettingEngine, and hideRelatedAddress, which it applies to what gathering
+// found.
 
 import (
 	"net"
 	"strings"
+
+	"github.com/pion/webrtc/v4"
 )
 
 // keepICEIP reports whether an interface IP should be used for ICE candidate
@@ -19,6 +22,19 @@ import (
 // IP class is unambiguous and safe: it never removes a routable interface.
 func keepICEIP(ip net.IP) bool {
 	return !ip.IsLinkLocalUnicast()
+}
+
+// hideRelatedAddress blanks the related address of a relay candidate (raddr and
+// rport), which pion sets to the socket the relay was reached from: this
+// device's own address. Peers use it for nothing, it is there for diagnosis,
+// and a relay-only connection promises the peer the relay's address alone. The
+// values are the ones RFC 8839, 5.1, asks for when the address stays private.
+func hideRelatedAddress(c *webrtc.ICECandidate) {
+	c.RelatedAddress = "0.0.0.0"
+	if ip := net.ParseIP(c.Address); ip != nil && ip.To4() == nil {
+		c.RelatedAddress = "::"
+	}
+	c.RelatedPort = 9
 }
 
 // MakeInterfaceAllowFilter builds an ICE interface filter that keeps only the
