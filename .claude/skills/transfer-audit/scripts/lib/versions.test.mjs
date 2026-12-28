@@ -18,6 +18,7 @@ import {
     gatingDrift,
     identityVersion,
     inverseIdentity,
+    latestDesktopTag,
     parseAppx,
     parseDisplayVersion,
     parseFloeVersion,
@@ -119,6 +120,25 @@ test('pickLatestDesktop ignores drafts and CLI tags and orders by version', () =
         'desktop-v3.4.5'
     );
     assert.equal(pickLatestDesktop([]), null);
+});
+
+test('latestDesktopTag asks gh for the tag and the draft state alone, never for the notes', () => {
+    const asked = [];
+    const tag = latestDesktopTag({
+        gh: (args) => {
+            asked.push(args);
+            return JSON.stringify([
+                { tag_name: 'v3.4.9', draft: false },
+                { tag_name: 'desktop-v3.4.5', draft: false },
+            ]);
+        },
+    });
+    assert.equal(tag, 'desktop-v3.4.5');
+    assert.equal(asked.length, 1);
+    assert.deepEqual(asked[0].slice(-2), [
+        '--jq',
+        '[.[] | {tag_name, draft}]',
+    ]);
 });
 
 test('parseAppx and parseDisplayVersion', () => {
