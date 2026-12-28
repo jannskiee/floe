@@ -15,7 +15,6 @@ import (
 	"go/printer"
 	"go/token"
 	"net"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -55,13 +54,8 @@ func relayTestIP(t *testing.T) string {
 
 // localRelay is a TURN server on ip, over UDP and TCP, that says its relayed
 // addresses are on public. Its secret is new each run and its log is dropped.
-// The two tests that need it have run on Windows and Linux only, so they are
-// left out on macOS until a run there has shown that they pass.
 func localRelay(t *testing.T, ip, public string) (udpURL, tcpURL, user, pass string) {
 	t.Helper()
-	if runtime.GOOS == "darwin" {
-		t.Skip("a relay inside this test has not been run on macOS yet")
-	}
 	key := make([]byte, 16)
 	if _, err := rand.Read(key); err != nil {
 		t.Fatalf("TURN secret: %v", err)
@@ -355,8 +349,8 @@ func TestHideRelatedAddress(t *testing.T) {
 // each a statement of its own that hangs on that option and nothing else: the
 // candidate handler blanks the related address before it writes a candidate
 // out, and a peer's .local names are not looked up. The live tests above skip
-// on a machine with no private IPv4 address or no multicast, and two of them on
-// macOS; this one never does.
+// on a machine with no private IPv4 address or no multicast; this one never
+// does.
 func TestNewHidesUnderRelayOnly(t *testing.T) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "connection.go", nil, 0)
