@@ -686,7 +686,10 @@ jobs:
   e2e:
     name: E2E (browser + CLI interop, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # A healthy run takes 24 minutes on Linux and up to 28 on Windows (23 runs,
+    # measured 2026-12-28). At 30, one slow package mirror was enough to cancel
+    # a run in which no test had failed.
+    timeout-minutes: 45
     # Starts with the other code jobs instead of after them: this job sets up
     # its own Go and Node, Playwright's globalSetup builds the CLI binary it
     # uses, and no artifact passes between jobs, so there is nothing to wait
