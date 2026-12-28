@@ -118,9 +118,10 @@ connection on the internet, in the same way a video call does.
 
 Turn this on and Floe stops trying for a direct path. Everything goes through the
 [relay](/glossary#relay) instead, a server that passes your encrypted data along, so the other person
-only ever sees the relay's address. The relay's operator still sees your IP address: see
-[What the relay can see](/security-privacy#what-the-relay-can-see). Two consequences follow, and both are
-unavoidable rather than bugs:
+only ever sees the relay's address. The relay's operator still sees your IP address, and in Floe Desktop 1.1.9
+and earlier, the other person could still read this PC's own network address: see
+[What the relay can see](/security-privacy#what-the-relay-can-see). Going through the relay has two
+consequences, and both are unavoidable rather than bugs:
 
 - **Transfers are slower**, because every byte takes a detour through the relay.
 - **Transfers are capped at 2 GB.** See [File size limits](/how-it-works/2gb-limit).
@@ -295,7 +296,9 @@ two and drop `/api/`, and that produces no visible error at all:
 
 While the check runs, the line under Advanced reads `Checking the server...`. The two HTTP stages get 6
 seconds each. The realtime stage can take up to 45 seconds when a server answers `/health` and then leaves the
-`/ws` connection hanging. That is slow, not stuck.
+`/ws` connection hanging. That is slow, not stuck. A result shows only while the field still holds the address
+it is about, so you can change the address and test again at once. In Floe Desktop 1.1.9 and earlier, a result
+appears under whatever address the field holds by then, and **Test** does nothing until the first check ends.
 
 A pass also reports whether the server offers a **relay**. A server without one still passes, because it
 works for any transfer that finds a direct path, and the message names the limitation rather than reading as
@@ -357,12 +360,12 @@ This mirrors the CLI's `--web` flag. See [Use a self-hosted server](/cli/self-ho
 
 ### App version
 
-The release you are running, for example `desktop-v1.1.9`. A build you compiled yourself reads `dev`. The
+The release you are running, for example `desktop-v1.1.10`. A build you compiled yourself reads `dev`. The
 Microsoft Store build carries a different number in Windows' own lists: see
 [Check the version](/desktop/installation#check-the-version).
 
 When the [update check](#check-for-updates) has found a newer release, an **Update** row appears under it,
-reading for example `1.1.9 available`, with a **Get update** button that opens the
+reading for example `1.1.10 available`, with a **Get update** button that opens the
 [download page](https://www.floe.one/download). The row stays as long as the app is behind, even after the
 notice is dismissed, and disappears once you are up to date.
 
@@ -392,7 +395,7 @@ A **Share links** row joins it if you set a separate share link address.
 
 ```text Clipboard
 Floe desktop
-App version: desktop-v1.1.9
+App version: desktop-v1.1.10
 Transfer protocol: 2
 Server: api.floe.one (default)
 ```

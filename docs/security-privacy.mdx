@@ -40,7 +40,8 @@ What it does:
   [request link](/glossary#request-link), the Floe Desktop that made it is the one that receives.
 - Pass the connection-setup messages between them ([WebRTC](/glossary#webrtc) offers, answers and
   [ICE](/glossary#ice) candidates, which carry each device's network addresses). It checks the size
-  and shape of each one, forwards it, and keeps no copy.
+  and shape of each one, takes the device's own address out of a candidate that names the relay,
+  forwards the message, and keeps no copy.
 - Hand out relay credentials, the temporary user name and password a device needs to use the
   relay, when a relay is configured. Each set is valid for 24 hours and is not tied to you or to an
   account. On floe.one a new set is minted from Cloudflare every few minutes
@@ -121,6 +122,24 @@ the same. Either way the transfer is then capped at 2 GB, as
 [File size limits](/how-it-works/2gb-limit) explains. The web app has no equivalent, but the page a
 sender opens from a [request link](/web-app/request-links) has its own
 **Hide my IP (relay only, 2 GB per drop)** checkbox.
+
+In `floe` 1.12.12 and earlier, and in Floe Desktop 1.1.9 and earlier, that flag and that setting hid
+less than this. All data went through the relay, but your computer's own network address could still
+show in two ways:
+
+- **To the other person.** The connection-setup message that names the relay also carried the address
+  your computer reached it from. On a network with IPv6, or on a computer directly on the internet,
+  that is your public address. On a network with IPv4 only, it is a private one such as
+  `192.168.1.20`. Floe never showed it, but the other person could read it if they looked.
+- **On your local network.** The other side can give a name that ends in `.local` in place of an
+  address, as browsers do. Floe looked that name up on your local network, from your computer's own
+  address. Someone on that same network could then tell which computer was in the transfer.
+
+Neither happens in `floe` 1.12.13 or later, or in Floe Desktop 1.1.10 or later. Floe's own server also
+takes that address out of every message that names the relay, which covers the first way for older
+versions too. A [self-hosted](/glossary#self-hosted) server does the same once it runs 1.12.13 or later. Only an
+update ends the second way: see [Update the CLI](/cli/update), and
+[Update](/desktop/installation#update) for Floe Desktop.
 
 With a request link, each side learns the other's IP address as soon as the sender connects,
 before anyone accepts or declines, unless that side has Hide my IP on. See

@@ -48,7 +48,9 @@ made (see [Timeouts](#timeouts)), never with a message about the relay.
 relay cap applies to every transfer, even on a network that could have connected directly; see
 [File size limits](/how-it-works/2gb-limit). It needs a relay to exist. Against a server that offers
 [STUN](/glossary#stun) only, the command stops before the transfer starts and names the flag. It
-cannot be combined with `--no-relay`, and `FLOE_RELAY_ONLY=1` sets it too.
+cannot be combined with `--no-relay`, and `FLOE_RELAY_ONLY=1` sets it too. In `floe` 1.12.12 and earlier,
+the other side could still read this computer's own network address: see
+[What the relay can see](/security-privacy#what-the-relay-can-see).
 
 **`--web`.** The web address in the [share link](/glossary#share-link) is worked out from
 `--server`. `https://api.floe.one` maps to `https://floe.one`, `http://localhost:3001` maps to
@@ -107,7 +109,7 @@ Specific to the `update` command.
 | `--check` | `false` | Report whether a newer release exists and exit without installing it. |
 
 **`--check`.** On an up-to-date binary the flag changes nothing: `floe update` prints
-`Already up to date (1.12.12)` and stops either way (the installed version carries no leading `v`).
+`Already up to date (1.12.13)` and stops either way (the installed version carries no leading `v`).
 The exit status is `0` whether or not a newer release exists, so a script has to read the output: a
 line that starts with `Update available:` prints only when there is one.
 On a [package manager](/glossary#package-manager) install the update guard runs first, so `--check`
@@ -122,7 +124,7 @@ These come from the CLI framework rather than from Floe itself.
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--help`<br />`-h` | `false` | Print usage and exit. Works on every command, so `floe send --help` and `floe receive --help` each print that command's own flags. |
-| `--version`<br />`-v` | `false` | Print the installed version and exit, for example `floe 1.12.12`. Root only: `floe --version` works, `floe send --version` does not. See [Alternatives](/cli/version#alternatives). |
+| `--version`<br />`-v` | `false` | Print the installed version and exit, for example `floe 1.12.13`. Root only: `floe --version` works, `floe send --version` does not. See [Alternatives](/cli/version#alternatives). |
 
 `floe help` comes from the same place, and so does the `floe completion` command, below.
 

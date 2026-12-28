@@ -333,12 +333,15 @@ which also ends when ICE gives up on a peer that vanished (`requestconn.go`).
 
 ## Release history
 
-Current release: `desktop-v1.1.9`, tagged 2026-12-13: a GitHub pre-release at
+Current release: `desktop-v1.1.10`, tagged 2026-12-28: a GitHub pre-release at
 once, and the Microsoft Store build (9NBQ8ZQ1065L) once it passes certification.
-Cut from the same commit as CLI `v1.12.12`, but not paired by need: every
-user-visible change since the previous desktop release is in `desktop/` (#1091,
-#1104, #1108, #1109, #1110, #1117, #1118, #1121, #1123), and `cli/engine` did
-not change.
+Cut from the same commit as CLI `v1.12.13`, and paired by need: `cli/engine`
+changed. Both version lines carry the fix that stops Hide my IP address and
+`--relay-only` from giving away this computer's own address, the check that
+every file opens before a send connects (#1154), and the number a folder takes
+when a file already has its name (#1187). The other user-visible changes are in
+`desktop/` (#1126, #1137, #1144, #1152, #1157, #1191, #1192, #1194, #1202,
+#1207).
 
 The list below is the verified order the first public release (0.1.0 Beta)
 actually followed. Steps 1-3 shipped the GitHub Beta; the plan then pivoted

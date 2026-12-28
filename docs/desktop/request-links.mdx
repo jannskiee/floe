@@ -118,7 +118,9 @@ hide your address.
 
 Turn on **Hide my IP address** in Settings ([Hide my IP](/glossary#hide-my-ip)) and Floe sends every drop through a
 [relay](/glossary#relay) instead, a [TURN](/glossary#turn) server that passes the encrypted data along. The
-sender then sees the relay's address and not yours. A relayed drop is capped at 2 GB. Floe reads the setting
+sender then sees the relay's address and not yours. In Floe Desktop 1.1.9 and earlier, they could still read
+this PC's own network address: see [What the relay can see](/security-privacy#what-the-relay-can-see). A
+relayed drop is capped at 2 GB. Floe reads the setting
 when a sender connects, so a change applies to the next sender. The sender's page has its own Hide my IP
 check, which hides the sender's address from you at the same cost. See
 [Hide my IP address](/desktop/settings#hide-my-ip-address) and

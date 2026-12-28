@@ -7131,5 +7131,33 @@
         "source": "cli/engine/transfer/control.go",
         "anchor": "/troubleshooting#the-sender-ended-the-transfer",
         "why_no_home": null
+    },
+    {
+        "surface": "cli",
+        "text": "Error: --server (or FLOE_SERVER) needs a full address that starts with https:// or http://, such as https://floe.example.com",
+        "source": "cli/cmd/floe/main.go",
+        "anchor": "/cli/flags#global-flags",
+        "why_no_home": null
+    },
+    {
+        "surface": "cli",
+        "text": "too many folders named like \"{name}\"",
+        "source": "cli/engine/transfer/partial.go",
+        "anchor": null,
+        "why_no_home": "The cause floe receive keeps inside its write error and never prints: the receive ends with \"write error: could not finish writing a file, so it was not kept\", which has its own row."
+    },
+    {
+        "surface": "desktop",
+        "text": "cannot read {path}: {reason}",
+        "source": "cli/engine/transfer/collect.go",
+        "anchor": "/troubleshooting#cannot-read-a-path",
+        "why_no_home": null
+    },
+    {
+        "surface": "desktop",
+        "text": "The drive ran out of space",
+        "source": "desktop/frontend/src/errors.ts",
+        "anchor": "/troubleshooting#the-drive-ran-out-of-space",
+        "why_no_home": null
     }
 ]
