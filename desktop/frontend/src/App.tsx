@@ -64,7 +64,7 @@ import {
 } from './settings';
 import {UNDO_WINDOW_MS, clearLabel, clearedAnnouncement, clearedLabel, restorable, restoredAnnouncement, stagedSnapshot, supersededBy, undoLabel, type Cleared} from './clear';
 import {resetWarning} from './reset';
-import {friendlyError} from './errors';
+import {friendlyError, serverMatters} from './errors';
 import {
     acceptedPrompt,
     autoAcceptShown,
@@ -579,7 +579,8 @@ function App() {
         }
     }
 
-    // serverNote is appended to transfer failures while a custom server is set.
+    // serverNote is appended, while a custom server is set, to the three failed
+    // transfer lines that two different servers can explain (serverMatters).
     //
     // This is the moment a forgotten server override actually costs somebody
     // something: two people on different servers simply never find each other, and
@@ -587,9 +588,9 @@ function App() {
     // setting perfectly and still not reach a user who is not in Settings, so the
     // explanation has to come to them. Reads a ref because the send:error handler
     // is registered once and cannot see current state.
-    function serverNote(): string {
+    function serverNote(line: string): string {
         const s = serverAddrRef.current.trim();
-        return s ? ` · Both people must use ${hostOf(s)}` : '';
+        return s && serverMatters(line) ? ` · Both people must use ${hostOf(s)}` : '';
     }
 
     // Copies the About rows for pasting into a bug report, with the Copied mark
@@ -756,7 +757,8 @@ function App() {
         EventsOn('send:error', (msg: string) => {
             if (sendCancel.current) return;
             setRoute('');
-            setSendStatus(friendlyError(msg) + serverNote());
+            const line = friendlyError(msg);
+            setSendStatus(line + serverNote(line));
             setSending(false);
             // The progress row goes with the transfer. Left behind it froze
             // on screen at whatever percent it died at, and worse, kept Start
@@ -1741,7 +1743,8 @@ function App() {
             setHistory((prev) => [{kind: 'recv' as const, names: names.slice(0, REQUEST_NAMES_CAP), count: names.length, dir, bytes: recvBytesRef.current || undefined, at: Date.now()}, ...prev].slice(0, HISTORY_CAP));
         } catch (e: any) {
             if (recvAttempt.current !== attempt) return;
-            setRecvStatus(recvCancel.current ? 'Canceled' : friendlyError(e) + serverNote());
+            const line = friendlyError(e);
+            setRecvStatus(recvCancel.current ? 'Canceled' : line + serverNote(line));
         } finally {
             if (recvAttempt.current !== attempt) return;
             setReceiving(false);

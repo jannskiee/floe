@@ -17,6 +17,9 @@ import App from '../App';
 // The generated declarations as text, through Vite's raw import (the frontend
 // carries no Node types, so no fs).
 import appDts from '../../wailsjs/go/main/App.d.ts?raw';
+// App.tsx as text, the same way.
+import appSource from '../App.tsx?raw';
+import {PASSTHROUGH, RULES, friendlyError} from '../errors';
 import {AnswerRequest, GetRequestLink, MakeRequestLink, RequestLinkSupport} from '../../wailsjs/go/main/App';
 import {REQUEST_BINDINGS, offSnapshot} from './requestFixtures';
 import {closingPeriods} from './punctuation';
@@ -1144,7 +1147,7 @@ describe('the once-registered handlers', () => {
         await user.click(screen.getByRole('button', {name: 'Back'}));
 
         act(() => {
-            wails.emit('send:error', 'connection closed');
+            wails.emit('send:error', 'failed to connect to signaling server: connection refused');
         });
 
         // serverNote reads serverAddrRef.current precisely because this handler
@@ -1170,6 +1173,147 @@ describe('the once-registered handlers', () => {
         // whole mount effect correct; a decomposition that reads state here
         // under an empty dependency array sees a value frozen at first render.
         expect(await screen.findByText('Sending...')).toBeTruthy();
+    });
+});
+
+// While a Server address is set, a failed send or receive ends in " · Both
+// people must use <host>" only after the lines two different servers can be the
+// reason for (serverMatters in errors.ts). After any other line the note
+// pointed at the server setting, which had no part in the failure.
+describe('the server note', () => {
+    const NOTE = ' · Both people must use files.example.com';
+    // Starts Floe with a Server address saved, as Go hands it over.
+    async function start(server = 'https://files.example.com') {
+        wails.go.GetSettings.mockImplementation(async () => ({
+            server, web: '', hideIP: false, reportStats: true, noUpdateCheck: false, noToasts: false, silentToasts: false, migrated: true,
+        }));
+        mount();
+        await settled();
+        // Settings shows the address once Floe has read it.
+        await userEvent.click(screen.getByRole('button', {name: 'Settings'}));
+        await waitFor(() => expect((screen.getByLabelText('Server address') as HTMLInputElement).value).toBe(server));
+        await userEvent.click(screen.getByRole('button', {name: 'Back'}));
+    }
+    // The error line of a send that Go ends with `raw`, or of a receive that it
+    // refuses with it.
+    const line = async () => (await screen.findByRole('alert')).textContent;
+    const failed: Record<string, (raw: string) => Promise<string | null>> = {
+        Send: async (raw) => {
+            act(() => { wails.emit('send:error', raw); });
+            return line();
+        },
+        Receive: async (raw) => {
+            wails.go.ReceiveByCode.mockRejectedValue(raw);
+            // One test can fail several receives: the tab is opened and the code typed once.
+            const field = () => document.getElementById('floe-receive-code') as HTMLInputElement | null;
+            if (!field()) await userEvent.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+            if (!field()!.value) await userEvent.type(field()!, 'amber-otter-cloud');
+            fireEvent.click(document.getElementById('floe-receive-action')!);
+            return line();
+        },
+    };
+
+    it.each([
+        ['a full drive', 'Receive', 'transfer failed: write error: the drive ran out of space, so the file was not kept', 'Error: The drive ran out of space'],
+        ['a folder that takes no file', 'Receive', 'cannot create output directory: mkdir D:\\locked: Access is denied.', "Error: Can't write to the save folder"],
+        ['a room that is full', 'Receive', 'room is full (someone else may already be receiving)', 'Error: room is full (someone else may already be receiving)'],
+        ['a lookup the server limits', 'Receive', 'could not resolve: server returned 429 when resolving code', 'Error: The server is limiting requests from this network. Wait a minute and try again'],
+        ['a link for floe.one', 'Receive', 'That link is for floe.one, but Floe is set to use another server. Clear Server address in Settings, then try again', 'Error: That link is for floe.one, but Floe is set to use another server. Clear Server address in Settings, then try again'],
+        ['a dropped connection', 'Send', 'transfer failed: error sending a.txt: connection closed mid-transfer (65536 bytes still buffered)', 'Error: The connection dropped before the transfer finished'],
+        ['a receiver who stops', 'Send', 'They stopped this drop.', 'Error: They stopped the transfer'],
+        ['a failure with no sentence of its own', 'Send', 'transfer failed: error sending a.txt: open D:\\a.txt: Access is denied.', 'Error: transfer failed: error sending a.txt: open D:\\a.txt: Access is denied'],
+    ])('%s ends in its own line, with no note', async (_what, tab, raw, shown) => {
+        await start();
+        expect(await failed[tab](raw)).toBe(shown);
+    });
+
+    it.each([
+        ['a code this server does not know', 'Receive', 'could not resolve: code "amber-otter-cloud" not found: it was already used, the sender left, or it expired (a code lasts 10 minutes at most)', "Error: That code wasn't recognized"],
+        ['a link whose room is not on this server', 'Receive', 'this code or link is no longer active; ask the sender for a new one', 'Error: this code or link is no longer active; ask the sender for a new one'],
+        ['a lookup that cannot reach the server', 'Receive', 'could not resolve: could not reach signaling server: Get "https://files.example.com/api/code/amber-otter-cloud": dial tcp: lookup files.example.com: no such host', "Error: Can't reach the server"],
+        ['a server that cannot be reached', 'Send', 'failed to connect to signaling server: connection refused', "Error: Can't reach the server"],
+    ])('%s keeps the note', async (_what, tab, raw, shown) => {
+        await start();
+        expect(await failed[tab](raw)).toBe(shown + NOTE);
+    });
+
+    it('no line has the note while no Server address is set', async () => {
+        mount();
+        await settled();
+        expect(await failed.Send('failed to connect to signaling server: connection refused')).toBe("Error: Can't reach the server");
+        expect(await failed.Receive('could not resolve: code "amber-otter-cloud" not found: it was already used, the sender left, or it expired (a code lasts 10 minutes at most)')).toBe("Error: That code wasn't recognized");
+    });
+
+    // The same on both tabs for every text errors.ts knows, each pattern of
+    // RULES and each entry of PASSTHROUGH, and for three about the server that
+    // it does not know: the line is friendlyError's, and the note follows the
+    // three lines and no other.
+    it.each(['Send', 'Receive'])('on %s, every text errors.ts knows ends in its own line, and only three keep the note', async (tab) => {
+        const NOT_ACTIVE = 'this code or link is no longer active; ask the sender for a new one';
+        const kept = ["Error: Can't reach the server", "Error: That code wasn't recognized", 'Error: ' + NOT_ACTIVE];
+        const raws = [
+            ...RULES.map(([pattern]) => pattern),
+            // The kept entry as Go words it, the others as they stand.
+            ...PASSTHROUGH.map((entry) => NOT_ACTIVE.startsWith(entry) ? NOT_ACTIVE : entry),
+            'expected sender role',
+            'failed to join room: websocket: close sent',
+            'the server answered with an error this version of Floe does not know',
+        ];
+        await start();
+        for (const raw of raws) {
+            const shown = friendlyError(raw);
+            expect(await failed[tab](raw), raw).toBe(kept.includes(shown) ? shown + NOTE : shown);
+        }
+    });
+
+    // What the note names stays as it is: the host of the saved address, with
+    // its port and without its path, Floe's own address typed out included.
+    it.each([
+        ['https://api.floe.one', 'api.floe.one'],
+        ['https://files.example.com:8443/floe/', 'files.example.com:8443'],
+    ])('with %s saved, the note names %s', async (server, host) => {
+        await start(server);
+        expect(await failed.Send('failed to connect to signaling server: connection refused')).toBe(`Error: Can't reach the server · Both people must use ${host}`);
+    });
+
+    // Cancel closes the connection to the server, so the Go call that waited
+    // on it fails after the click, here in the words of a line that keeps the
+    // note (roleWaitEnd in transfer.go). The line stays "Canceled".
+    it('a canceled receive stays Canceled, with no note', async () => {
+        await start();
+        let fail = (_raw: string) => {};
+        wails.go.ReceiveByCode.mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+        await userEvent.click(screen.getAllByRole('button', {name: 'Receive'})[0]);
+        await userEvent.type(document.getElementById('floe-receive-code')!, 'amber-otter-cloud');
+        // One button: Receive, then Cancel.
+        await userEvent.click(document.getElementById('floe-receive-action')!);
+        await userEvent.click(document.getElementById('floe-receive-action')!);
+        expect(wails.go.CancelTransfer).toHaveBeenCalledTimes(1);
+        await act(async () => { fail('the connection to the server was lost before the peer connected'); });
+        expect(screen.queryByRole('alert')?.textContent).toBeUndefined();
+        expect(screen.getByText('Canceled')).toBeTruthy();
+    });
+
+    // Floe refuses a send as Send is clicked before it contacts any server, so
+    // that line never has the note, whatever it says. Go refuses no send with
+    // the last text today.
+    it.each([
+        ['a folder with no files in it', 'no files to send', 'Error: The folders you chose have no files to send'],
+        ['a file that is gone', 'cannot read D:\\a.txt: CreateFile D:\\a.txt: The system cannot find the file specified.', 'Error: cannot read D:\\a.txt: CreateFile D:\\a.txt: The system cannot find the file specified'],
+        ['words that keep the note once a send has started', 'failed to connect to signaling server: connection refused', "Error: Can't reach the server"],
+    ])('a send refused at the click for %s has no note', async (_what, raw, shown) => {
+        await start();
+        wails.go.StartSend.mockRejectedValue(raw);
+        act(() => { wails.emit('files:open', ['D:\\a.txt']); });
+        await userEvent.click(await screen.findByRole('button', {name: 'Send 1 item'}));
+        expect(await line()).toBe(shown);
+    });
+
+    // The message list names App.tsx as the file that words the note
+    // (messages.json, which docs-check holds to each release), and no check of
+    // a pull request looks for the words there. So they stay in that file.
+    it('is worded in App.tsx', () => {
+        expect(appSource.includes(' · Both people must use '), "the note's words are in App.tsx").toBe(true);
     });
 });
 

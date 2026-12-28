@@ -212,3 +212,18 @@ export function friendlyError(raw: unknown): string {
     }
     return 'Error: ' + calm(text);
 }
+
+// How the lines begin that two people on two different servers can be the
+// reason for. Any other failure has a cause of its own.
+const SERVER_LINES = [
+    "Can't reach the server",
+    "That code wasn't recognized",
+    'this code or link is no longer active',
+];
+
+/** serverMatters says whether a finished line, as friendlyError returns it, is
+ *  one that a different server on the other side can explain. */
+export function serverMatters(line: string): boolean {
+    const text = line.replace(/^Error:\s*/, '');
+    return SERVER_LINES.some((start) => text.startsWith(start));
+}

@@ -79,14 +79,15 @@ before it connects. A code carries no server, so it is never refused this way:
 
 | The link is for | Floe is set to | Floe says |
 |---|---|---|
-| floe.one | Your own server | `Error: That link is for floe.one, but Floe is set to use another server. Clear Server address in Settings, then try again · Both people must use <host>`, with your server's host in place of `<host>` |
+| floe.one | Your own server | `Error: That link is for floe.one, but Floe is set to use another server. Clear Server address in Settings, then try again`. Floe Desktop 1.1.10 and earlier add `· Both people must use <host>` to it, with your server's host in place of `<host>` |
 | Another Floe server | Floe's own server | `Error: That link is for another Floe server. Set its address as Server address in Settings, then try again` |
 
 See [Server](/desktop/settings#server) for where that address is set.
 
 A link from another [self-hosted](/glossary#self-hosted) server is not refused while Floe is set to your own,
 because Floe cannot tell the two apart. Floe looks for the room on your server, finds nobody there, and ends with
-`Error: this code or link is no longer active; ask the sender for a new one · Both people must use <host>`.
+`Error: this code or link is no longer active; ask the sender for a new one · Both people must use <host>`,
+with your server's host in place of `<host>`.
 
 A [request link](/glossary#request-link), one with `/r/` in it, is the exception: it is for sending files to
 someone, not for receiving. Floe says "Request links open in a web browser" and offers **Open in browser**
