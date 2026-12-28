@@ -746,6 +746,58 @@ describe('handleSignal', () => {
         handleSignal(pA, { type: 'offer', nest: edge }, null);
         assert.equal(pB.msgs.length, 0);
     });
+
+    // The two shapes a candidate arrives in: a Go peer's, and simple-peer's.
+    const GO = (candidate) => ({ candidate: { candidate, sdpMid: '0', sdpMLineIndex: 0, usernameFragment: null } });
+    const BROWSER = (candidate) => ({ type: 'candidate', candidate: { candidate, sdpMLineIndex: 0, sdpMid: '0' } });
+
+    it('passes a relay candidate on without the address its sender reached the relay from', () => {
+        const { pA, pB } = pairInRoom();
+        const line = (address, origin) => `candidate:842163049 1 udp 1023 ${address} 50073 typ relay ${origin} ufrag Zx9t generation 0`;
+        for (const shape of [GO, BROWSER]) {
+            for (const [address, origin, blank] of [
+                ['203.0.113.7', 'raddr 192.168.1.20 rport 61234', 'raddr 0.0.0.0 rport 9'],
+                ['203.0.113.7', 'raddr 2001:db8::20 rport 61234', 'raddr 0.0.0.0 rport 9'],
+                ['2001:db8::7', 'raddr 2001:db8::20 rport 61234', 'raddr :: rport 9'],
+                // The words of the line are read in any letter case (RFC 5234, 2.3).
+                ['203.0.113.7', 'RADDR 192.168.1.20 RPORT 61234', 'raddr 0.0.0.0 rport 9'],
+            ]) {
+                pB.msgs.length = 0;
+                const signal = shape(line(address, origin));
+                handleSignal(pA, signal, null);
+                assert.deepEqual(pB.msgs, [{ type: 'signal', data: { signal: shape(line(address, blank)), sender: 'peer-A' } }]);
+                assert.deepEqual(signal, shape(line(address, origin)), 'what arrived is not written to');
+            }
+        }
+    });
+
+    it('passes every other signal on as it came', () => {
+        const { pA, pB } = pairInRoom();
+        const signals = [
+            // A direct connection shows both sides' addresses, as the docs say.
+            'candidate:1 1 udp 2122260223 192.168.1.20 50000 typ host',
+            'candidate:2 1 udp 1686052607 198.51.100.4 50001 typ srflx raddr 192.168.1.20 rport 50000',
+            'candidate:3 1 udp 1686052607 198.51.100.4 50001 typ prflx raddr 192.168.1.20 rport 50000',
+            'candidate:4 1 udp 1023 203.0.113.7 50073 typ relay',
+            'candidate:4 1 udp 1023 203.0.113.7 50073 typ relay raddr',
+            '', // the end of the candidates, as a browser says it
+        ].flatMap((candidate) => [GO(candidate), BROWSER(candidate)]).concat([
+            GO(null), GO(7), GO({ candidate: 'candidate:4 1 udp 1023 203.0.113.7 50073 typ relay raddr 192.168.1.20 rport 1' }),
+            { candidate: 'candidate:4 1 udp 1023 203.0.113.7 50073 typ relay raddr 192.168.1.20 rport 1' },
+            { candidate: null }, 'text', 7, true, ['a'],
+            { type: 'offer', sdp: 'v=0\r\n' },
+        ]);
+        for (const signal of signals) handleSignal(pA, signal, null);
+        assert.deepEqual(pB.msgs.map((m) => m.data.signal), signals);
+    });
+
+    it('looks at the longest candidate it relays in no time', () => {
+        const { pA, pB } = pairInRoom();
+        const started = process.hrtime.bigint();
+        for (const line of ['candidate:' + '1 '.repeat(30_000), 'candidate:' + 'x'.repeat(60_000), 'candidate:1 1 udp 1 ' + '1.'.repeat(30_000) + ' 1 typ relay raddr']) handleSignal(pA, GO(line), null);
+        assert.equal(pB.msgs.length, 3);
+        assert.ok(process.hrtime.bigint() - started < 1_000_000_000n);
+    });
 });
 
 // ---------------------------------------------------------------------------
