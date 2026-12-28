@@ -45,12 +45,6 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Desktop"]}>
-  **Test in Settings no longer answers for a server address that could not be saved**
-
-  - In Settings, **Test** now stops when the settings cannot be saved, for example because the drive is full, and keeps `Error: could not save settings.` and the reason on the line. Before, it checked the server all the same, so the line could say `Connected` while Floe went on using the address it saved before. Contributed by [@musatoktas](https://github.com/musatoktas).
-</Update>
-
 <Update label="desktop-v1.1.10" description="2026-12-28" tags={["Desktop"]}>
   **Hide my IP address no longer lets the other side read this PC's own network address, the progress rows show speed and time left on a line of their own, and Send checks that every file opens before it makes a code**
 
