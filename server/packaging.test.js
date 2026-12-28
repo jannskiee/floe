@@ -122,6 +122,22 @@ const TURN_SETTINGS = [...new Set(
         .map((m) => m[1])
 )];
 
+// Every setting the server reads, from its source: process.env.NAME, or the
+// name given to envLimit(). The files are the ones the image holds (the *.js
+// here, tests left out), so a setting added to any of them is held to
+// docker-compose.yml and the two env examples without this file being edited.
+// The two names left out are test knobs, which no deployment sets. Keep that
+// list to test knobs: a setting somebody can set goes into the three files,
+// and no test can tell the two kinds apart.
+const TEST_ONLY = ['HEARTBEAT_MS', 'FLOE_TEST_REQUEST_GRACE_MS'];
+const SERVER_SETTINGS = [...new Set(
+    fs.readdirSync(__dirname)
+        .filter((file) => file.endsWith('.js') && !file.endsWith('.test.js'))
+        .flatMap((file) => [...fs.readFileSync(path.join(__dirname, file), 'utf8')
+            .matchAll(/process\.env\.([A-Z][A-Z0-9_]*)|\benvLimit\(\s*'([A-Z][A-Z0-9_]*)'/g)])
+        .map((m) => m[1] || m[2])
+)].filter((name) => !TEST_ONLY.includes(name)).sort();
+
 // ---------------------------------------------------------------------------
 // docker-compose.yml
 // ---------------------------------------------------------------------------
@@ -219,6 +235,17 @@ describe('docker-compose.yml', () => {
         }
     });
 
+    it('passes every setting the server reads into the server container', () => {
+        // One read of each kind, so a reader that lost a kind fails here.
+        for (const name of ['POLICY_FILE', 'MAX_REPORT_BYTES']) assert.ok(SERVER_SETTINGS.includes(name), `the reader did not find ${name}`);
+        for (const name of SERVER_SETTINGS) {
+            // The container always listens on 3001: PORT in .env is the host port.
+            if (name === 'PORT') continue;
+            assert.ok(server.environment.has(name), `${name} is not in the server's environment block`);
+            assert.equal(interpolate(server.environment.get(name), { [name]: 'typed' }), 'typed', `${name} from .env does not reach the server`);
+        }
+    });
+
     it('the policy folder example mounts read-only at the folder the Unraid template uses', () => {
         const mount = /^\s*#\s*-\s*\.\/policy:(\/[^:\s]+):ro\s*$/m.exec(COMPOSE);
         assert.ok(mount, 'the commented volumes example for the policy folder is gone');
@@ -249,12 +276,21 @@ describe('.env.docker.example', () => {
     it('lists every TURN_ setting the server reads', () => {
         for (const name of TURN_SETTINGS) assert.ok(keys.has(name), `${name} is missing`);
     });
+
+    it('lists every setting the server reads', () => {
+        for (const name of SERVER_SETTINGS) assert.ok(keys.has(name), `${name} is missing`);
+    });
 });
 
 describe('server/.env.example', () => {
     it('lists every TURN_ setting the server reads', () => {
         const keys = envExample(SERVER_ENV_EXAMPLE);
         for (const name of TURN_SETTINGS) assert.ok(keys.has(name), `${name} is missing`);
+    });
+
+    it('lists every setting the server reads', () => {
+        const keys = envExample(SERVER_ENV_EXAMPLE);
+        for (const name of SERVER_SETTINGS) assert.ok(keys.has(name), `${name} is missing`);
     });
 });
 
