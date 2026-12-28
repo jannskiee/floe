@@ -120,7 +120,7 @@ export const metadata: Metadata = {
 // lib/sentryDataCollection.ts. The LCP and INP subparts of 11.17 are numbers on
 // spans Floe does not send, and the SDK configuration report of 11.14 is in no
 // default integration list. The text is unchanged.
-// Rechecked on 2026-12-13 for the tracker: the pinned copy in public/vendor
+// Rechecked on 2026-12-28 for the tracker: the pinned copy in public/vendor
 // (lib/umamiPin.ts, components/UmamiScript.tsx) reports to Umami's collector,
 // keeps nothing on the device, and counts Back and Forward as page views in the
 // same words as any other; umamiBeforeSend (lib/analyticsPath.ts) takes the
