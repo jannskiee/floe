@@ -11,6 +11,7 @@ import { kcFrame, keyCheckTag, type CertSource, type FileRole } from './keyCheck
 import {
     MAX_EARLY_FRAMES,
     createKeySession,
+    keyProvedLabel,
     keySessionOf,
     linkKeyMode,
     type KeyMode,
@@ -485,6 +486,46 @@ describe('the file sender judges the receiver', () => {
         expect(bad.ks.verdict()).toBe('failed');
         expect(bad.verdicts).toEqual(['failed']);
         expect(bad.reports).toHaveLength(1);
+    });
+});
+
+// The number the cutover waits for (#916): a 'no' has to be exactly a send that
+// ENFORCE_SHARE_LINK_KEY would have refused, and a send with no key is neither.
+describe('keyProvedLabel, what a finished send counts about its receiver', () => {
+    it('says yes for a receiver that proved the key', () => {
+        const { peer, ks } = session();
+        peer.emit('data', honestKc('receiver'));
+        expect(ks.verdict()).toBe('verified');
+        expect(keyProvedLabel(ks)).toBe('yes');
+    });
+
+    it('says no for a receiver that sent no proof, as one from before the link key', () => {
+        const { ks } = session();
+        expect(ks.verdict()).toBe('pending');
+        expect(keyProvedLabel(ks)).toBe('no');
+    });
+
+    it('says no for a wrong proof, which a send outlives only under the rollback lever', () => {
+        const { peer, ks } = session({ mode: 'observe' });
+        peer.emit('data', honestKc('receiver', OTHER_KEY));
+        expect(ks.verdict()).toBe('failed');
+        expect(keyProvedLabel(ks)).toBe('no');
+    });
+
+    it('says no where this browser cannot check a proof', () => {
+        const { peer, ks } = session({ peer: new FakePeer({ pc: null }) });
+        peer.emit('data', honestKc('receiver'));
+        expect(ks.verdict()).toBe('unavailable');
+        expect(keyProvedLabel(ks)).toBe('no');
+    });
+
+    it('says nothing on a link with no key, and the event then goes without the field', () => {
+        const { peer, ks } = session({ key: null });
+        ks.onData(() => {});
+        peer.emit('data', honestKc('receiver'));
+        expect(keyProvedLabel(ks)).toBeUndefined();
+        // The tracker sends an event as JSON, where an undefined field is no field.
+        expect(JSON.stringify({ role: 'sender', keyProved: keyProvedLabel(ks) })).toBe('{"role":"sender"}');
     });
 });
 

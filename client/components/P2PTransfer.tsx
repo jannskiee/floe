@@ -37,7 +37,7 @@ import {useRelayConfiguration} from '@/hooks/useRelayConfiguration';
 import {RELAY_SIZE_LIMIT, filterIceServers, evaluateRelayGate, probeIsRelay, readConnectionType, relayProbeDelayMs} from '@/lib/relay';
 import {buildShareLink, isValidRoomId} from '@/lib/roomLink';
 import {makeLinkKey, readShareFragment, shareLinkChanged, type LinkKey} from '@/lib/linkKey';
-import {createKeySession, keySessionOf, linkKeyMode, type KeyOutcome, type KeySession, type PeerLike} from '@/lib/transfer/keySession';
+import {createKeySession, keyProvedLabel, keySessionOf, linkKeyMode, type KeyOutcome, type KeySession, type PeerLike} from '@/lib/transfer/keySession';
 import {KEY_RECEIVE_WAIT_MS, MAKE_LINK_KEYS} from '@/lib/transfer/protocol';
 import {receiverKeyLine, senderKeyLine} from '@/lib/linkKeyCopy';
 import {reportLinkKey} from '@/lib/keyCheckReport';
@@ -1828,6 +1828,7 @@ export function P2PTransfer() {
                         bytes: fileList.reduce((s, f) => s + f.file.size, 0),
                         connection: routeLabel(routeOf(peer)),
                         role: 'sender',
+                        keyProved: keyProvedLabel(ks),
                     });
                 },
                 // Reduced to a boolean here, before anything a render can read:

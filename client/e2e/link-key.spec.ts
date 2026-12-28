@@ -107,6 +107,30 @@ async function watchChannel(ctx: BrowserContext): Promise<void> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const channelSent = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).__channelSent ?? []);
 
+/** Stands in for the usage analytics, which this build does not load (it has no Umami
+ *  website id), so what the page would tell them can be read here. */
+async function hearAnalytics(ctx: BrowserContext): Promise<void> {
+    await ctx.addInitScript(() => {
+        const heard: { event: string; data: unknown }[] = [];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const w = window as any;
+        w.__analytics = heard;
+        w.umami = { track: (event: string, data: unknown) => void heard.push({ event, data }) };
+    });
+}
+
+/** The data of every transfer-complete event so far. */
+const finishedSends = (page: Page): Promise<unknown[]> =>
+    page.evaluate(() =>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (window as any).__analytics.filter((e: { event: string }) => e.event === 'transfer-complete').map((e: { data: unknown }) => e.data),
+    );
+
+/** The whole of it, as the privacy page lists it under "Transfer outcomes". */
+const oneFinishedSend = (keyProved: 'yes' | 'no') => [
+    { files: 1, bytes: 256 * 1024, connection: expect.stringMatching(/^(direct|relay|unknown)$/), role: 'sender', keyProved },
+];
+
 /** Every request and socket frame of a context. A navigation's URL is read up to its
  *  #: the browser sends no fragment, and Playwright reports it on the request anyway. */
 function watchTraffic(ctx: BrowserContext) {
@@ -929,6 +953,7 @@ test.describe('a sending page', () => {
         const fixture = createFixture(testDir, 256 * 1024);
         const ctx = await browser.newContext();
         await watchChannel(ctx);
+        await hearAnalytics(ctx);
         const page = await ctx.newPage();
         const link = await browserSenderSetup(page, fixture.path, opts);
         return { ctx, page, link, room: roomOfShareLink(link), key: keyOfShareLink(link) };
@@ -950,6 +975,7 @@ test.describe('a sending page', () => {
             const { frames } = await scriptedState(peer.page);
             expect(frames[0].type).toBe('kc');
             await expect(page.getByText(/couldn't confirm|can't check/i)).toHaveCount(0);
+            await expect.poll(() => finishedSends(page), { timeout: 10_000 }).toEqual(oneFinishedSend('yes'));
         } finally {
             await ctx.close();
             await peer.close();
@@ -970,6 +996,8 @@ test.describe('a sending page', () => {
                 .poll(async () => (await scriptedState(peer.page)).frames.some((f) => f.type === 'file-data'), { timeout: 10_000 })
                 .toBe(true);
             await expect(page.getByText(/couldn't confirm|can't check/i)).toHaveCount(0);
+            // Counted, because the cutover would refuse it (#916).
+            await expect.poll(() => finishedSends(page), { timeout: 10_000 }).toEqual(oneFinishedSend('no'));
         } finally {
             await ctx.close();
             await peer.close();
