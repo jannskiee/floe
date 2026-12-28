@@ -237,6 +237,8 @@ function App() {
     // Whether the Advanced section is open. null means "not touched this visit",
     // which is what lets a configured server force it open without preventing the
     // user from collapsing it again. Resolved into advExpanded further down.
+    // Editing either address opens it too, so emptying the only one set does not
+    // close it over the field being typed in.
     const [advOpen, setAdvOpen] = useState<boolean | null>(null);
 
     // Mirrors of the settings values, following the file's existing ref idiom.
@@ -2494,7 +2496,7 @@ function App() {
                                                                     className="h-8 min-w-0 flex-1 font-mono text-xs"
                                                                     placeholder="https://api.floe.one"
                                                                     value={serverAddr}
-                                                                    onChange={(e) => { setServerAddr(e.target.value); setTestStatus(''); }}
+                                                                    onChange={(e) => { setServerAddr(e.target.value); setTestStatus(''); setAdvOpen(true); }}
                                                                     onBlur={saveOnBlur}
                                                                     spellCheck={false}
                                                                     autoComplete="off"
@@ -2522,7 +2524,7 @@ function App() {
                                                                 className="h-8 font-mono text-xs"
                                                                 placeholder={webPlaceholder(serverAddr)}
                                                                 value={webAddr}
-                                                                onChange={(e) => setWebAddr(e.target.value)}
+                                                                onChange={(e) => { setWebAddr(e.target.value); setAdvOpen(true); }}
                                                                 onBlur={saveOnBlur}
                                                                 spellCheck={false}
                                                                 autoComplete="off"
