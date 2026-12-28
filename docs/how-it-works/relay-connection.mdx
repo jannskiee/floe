@@ -57,7 +57,9 @@ means a relayed transfer does cross infrastructure Floe does not own. See
 Each app has its own switches for the relay. Turning the relay off stops your side from offering it.
 In the web app, the transfer then fails when no direct connection is possible. The CLI can still
 connect through a relay that the other side offers. Using only the relay hides your IP
-address from the other person, and caps every transfer at 2 GB while it is on.
+address from the other person, and caps every transfer at 2 GB while it is on. In `floe` 1.12.12 and
+earlier, and in Floe Desktop 1.1.9 and earlier, it hides less: see
+[What the relay can see](/security-privacy#what-the-relay-can-see).
 
 | Where | Turn the relay off | Use only the relay |
 | --- | --- | --- |

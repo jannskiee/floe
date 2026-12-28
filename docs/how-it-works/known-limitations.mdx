@@ -172,7 +172,9 @@ switch that forces every transfer through the [relay](/glossary#relay), so the o
 relay's [IP address](/glossary#ip-address) instead of yours. The CLI's `--relay-only` flag does the
 same. The web app's Send page has no equivalent, but the page a sender opens from a request link
 has its own [**Hide my IP**](/glossary#hide-my-ip) checkbox. The trade is speed and the 2 GB
-session cap.
+session cap. In `floe` 1.12.12 and earlier, and in Floe Desktop 1.1.9 and earlier, the other side could
+still read your computer's own network address: see
+[What the relay can see](/security-privacy#what-the-relay-can-see).
 
 ### The relay sees more than the signaling server does {#the-relay-sees-more-than-the-signaling-server-does}
 

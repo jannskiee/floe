@@ -86,16 +86,17 @@ When the sending app is the one that stops the transfer, it tells the receiving 
 ## One case that catches people out {#one-case-that-catches-people-out}
 
 Floe Desktop's [Hide my IP address](/desktop/settings#hide-my-ip-address) setting, and the CLI's
-`--relay-only` flag, route every transfer through the relay on purpose, so the other person never
-sees your [IP address](/glossary#ip-address). While either is on, **the 2 GB cap applies to every
-transfer**, even on a network that could easily have connected directly. Turn it off, or drop the
-flag, to send more. On a request link's page, the **Hide my IP (relay only, 2 GB per drop)**
-checkbox does the same to that drop. The glossary lists every name
+`--relay-only` flag, route every transfer through the relay, so the other person never sees your
+[IP address](/glossary#ip-address). While either is on, **the 2 GB cap applies to every transfer**,
+even where a direct connection was possible. Turn it off, or drop the flag, to send more. On a
+request link's page, the **Hide my IP (relay only, 2 GB per drop)** checkbox does the same to that
+drop. The setting and the flag hide less before Floe Desktop 1.1.10 and `floe` 1.12.13: see
+[What the relay can see](/security-privacy#what-the-relay-can-see). The glossary lists every name
 [Hide my IP](/glossary#hide-my-ip) goes by.
 
-You never need to turn relay fallback off to send something large. The cap applies only when the
-connection actually ends up relayed, so leaving fallback on costs a direct transfer nothing and
-saves the transfer that would otherwise have failed.
+You never need to turn relay fallback off to send something large. The cap applies only to a relayed
+connection, so leaving fallback on costs a direct transfer nothing and saves one that would have
+failed.
 
 ## Two other limits, which are not Floe's {#two-other-limits-which-are-not-floes}
 

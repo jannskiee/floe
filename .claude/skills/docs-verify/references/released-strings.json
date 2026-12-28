@@ -1,7 +1,7 @@
 {
     "refs": {
-        "cli": "v1.12.12",
-        "desktop": "desktop-v1.1.9"
+        "cli": "6914334655f000e0c5c49b91effbd9fb10269d75",
+        "desktop": "6914334655f000e0c5c49b91effbd9fb10269d75"
     },
     "cli": {
         "cli/cmd/floe/interrupt.go": [
@@ -15,6 +15,7 @@
             "Error: --iface matches no network interface on this computer; check the name, or drop the flag",
             "Error: --relay-only needs a TURN relay and {server} offers none; drop the flag, or configure a relay on the server",
             "Error: --relay-only needs a TURN relay, and the connection details from {server} could not be read; check --server, or drop the flag",
+            "Error: --server (or FLOE_SERVER) needs a full address that starts with https:// or http://, such as https://floe.example.com",
             "Error: failed to connect to signaling server: cannot connect to signaling server at {wss address}/ws: websocket: bad handshake (HTTP 403). A reverse proxy in front of the server may be changing the Host header: make it pass Host through unchanged.",
             "Error: failed to connect to signaling server: cannot connect to signaling server at {wss address}/ws: websocket: bad handshake (HTTP 404). Check the server address, and that a reverse proxy in front of the server forwards /ws with the WebSocket upgrade.",
             "Error: failed to connect to signaling server: cannot connect to signaling server at {wss address}/ws: {reason}",
@@ -155,7 +156,8 @@
             "this connection's certificates could not be read to check the link's key"
         ],
         "cli/engine/transfer/partial.go": [
-            "too many files named like \"{name}\""
+            "too many files named like \"{name}\"",
+            "too many folders named like \"{name}\""
         ],
         "cli/engine/transfer/protocol.go": [
             "Ask the other side to run `floe update`.",
@@ -283,6 +285,9 @@
     "desktop": {
         "cli/engine/signaling/servererror.go": [
             "the server answered with an error this version of Floe does not know"
+        ],
+        "cli/engine/transfer/collect.go": [
+            "cannot read {path}: {reason}"
         ],
         "cli/engine/transfer/keycheck.go": [
             "the sender stopped the transfer"
@@ -455,6 +460,7 @@
             "That code wasn't recognized",
             "That link is incomplete",
             "The connection dropped before the transfer finished",
+            "The drive ran out of space",
             "The folders you chose have no files to send",
             "The receiver left before it started",
             "The receiver left or declined",

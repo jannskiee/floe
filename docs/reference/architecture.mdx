@@ -192,6 +192,11 @@ Anything else is dropped with no answer. So are a `signal` whose value is empty 
 with nobody to receive it, and one whose `target` is not the other peer. On Socket.IO, the event
 must carry an object with a `signal` in it.
 
+From version 1.12.13 on, the server also blanks the related address and port (`raddr` and `rport`) of
+a relay candidate before it passes the signal on, because they name the address its sender reached the
+relay from. It reads only a candidate sent as a signal of its own: one written into an SDP goes on as
+it came. See [What the relay can see](/security-privacy#what-the-relay-can-see).
+
 ### A room outlives a one-sided drop
 
 When a peer disconnects, the server removes only that peer, sends `peer-disconnected` to the one
