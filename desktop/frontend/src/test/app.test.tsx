@@ -2134,6 +2134,72 @@ describe('Settings > Test', () => {
         expect(document.activeElement, 'the control with focus').toBe(testButton());
         expect(testButton().hasAttribute('disabled'), 'a disabled attribute on Test').toBe(false);
     });
+
+    // Test saves the settings before it asks Go to check the address, and Go
+    // keeps the record it had when it cannot write the new one. So a refused
+    // save ends the Test: its error stays on the line, and no check runs for
+    // an address that was not kept.
+    const SAVE_ERROR = 'Error: could not save settings. Error: disk full';
+
+    it('a refused save keeps its error on the line, and Go is asked for no check', async () => {
+        const user = await openSettings();
+        wails.go.SetSettings.mockRejectedValue(new Error('disk full'));
+        await user.click(testButton());
+        await waitFor(() => expect(line(SAVE_ERROR), 'the save error').not.toBeNull());
+        expect(checks, 'the checks Go was asked for').toHaveLength(0);
+        expect(testButton().textContent, 'the button once the save is refused').toBe('Test');
+    });
+
+    it('a refused save for an address just typed keeps its error and the address, and that address is not checked', async () => {
+        const user = await openSettings();
+        wails.go.SetSettings.mockRejectedValue(new Error('disk full'));
+        await retype(user, NEW);
+        await user.click(testButton());
+        await waitFor(() => expect(line(SAVE_ERROR), 'the save error').not.toBeNull());
+        expect(checks, 'the checks Go was asked for').toHaveLength(0);
+        expect(field().value, 'the address in the field').toBe(NEW);
+    });
+
+    it('after a refused save, the next Test saves, checks the address and shows its answer', async () => {
+        const user = await openSettings();
+        wails.go.SetSettings.mockRejectedValueOnce(new Error('disk full'));
+        await user.click(testButton());
+        await waitFor(() => expect(line(SAVE_ERROR), 'the save error').not.toBeNull());
+        await clickTest(user, 1);
+        expect(wails.go.SetSettings, 'the saves Go was asked for').toHaveBeenCalledTimes(2);
+        await answer(0, CONNECTED);
+        expect(line('Connected'), 'its answer').not.toBeNull();
+    });
+
+    it('a save refused after another address was typed shows no error under that address, and the old one is not checked', async () => {
+        const user = await openSettings();
+        const refusals: ((e: Error) => void)[] = [];
+        wails.go.SetSettings.mockImplementation(() => new Promise<void>((_resolve, reject) => { refusals.push(reject); }));
+        await user.click(testButton());
+        expect(testButton().textContent, 'the button while the save runs').toBe('Testing');
+        await user.click(testButton());
+        expect(wails.go.SetSettings, 'the saves after a second click').toHaveBeenCalledTimes(1);
+        await retype(user, NEW);
+        await act(async () => { refusals.forEach((refuse) => refuse(new Error('disk full'))); });
+        expect(line(SAVE_ERROR), 'the save error of the old address').toBeNull();
+        expect(checks, 'the checks Go was asked for').toHaveLength(0);
+        await retype(user, OLD);
+        expect(testButton().textContent, 'the button once the old address is typed back').toBe('Test');
+        await user.click(testButton());
+        expect(testButton().textContent, 'the button once the old address is tested again').toBe('Testing');
+    });
+
+    // A guard: it passes before the change too. The old address is still
+    // being checked when the save for the new one is refused.
+    it('a refused save leaves the check of another address running', async () => {
+        const user = await openSettings();
+        await clickTest(user, 1);
+        wails.go.SetSettings.mockRejectedValue(new Error('disk full'));
+        await retype(user, NEW);
+        await user.click(testButton());
+        await retype(user, OLD);
+        expect(testButton().textContent, 'the button for the old address').toBe('Testing');
+    });
 });
 
 // What each picker stages or fills, through its own binding (SelectFiles,

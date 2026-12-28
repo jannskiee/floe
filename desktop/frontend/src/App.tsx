@@ -562,7 +562,9 @@ function App() {
         // start a different check while either Go call is still in flight.
         const isCurrentAddress = () => serverAddrRef.current.trim() === address;
         try {
-            await saveSettings(undefined, isCurrentAddress);
+            // After a refused save Go still uses the old record, so a check
+            // of this address would hide the error saveSettings just wrote.
+            if (!(await saveSettings(undefined, isCurrentAddress))) return;
             const r = await TestServer(address);
             if (isCurrentAddress()) {
                 setTestStatus(r.ok ? (r.message || 'Connected') : 'Error: ' + r.message);
