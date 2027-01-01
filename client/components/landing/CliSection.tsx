@@ -30,11 +30,11 @@ export function CliSection() {
                                 <code className="shrink-0 font-mono text-[13px] text-zinc-200">{c.cmd}</code>
                                 {/* sm:text-right: in the narrow lg text column the desc wraps to
                                     two lines; ragging it right matches DesktopSection's rows */}
-                                <span className="text-balance text-[13px] text-zinc-500 sm:text-right">{c.desc}</span>
+                                <span className="text-balance text-[13px] text-zinc-400 sm:text-right">{c.desc}</span>
                             </li>
                         ))}
                     </ul>
-                    <p className="mt-6 text-[13px] leading-relaxed text-zinc-500">
+                    <p className="mt-6 text-[13px] leading-relaxed text-zinc-400">
                         Also available via Scoop, a PowerShell one-liner, and{' '}
                         <code className="whitespace-nowrap font-mono text-[12px]">go install</code>, which gives a dev
                         build that cannot update itself. On a Mac without Homebrew, the Linux

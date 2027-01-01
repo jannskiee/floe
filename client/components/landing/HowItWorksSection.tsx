@@ -38,7 +38,7 @@ export function HowItWorksSection() {
             <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
                 {steps.map((step) => (
                     <div key={step.index} className="border-l border-white/10 pl-5">
-                        <span className="font-mono text-xs text-zinc-600">{step.index}</span>
+                        <span className="font-mono text-xs text-zinc-400">{step.index}</span>
                         <h3 className="mt-3 text-base font-medium text-zinc-100">{step.title}</h3>
                         <p className="mt-2 text-sm leading-relaxed text-zinc-400">{step.body}</p>
                     </div>

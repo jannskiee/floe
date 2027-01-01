@@ -54,7 +54,7 @@ export function InstallTabs() {
                         className={`-mb-px border-b px-3 py-2 font-mono text-xs transition focus-visible:outline-2 focus-visible:outline-ice ${
                             i === active
                                 ? 'border-ice text-zinc-100'
-                                : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                                : 'border-transparent text-zinc-400 hover:text-zinc-300'
                         }`}
                     >
                         {tab.label}

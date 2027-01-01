@@ -36,7 +36,7 @@ export function DesktopSection() {
                                 className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
                             >
                                 <span className="shrink-0 font-mono text-[13px] text-zinc-200">{f.name}</span>
-                                <span className="text-[13px] text-zinc-500 sm:text-right">{f.desc}</span>
+                                <span className="text-[13px] text-zinc-400 sm:text-right">{f.desc}</span>
                             </li>
                         ))}
                     </ul>
@@ -50,7 +50,7 @@ export function DesktopSection() {
                         >
                             Get the desktop app
                         </a>
-                        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-600">
+                        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
                             v{DESKTOP_VERSION} · Windows
                         </p>
                     </div>

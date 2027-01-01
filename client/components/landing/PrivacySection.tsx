@@ -56,7 +56,7 @@ function LedgerColumn({
 }) {
     return (
         <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">{label}</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">{label}</p>
             <ul className="mt-5 border-t border-white/[0.06]">
                 {items.map((item, i) => (
                     <li
@@ -100,7 +100,7 @@ export function PrivacySection() {
                 two tools of its own (UmamiScript.tsx, sentry.client.config.ts),
                 and a reader who stops at this section should not conclude it
                 has none. Floe Desktop and the CLI import neither. */}
-            <p className="mt-10 max-w-2xl text-sm leading-relaxed text-zinc-500">
+            <p className="mt-10 max-w-2xl text-sm leading-relaxed text-zinc-400">
                 The floe.one website also runs cookieless analytics (Umami) and error monitoring
                 (Sentry). Floe Desktop and the CLI have neither. What they do send is in the{' '}
                 <a
