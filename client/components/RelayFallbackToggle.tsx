@@ -34,7 +34,7 @@ export function RelayFallbackToggle({ relayEnabled, onChange }: RelayFallbackTog
                 </div>
                 <div className="min-w-0 space-y-1">
                     <p className="text-sm font-medium text-zinc-200 leading-none">Network relay fallback</p>
-                    <p className="text-xs text-zinc-500 leading-relaxed">
+                    <p className="text-xs text-zinc-400 leading-relaxed">
                         Files go through it only when a direct connection isn&apos;t possible; most transfers stay direct. 2 GB limit when relayed.{' '}
                         <a
                             href="/how-it-works#relay"

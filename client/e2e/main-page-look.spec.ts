@@ -208,3 +208,115 @@ test.describe('main page look', () => {
         }
     });
 });
+
+// ---------------------------------------------------------------------------
+// The card's other quiet lines: its header and badge, labels, file sizes,
+// hints and fine print, and the steps of a receive that have not started.
+// They were zinc-500 or zinc-600 too, 3.89:1 and 2.43:1. These tests measure
+// the ones a page shows before a transfer starts; lib/transferCardLook.test.ts
+// reads every line of the card in the source.
+// ---------------------------------------------------------------------------
+
+const PRIVACY_LINE = 'End-to-end encrypted. Files are never stored on a server.';
+// The time of a round trip to the server, beside the badge's Wi-Fi icon.
+const ROUND_TRIP = /^(--|\d+(\.\d+)?ms)$/;
+
+/** Every quiet line of the card, at both sizes. Two files of one size show
+ *  it twice: the first is measured. */
+async function expectQuiet(card: Locator, lines: (string | RegExp)[]) {
+    for (const size of SIZES) {
+        await card.page().setViewportSize(size);
+        for (const line of lines) {
+            await expectReadable(card.getByText(line, { exact: true }).first(), `${line}`);
+        }
+    }
+}
+
+/** Words that stand out from the quiet lines, and marks that stay dim. */
+async function expectKept(locator: Locator, token: string, what: string) {
+    await expect(locator, what).toBeVisible();
+    const drawn = await seen(locator, token);
+    expect(drawn.text, `${what}, still ${token}`).toEqual(drawn.token);
+}
+
+test.describe("main page look: the card's other quiet lines", () => {
+    test('the sending card reads at zinc-400, up to its link and QR code', async ({ page }) => {
+        // The QR code's block fades in otherwise.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/');
+        const card = page.getByRole('main');
+        const header = ['Send', 'Ready', ROUND_TRIP];
+        await expectQuiet(card, [...header, 'No size limit from Floe over direct connections', PRIVACY_LINE]);
+        await page.getByLabel('Choose files to send').setInputFiles(FILES);
+        const size = formatBytes(5);
+        await expectQuiet(card, [size, /^Files go through it only when/]);
+        await page.getByRole('button', { name: /create secure link/i }).click();
+        await page.getByRole('button', { name: 'Show QR', exact: true }).click();
+        await expectQuiet(card, [...header, 'Share link', 'Scan to receive files', 'Waiting for peer', size]);
+    });
+
+    test('the steps a receiving card has not started read at zinc-400', async ({ page }) => {
+        // Nothing answers, so the page never gets past its first step.
+        await page.route('**/socket.io/**', (route) => route.abort());
+        await page.goto(`/#room=${crypto.randomUUID()}`);
+        await expectQuiet(page.getByRole('main'), [
+            'Waiting for the sender to start',
+            'Files stream in below',
+            'Receive',
+            'Offline',
+        ]);
+    });
+
+    test('a receiving card with no sender reads at zinc-400', async ({ page }) => {
+        await page.goto(`/#room=${crypto.randomUUID()}`);
+        await expectQuiet(page.getByRole('main'), [
+            'Keep this page open if they are coming back. Otherwise ask them for a new link.',
+            'Files stream in below',
+            /^Adds only this transfer's byte count/,
+            'Ready',
+            PRIVACY_LINE,
+        ]);
+    });
+
+    test('the words that stand out and the marks beside them keep their colors', async ({ context }) => {
+        const sending = await context.newPage();
+        await sending.goto('/');
+        await expectKept(sending.getByText('Drop files or click to browse'), '--color-zinc-200', 'the prompt');
+        await expectKept(sending.locator('svg.lucide-wifi'), '--color-zinc-500', "the badge's Wi-Fi icon");
+        // The card itself stays zinc-900 at 60% over the page, which every
+        // ratio above is measured on. The canvas reads a color with alpha
+        // back in whole steps, so the stack is under one step off the mix.
+        const onCard = await seen(sending.getByText(PRIVACY_LINE, { exact: true }), '--color-zinc-900');
+        const { token: under } = await seen(sending.getByText(PRIVACY_LINE, { exact: true }), '--color-zinc-950');
+        onCard.background.forEach((v, i) =>
+            expect(Math.abs(v - (onCard.token[i] * 0.6 + under[i] * 0.4)), "the card's background").toBeLessThan(1)
+        );
+        await sending.getByLabel('Choose files to send').setInputFiles(FILES);
+        await expectKept(sending.getByText('Network relay fallback', { exact: true }), '--color-zinc-200', 'a checkbox name');
+
+        const connecting = await context.newPage();
+        await connecting.route('**/socket.io/**', (route) => route.abort());
+        await connecting.goto(`/#room=${crypto.randomUUID()}`);
+        await expectKept(connecting.getByText('Secure room joined'), '--color-zinc-200', 'the step under way');
+        const circles = connecting.locator('svg.lucide-circle');
+        await expect(circles).toHaveCount(2);
+        for (const circle of await circles.all()) {
+            await expectKept(circle, '--color-zinc-700', 'the circle of a step not started');
+        }
+
+        const room = crypto.randomUUID();
+        const alone = await context.newPage();
+        await alone.goto(`/#room=${room}`);
+        const absent = alone.getByText('The sender is not connected').and(alone.locator(':not([role="status"])'));
+        await expectKept(absent, '--color-amber-200', 'the line about the sender');
+        await expectKept(alone.getByText('Contribute to global stats', { exact: true }), '--color-zinc-200', 'a checkbox name');
+
+        // A second page in that room is told a peer was there first, and waits
+        // for it: the step that is dim above is now the one under way.
+        const waiting = await context.newPage();
+        await waiting.goto(`/#room=${room}`);
+        await expect(waiting.getByText('Ready', { exact: true })).toBeVisible();
+        const next = waiting.getByText('Waiting for the sender to start');
+        await expectKept(next, '--color-zinc-200', 'the next step, under way');
+    });
+});

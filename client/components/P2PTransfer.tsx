@@ -1894,7 +1894,7 @@ export function P2PTransfer() {
             <main className="w-full flex justify-center z-10 relative">
                 <Card className="w-full max-w-md gap-5 overflow-visible border-white/10 bg-zinc-900/60 shadow-2xl backdrop-blur-xl sm:max-w-lg">
                     <CardHeader className="flex items-center justify-between border-b border-white/[0.06] !pb-4">
-                        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">
+                        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
                             Transfer
                         </span>
                     </CardHeader>
@@ -1910,7 +1910,7 @@ export function P2PTransfer() {
         <main className="w-full flex justify-center z-10 relative">
             <Card className="w-full max-w-md gap-5 overflow-visible border-white/10 bg-zinc-900/60 shadow-2xl backdrop-blur-xl sm:max-w-lg">
                 <CardHeader className="flex items-center justify-between border-b border-white/[0.06] !pb-4">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
                         {isSender ? 'Send' : 'Receive'}
                     </span>
                     <ConnectionStatusBadge
@@ -1931,7 +1931,7 @@ export function P2PTransfer() {
                                 <h3 className="text-xl font-semibold text-white">
                                     Link Invalid
                                 </h3>
-                                <p className="text-sm text-zinc-500 max-w-[260px] mx-auto">
+                                <p className="text-sm text-zinc-400 max-w-[260px] mx-auto">
                                     This link is incomplete, already in use, or
                                     locked to the networks that first used it.
                                 </p>
@@ -2030,7 +2030,7 @@ export function P2PTransfer() {
                                         could never show: this area is on screen
                                         only before a link exists, and the route
                                         is known only after a peer has joined. */}
-                                    <p className="font-mono text-[11px] text-zinc-500">
+                                    <p className="font-mono text-[11px] text-zinc-400">
                                         No size limit from Floe over direct connections
                                     </p>
                                     <Input
@@ -2207,7 +2207,7 @@ export function P2PTransfer() {
                         memory, and a discard ends a send and loses every file
                         this tab holds (lib/request/lostRecord.ts). */}
                     {(isSender && !senderTabHeld) || (!isSender && !receiverTabHeld) ? (
-                        <p className="text-balance text-[10px] uppercase tracking-wide text-zinc-500 text-center leading-relaxed">
+                        <p className="text-balance text-[10px] uppercase tracking-wide text-zinc-400 text-center leading-relaxed">
                             End-to-end encrypted. Files are never stored on a server.
                         </p>
                     ) : (

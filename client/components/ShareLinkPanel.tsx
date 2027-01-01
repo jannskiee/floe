@@ -75,7 +75,7 @@ export function ShareLinkPanel({
                 stays out of the region. */}
             <span role="status" className="sr-only">{endLine}</span>
             <div className="group">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 mb-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400 mb-2">
                     Share link
                 </p>
                 <div>
@@ -142,7 +142,7 @@ export function ShareLinkPanel({
                             level="M"
                         />
                     </div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">Scan to receive files</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">Scan to receive files</p>
                 </div>
             )}
 
@@ -168,7 +168,7 @@ export function ShareLinkPanel({
                     212 and 241 px in 12 px Geist, 320 to 430 wide). Two lines
                     at most, so a long name in "Sending: <name>" still stops. */}
                 <span
-                    className={`min-w-0 line-clamp-2 break-words text-balance text-center ${isComplete ? (verified ? 'text-green-400 font-medium' : 'text-zinc-300 font-medium') : 'text-zinc-500'}`}
+                    className={`min-w-0 line-clamp-2 break-words text-balance text-center ${isComplete ? (verified ? 'text-green-400 font-medium' : 'text-zinc-300 font-medium') : 'text-zinc-400'}`}
                 >
                     {status}
                 </span>
