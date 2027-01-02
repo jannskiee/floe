@@ -194,6 +194,11 @@ func TestSanitizeComponent(t *testing.T) {
 		{"c1 next line", "a\u0085b.txt", "windows", "a_b.txt"},
 		{"c1 upper bound", "a\u009fb.txt", "linux", "a_b.txt"},
 		{"just below c1 is untouched", "a b.txt", "linux", "a b.txt"},
+		// U+2028 and U+2029 are line breaks too, outside C0 and C1.
+		{"line separator", "a\u2028b.txt", "linux", "a_b.txt"},
+		{"paragraph separator", "a\u2029b.txt", "windows", "a_b.txt"},
+		{"the characters beside them are kept", "a\u2027b\u202fc.txt", "linux", "a\u2027b\u202fc.txt"},
+		{"the joiners are kept", "a\u200cb\u200dc.txt", "linux", "a\u200cb\u200dc.txt"},
 
 		// Right-to-left SCRIPT carries its own directionality and uses none of
 		// those controls, so it must pass through byte for byte.

@@ -24,9 +24,10 @@ import { SHARE_LINK_TEXT } from './helpers';
 // from the right, and a separator that ends the bidi paragraph ends the
 // <bdi>'s say over what follows it: unfolded, "a.pdf", U+2029 and ".exe" read
 // "exe. a.pdf" in Chromium, and WebKit started a second line. The cleaner of
-// received names leaves U+2028 and U+2029 in, so PathText folds them, and
-// every other character that ends a line or a paragraph, into spaces (oneLine
-// in lib/request/pathTail.ts). A U+2069 that closes no isolate opened in the
+// received names takes U+2028 and U+2029 out now, while a person's own names
+// still reach PathText as they are, so PathText folds them, and every other
+// character that ends a line or a paragraph, into spaces (oneLine in
+// lib/request/pathTail.ts). A U+2069 that closes no isolate opened in the
 // name ends the <bdi> the same way, and "a.pdf", U+2069 and ".exe" read
 // "exe.a.pdf"; the cleaner takes it out of a received name, and the sending
 // list draws a person's own name, so PathText leaves such a one out of what
@@ -55,10 +56,11 @@ const ENDS_EXE = [
     // A U+2069 that closes nothing, before the last dot.
     'Scan_2026-12-21.pdf\u2069.exe',
 ];
-/** What tells a row of `name` from the others: the two separators above as
- *  spaces, which is what a row holds of them, and no U+2069, which the
- *  receiving page has taken out and the sending page has not. */
-const key = (name: string) => name.replace(/[\u2028\u2029]/g, ' ').replace(/\u2069/g, '');
+/** What tells a row of `name` from the others: the two separators above are
+ *  folded into spaces and the receiving page has taken them and U+2069 out,
+ *  while the sending page still holds U+2069, so the key leaves out both
+ *  separators, U+2069 and every space. */
+const key = (name: string) => name.replace(/[\u2028\u2029\u2069 ]/g, '');
 const ENDS_PDF = [
     // Hebrew, and Arabic behind digits. Each is longer than its row at 390 px.
     '\u05D3\u05D5\u05D7 \u05E8\u05D1\u05E2\u05D5\u05E0\u05D9 \u05DE\u05E1\u05DB\u05DD \u05DC\u05E9\u05E0\u05EA 2026 \u05D2\u05E8\u05E1\u05D4 \u05E1\u05D5\u05E4\u05D9\u05EA \u05D5\u05DE\u05D0\u05D5\u05E9\u05E8\u05EA.pdf',

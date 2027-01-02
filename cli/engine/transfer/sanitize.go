@@ -227,16 +227,18 @@ func safeFolderName(name, goos string, build uint32) string {
 // only matter when this receiver's filesystem is the target.
 //
 // C1 matters because U+0085 is a line break: the browser twin strips it, so
-// Go has to as well or the two surfaces disagree on the same name. The bidi
-// set is written as escapes rather than the characters themselves, because
-// the characters are invisible in an editor and one of them reverses the
-// display of the line it sits on.
+// Go has to as well or the two surfaces disagree on the same name. U+2028
+// and U+2029 are line breaks too, so they become "_" beside it. The bidi set
+// is written as escapes rather than the characters themselves, because the
+// characters are invisible in an editor and one of them reverses the display
+// of the line it sits on.
 func sanitizeRune(r rune, windows bool) rune {
 	switch {
 	case r < 0x20 || (r >= 0x7f && r <= 0x9f): // C0, DEL, C1 (U+0085 is a line break)
 		return '_'
 	case r == '\u061c', // ALM, the fourth Bidi_Control mark
 		r == '\u200e' || r == '\u200f', // LRM, RLM
+		r == '\u2028' || r == '\u2029', // line and paragraph separators
 		r >= '\u202a' && r <= '\u202e', // embeddings and overrides
 		r >= '\u2066' && r <= '\u2069': // isolates
 		return '_'

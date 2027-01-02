@@ -116,9 +116,10 @@ const BREAKS = /[\t\n\v\f\r\u001C-\u001F\u0085\u2028\u2029]/g;
  *  left-to-right <bdi> inside a box that runs from the right, and a paragraph
  *  separator ends the <bdi>'s say over what comes after it, so the box drew
  *  the rest from the right: "a.pdf", U+2029 and ".exe" read "exe. a.pdf" in
- *  Chromium 159. The cleaner of received names (sanitizeFileName) takes the
- *  control characters out and leaves U+2028 and U+2029 in; a person's own
- *  names come here as they are. One space for each, so no length changes. */
+ *  Chromium 159. The cleaner of received names (sanitizeFileName) now takes
+ *  U+2028 and U+2029 out too; a person's own names still come here as they
+ *  are, so PathText folds them into spaces. One space for each, so no length
+ *  changes. */
 export function oneLine(text: string): string {
     return text.replace(BREAKS, ' ');
 }
