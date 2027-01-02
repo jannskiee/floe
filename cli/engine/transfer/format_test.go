@@ -86,6 +86,7 @@ func TestDisplayText(t *testing.T) {
 		{"right to left override", "photo\u202egnp.exe", maxDisplayName, "photo_gnp.exe"},
 		{"escape sequence", "\x1b[2Kfake.txt", maxDisplayName, "_[2Kfake.txt"},
 		{"carriage return", "a\rb", maxDisplayName, "a_b"},
+		{"line and paragraph separators", "a\u2028b\u2029c.txt", maxDisplayName, "a_b_c.txt"},
 		{"arabic script untouched", "تقرير.pdf", maxDisplayName, "تقرير.pdf"},
 		{"accented latin untouched", "réport résumé.pdf", maxDisplayName, "réport résumé.pdf"},
 		{"underscore untouched", "a_b.txt", maxDisplayName, "a_b.txt"},

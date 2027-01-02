@@ -357,10 +357,10 @@ func connectedLine(ct string, err error) string {
 // connect still reads "timed out establishing a connection").
 //
 // That text also goes through peer.EscapeText (FU-40): SetupError's
-// DisplayText already replaces every terminal control and caps the text at
-// 300 runes, but it keeps the format characters that are not bidi controls
-// (zero width and similar) and U+2028/U+2029, which pion/sdp can quote from
-// the peer's SDP and EscapeText writes visibly.
+// DisplayText already replaces every terminal control and U+2028/U+2029 and
+// caps the text at 300 runes, but it keeps the format characters that are not
+// bidi controls (zero width and similar), which pion/sdp can quote from the
+// peer's SDP and EscapeText writes visibly.
 func setupFailureLine(err error) string {
 	for _, stop := range []error{peer.ErrPeerLeft, peer.ErrSignalingLost, peer.ErrClosed} {
 		if errors.Is(err, stop) {

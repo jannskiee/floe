@@ -45,9 +45,10 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Desktop", "Web"]}>
+<Update label="Unreleased" tags={["Desktop", "Web", "CLI"]}>
   **In Settings, Advanced stays open while you edit an address and Test stops when the settings cannot be saved, a long file name on the Send tab keeps its end, and your server is named only after errors it can explain**
 
+  - Web app, CLI and Desktop: a received file name that holds the Unicode line or paragraph separator (U+2028 or U+2029) now shows and saves the same way in all three apps. The web app drops the two invisible line breaks, and `floe` and Floe Desktop replace them with `_`, as they already did for every other line break. Contributed by [@BalderSKY](https://github.com/BalderSKY).
   - In Settings, emptying the only saved **Server address** or **Share link address**, or leaving only spaces in it, no longer closes **Advanced** over the field being typed in. An edit keeps **Advanced** open until Settings closes. Contributed by [@BalderSKY](https://github.com/BalderSKY).
   - In Settings, **Test** now stops when the settings cannot be saved, for example because the drive is full, and keeps `Error: could not save settings.` and the reason on the line. Before, it checked the server all the same, so the line could say `Connected` while Floe went on using the address it saved before. Contributed by [@musatoktas](https://github.com/musatoktas).
   - On the **Send** tab, a file name too long for its row is now cut in its middle, so its end and its extension show and two files whose names differ only near the end read differently. The whole name is the row's tooltip. Contributed by [@ayamzbalie](https://github.com/ayamzbalie).

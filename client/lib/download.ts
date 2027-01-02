@@ -35,7 +35,8 @@
 const WINDOWS_RESERVED = /[<>:"|?*]/g;
 
 /**
- * The C0 and C1 control characters, DEL, and all four Unicode bidi controls.
+ * The C0 and C1 control characters, DEL, the Unicode line and paragraph
+ * separators (U+2028 and U+2029), and all four Unicode bidi controls.
  *
  * The bidi ones are the file name spoof: photo + U+202E + gnp.exe renders as
  * `photoexe.png` in Explorer, Finder and GNOME Files alike. Right-to-left
@@ -44,7 +45,7 @@ const WINDOWS_RESERVED = /[<>:"|?*]/g;
  * `Bidi_Control` character and reorders exactly like the RLM beside it.
  */
 const INVISIBLE =
-    /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+    /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
 
 /**
  * Win32 device names, the same list as `reservedDeviceNames` in

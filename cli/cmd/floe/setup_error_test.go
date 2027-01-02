@@ -178,7 +178,7 @@ func TestSendEscapesAHostileAnswer(t *testing.T) {
 // error keeps its words. On feat/request-link the line is setupFailureLine's
 // (the FU-40 merge note): the bound is SetupError's, DisplayText at 300 runes
 // on the stage pion's parse error comes back on, and setupFailureLine escapes
-// what DisplayText keeps (a zero-width space, U+2028).
+// what DisplayText keeps (a zero-width space).
 func TestSetupErrorTextIsBounded(t *testing.T) {
 	const prefix = "WebRTC setup failed: "
 	long := &peer.SetupError{

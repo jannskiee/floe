@@ -84,6 +84,14 @@ describe('sanitizeFileName', () => {
         expect(sanitizeFileName('photo\u202egnp.exe')).toBe('photognp.exe');
     });
 
+    it('removes the line and paragraph separators and keeps the characters beside them', () => {
+        expect(sanitizeFileName('a\u2028b\u2029c.txt')).toBe('abc.txt');
+        // U+2027 (hyphenation point) and U+202F (narrow no-break space) are in real names.
+        expect(sanitizeFileName('a\u2027b\u202fc.txt')).toBe('a\u2027b\u202fc.txt');
+        // So are the joiners, U+200C and U+200D: in Persian and Hindi words, and in emoji.
+        expect(sanitizeFileName('a\u200cb\u200dc.txt')).toBe('a\u200cb\u200dc.txt');
+    });
+
     it('trims trailing dots and spaces, which Windows drops while resolving', () => {
         expect(sanitizeFileName('evil.exe ')).toBe('evil.exe');
         expect(sanitizeFileName('report.  ')).toBe('report');
@@ -204,6 +212,10 @@ describe('sanitizeZipEntryName', () => {
         expect(sanitizeFileName('a\u061cb.txt')).toBe('ab.txt');
     });
 
+    it('removes the line and paragraph separators from every segment', () => {
+        expect(sanitizeZipEntryName('d\u2028ir/a\u2029b.txt')).toBe('dir/ab.txt');
+    });
+
     it('caps each segment independently, keeping the folders', () => {
         const got = sanitizeZipEntryName('d/' + 'b'.repeat(500) + '.bin');
         const parts = got.split('/');
@@ -286,6 +298,7 @@ describe('sanitizeDisplayText', () => {
         expect(sanitizeDisplayText('photo\u202egnp.exe')).toBe('photognp.exe');
         expect(sanitizeDisplayText('\u001b[2Kfake.txt')).toBe('[2Kfake.txt');
         expect(sanitizeDisplayText('a\rb')).toBe('ab');
+        expect(sanitizeDisplayText('a\u2028b\u2029c')).toBe('abc');
     });
 
     it('keeps characters that are only a problem for a file system', () => {
