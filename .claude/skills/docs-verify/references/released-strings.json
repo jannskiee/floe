@@ -1,6 +1,6 @@
 {
     "refs": {
-        "cli": "v1.12.13",
+        "cli": "0a5a5ef629333e1f0f48985e0f128efd1a00bdf8",
         "desktop": "desktop-v1.1.10"
     },
     "cli": {
