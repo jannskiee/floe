@@ -121,12 +121,12 @@ export function ReceiverPanel({
                                     <Circle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                                     {SENDER_ABSENT_LINE}
                                 </div>
-                                <p className="text-balance pl-6 text-xs leading-relaxed text-zinc-500">
+                                <p className="text-balance pl-6 text-xs leading-relaxed text-zinc-400">
                                     Keep this page open if they are coming back. Otherwise ask them for a new link.
                                 </p>
                             </div>
                         ) : (
-                            <div className={`flex items-center gap-2.5 text-sm ${isConnected ? 'text-zinc-200' : 'text-zinc-600'}`}>
+                            <div className={`flex items-center gap-2.5 text-sm ${isConnected ? 'text-zinc-200' : 'text-zinc-400'}`}>
                                 {isConnected ? (
                                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-400" />
                                 ) : (
@@ -135,7 +135,7 @@ export function ReceiverPanel({
                                 <span>Waiting for the sender to start</span>
                             </div>
                         )}
-                        <div className="flex items-center gap-2.5 text-sm text-zinc-600">
+                        <div className="flex items-center gap-2.5 text-sm text-zinc-400">
                             <Circle className="h-3.5 w-3.5 shrink-0 text-zinc-700" />
                             Files stream in below
                         </div>
@@ -203,7 +203,7 @@ export function ReceiverPanel({
                             style={{ width: `${(downloadProgress.current / downloadProgress.total) * 100}%` }}
                         />
                     </div>
-                    <div className="text-xs text-zinc-500 text-center">
+                    <div className="text-xs text-zinc-400 text-center">
                         {Math.round((downloadProgress.current / downloadProgress.total) * 100)}% complete
                     </div>
                 </div>

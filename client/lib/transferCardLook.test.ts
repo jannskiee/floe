@@ -61,3 +61,49 @@ describe('the transfer card lines', () => {
         expect(cls).not.toContain('text-zinc-600');
     });
 });
+
+// The whole card, in its source: the lines a page shows only during or after
+// a transfer included. On the card zinc-500 measures 3.89:1 and zinc-600
+// 2.43:1, under the 4.5:1 WCAG 1.4.3 asks of text this size, so a line that
+// carries information is zinc-400 or brighter, and never a gray made partly
+// transparent. What stays dim is listed below, and none of it is text.
+describe('the transfer card as a whole', () => {
+    const PARTS = [
+        'ConnectionStatusBadge',
+        'P2PTransfer',
+        'ReceivedFilesList',
+        'ReceiverPanel',
+        'RelayFallbackToggle',
+        'SelectedFilesList',
+        'ShareLinkPanel',
+        'StatsContributionToggle',
+        'TransferProgressBar',
+    ];
+    const MARKS = [
+        'ConnectionStatusBadge <Info text-zinc-600',
+        'P2PTransfer <Loader2 text-zinc-500',
+        'P2PTransfer <Plus text-zinc-500',
+        'ReceiverPanel <Check text-zinc-500',
+        // The empty circles of the steps that have not started.
+        'ReceiverPanel <Circle text-zinc-700',
+        'ReceiverPanel <Circle text-zinc-700',
+        // Remove, a button that holds an X and no words.
+        'SelectedFilesList <button text-zinc-500',
+        'ShareLinkPanel <Check text-zinc-500',
+        'ShareLinkPanel <Loader2 text-zinc-500',
+    ];
+
+    it('keeps the grays under zinc-400 for icons and marks', () => {
+        const dim = PARTS.flatMap((part) => {
+            const src = read(`${part}.tsx`);
+            return [...src.matchAll(/text-zinc-(?:[567]00|\d00\/\d+)/g)].map((m) => {
+                // The element that holds the class is the last tag opened before it.
+                const tag = src.slice(0, m.index).match(/<[A-Za-z]\w*/g)!.pop();
+                return `${part} ${tag} ${m[0]}`;
+            });
+        });
+        // The badge's words and its Wi-Fi icon can share the gray of the row
+        // around them, so e2e/main-page-look.spec.ts measures those instead.
+        expect(dim.filter((d) => !/^ConnectionStatusBadge <(div|Wifi) /.test(d)).sort()).toEqual(MARKS);
+    });
+});
