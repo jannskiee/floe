@@ -45,16 +45,24 @@ Versions work together down to these floors, as measured against the current cod
 
 Each entry lists the parts it changed. Filter on the right to see only the ones you use.
 
-<Update label="Unreleased" tags={["Web", "Desktop"]}>
-  **The download page offers Floe Desktop 1.1.10**
+<Update label="Unreleased" tags={["Desktop"]}>
+  **In Settings, Advanced stays open while you edit an address and Test stops when the settings cannot be saved, a long file name on the Send tab keeps its end, and your server is named only after errors it can explain**
 
-  - The floe.one download page now offers Floe Desktop 1.1.10, with its installer, zip and checksums.
-  - A send with a file of size 0 that the browser cannot read, such as one whose full path is over 260 characters on Windows, now stops before any file is sent, and a request link stays usable. Before, the files ahead of it had already gone. Contributed by [@therajchhetri](https://github.com/therajchhetri).
-  - The transfer card's labels, file sizes, hints, fine print, connection badge text, and receiving steps that have not started yet now use a lighter gray (`zinc-400`) to meet WCAG 4.5:1 contrast against the card background. Icons, marks, empty step circles, and brighter text keep their colors. Contributed by [@nikshrma](https://github.com/nikshrma).
-  - Desktop: In Settings, emptying the only saved **Server address** or **Share link address**, or leaving only spaces in it, no longer closes **Advanced** over the field being typed in. An edit keeps **Advanced** open until Settings closes. Contributed by [@BalderSKY](https://github.com/BalderSKY).
-  - Desktop: In Settings, **Test** now stops when the settings cannot be saved, for example because the drive is full, and keeps `Error: could not save settings.` and the reason on the line. Before, it checked the server all the same, so the line could say `Connected` while Floe went on using the address it saved before. Contributed by [@musatoktas](https://github.com/musatoktas).
-  - Desktop: on the **Send** tab, a file name too long for its row is now cut in its middle, so its end and its extension show and two files whose names differ only near the end read differently. The whole name is the row's tooltip. Contributed by [@ayamzbalie](https://github.com/ayamzbalie).
-  - Desktop: While a **Server address** is set, a failed send or receive now ends in `Both people must use` and your server's host only after `Can't reach the server`, `That code wasn't recognized` and `this code or link is no longer active; ask the sender for a new one`. Before, every failure ended that way, even a full drive or a dropped connection. Contributed by [@musatoktas](https://github.com/musatoktas).
+  - In Settings, emptying the only saved **Server address** or **Share link address**, or leaving only spaces in it, no longer closes **Advanced** over the field being typed in. An edit keeps **Advanced** open until Settings closes. Contributed by [@BalderSKY](https://github.com/BalderSKY).
+  - In Settings, **Test** now stops when the settings cannot be saved, for example because the drive is full, and keeps `Error: could not save settings.` and the reason on the line. Before, it checked the server all the same, so the line could say `Connected` while Floe went on using the address it saved before. Contributed by [@musatoktas](https://github.com/musatoktas).
+  - On the **Send** tab, a file name too long for its row is now cut in its middle, so its end and its extension show and two files whose names differ only near the end read differently. The whole name is the row's tooltip. Contributed by [@ayamzbalie](https://github.com/ayamzbalie).
+  - While a **Server address** is set, a failed send or receive now ends in `Both people must use` and your server's host only after `Can't reach the server`, `That code wasn't recognized` and `this code or link is no longer active; ask the sender for a new one`. Before, every failure ended that way, even a full drive or a dropped connection. Contributed by [@musatoktas](https://github.com/musatoktas).
+</Update>
+
+<Update label="v1.12.14" description="2027-01-02" tags={["Self-hosting", "Web"]}>
+  **The signaling server takes four security fixes, and the web app finds an empty file it cannot read before it sends anything**
+
+  - The signaling server now uses `ws` 8.23.4, which fixes four high-severity advisories. Two of them applied to Floe's server, for anyone who could connect to it, with no link and no code: one client could make it hold about 1 GB of memory with a message sent in tiny fragments ([GHSA-rx28-c24h-x234](https://github.com/websockets/ws/security/advisories/GHSA-rx28-c24h-x234)), or stop it from answering for seconds with one cut into very many tiny pieces ([GHSA-25qv-j4h4-x525](https://github.com/websockets/ws/security/advisories/GHSA-25qv-j4h4-x525)). Neither gave a way to read files. The other two are [GHSA-w7p6-25gg-jppr](https://github.com/websockets/ws/security/advisories/GHSA-w7p6-25gg-jppr) and [GHSA-8862-65x6-997w](https://github.com/websockets/ws/security/advisories/GHSA-8862-65x6-997w).
+  - The published images are rebuilt as `1.12.14`, with the change above and the web app changes below. **This is a security fix.** If you run your own server, update; if you pinned `FLOE_IMAGE_TAG=1.12.13`, move to `1.12.14`. floe.one was updated separately and is already running it.
+  - Web app: a send with a file of size 0 that the browser cannot read, such as one whose full path is over 260 characters on Windows, now stops before any file is sent, and a request link stays usable. Before, the files ahead of it had already gone. Contributed by [@therajchhetri](https://github.com/therajchhetri).
+  - Web app: on the transfer card, the **Send**, **Receive** and **Share link** labels, the connection badge's words, file sizes, the speed and time left, hints and fine print, and the steps of a receive that have not started yet are now drawn in a lighter gray that meets WCAG's 4.5:1 contrast for text of their size. Contributed by [@nikshrma](https://github.com/nikshrma).
+  - Web app: the download page now offers Floe Desktop 1.1.10, with its installer, zip and checksums.
+  - The `floe` command-line tool is unchanged in this release, apart from its version number.
 </Update>
 
 <Update label="desktop-v1.1.10" description="2026-12-28" tags={["Desktop"]}>
