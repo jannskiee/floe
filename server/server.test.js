@@ -2418,14 +2418,25 @@ describe('Socket.IO client files', () => {
 });
 
 describe('ws version floor', () => {
-    // GHSA-37g9-w4hg-h9qr (high, 2026-11-12): before 8.23.0, ws answers every
-    // Ping frame with an automatic pong and queues those pongs with no bound,
-    // so one client that stops reading can run this process out of memory,
-    // with no link or code. The advisory is published in the ws repository
-    // only, so neither npm audit nor Dependabot reports it, and this test is
-    // the check. The "ws": "$ws" override in package.json makes engine.io load
-    // this server's copy; both resolutions are pinned, so a lockfile that
-    // nested an older ws under engine.io fails here too.
+    // The floor is the newest ws release that closes a hole in this server.
+    // These three are rated high and need only a connection, with no link and
+    // no code:
+    // - GHSA-37g9-w4hg-h9qr, fixed in 8.23.0: the pongs owed to a client that
+    //   sends pings and never reads were queued with no bound.
+    // - GHSA-rx28-c24h-x234, fixed in 8.23.2: every unfinished fragment kept
+    //   the whole buffer it arrived in, and maxPayload counts only the payload.
+    //   One client made server.js hold 1,024 MiB on 8.23.0, and 20 MiB on
+    //   8.23.4.
+    // - GHSA-25qv-j4h4-x525, fixed in 8.23.4: a payload cut into very many tiny
+    //   chunks blocked the event loop for seconds. On /ws only: engine.io caps
+    //   the chunks of its own transport at 10,000.
+    // 8.23.4 also fixes GHSA-w7p6-25gg-jppr, which nothing reached with the
+    // options set here, and GHSA-8862-65x6-997w, which needs permessage-deflate.
+    // ws published each of them in its own repository two to three weeks before
+    // npm audit and Dependabot could list it, so this test is the check. The
+    // "ws": "$ws" override in package.json makes engine.io load this server's
+    // copy; both resolutions are pinned, so a lockfile that nested an older ws
+    // under engine.io fails here too.
     function packageAt(name, fromDir) {
         // engine.io's exports map hides its package.json, so walk up from the
         // resolved entry point to the folder whose package.json names it.
@@ -2449,11 +2460,11 @@ describe('ws version floor', () => {
         return true;
     }
 
-    it('this server and engine.io both load ws 8.23.0 or later', () => {
+    it('this server and engine.io both load ws 8.23.4 or later', () => {
         const engine = packageAt('engine.io', packageAt('socket.io', __dirname).dir);
         for (const [who, from] of [['server.js', __dirname], ['engine.io', engine.dir]]) {
             const ws = packageAt('ws', from);
-            assert.ok(atLeast(ws.version, [8, 23, 0]), `${who} loads ws ${ws.version}, below 8.23.0`);
+            assert.ok(atLeast(ws.version, [8, 23, 4]), `${who} loads ws ${ws.version}, below 8.23.4`);
         }
     });
 });
