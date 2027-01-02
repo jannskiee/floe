@@ -8,11 +8,13 @@ allowBuilds:
 overrides:
   esbuild: ^0.28.1
   # GHSA-37g9-w4hg-h9qr: memory exhaustion through unbounded automatic pong
-  # replies, fixed in 8.23.0. ws reaches the client only as the Node transport of
+  # replies, fixed in 8.23.0. GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr,
+  # GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w (2026-12): fixed by 8.23.4, which
+  # the server runs. ws reaches the client only as the Node transport of
   # engine.io-client, under socket.io-client; in the browser it uses the page's
   # own WebSocket. engine.io-client declares ~8.21.0, and the server already runs
   # engine.io on 8.23 through its own override.
-  ws: ^8.23.0
+  ws: ^8.23.4
   # GHSA-ghv9-86vm-4v8m: command injection on Windows when spawning a batch file,
   # fixed in 7.1.0. cross-spawn comes in through eslint, dev tooling that never
   # ships. 7.1.x keeps the dependency set of 7.0.6. Scoped to 7.x.
@@ -36,7 +38,22 @@ overrides:
   # bundler plugins and through typescript-estree (lint), which declare ^11.0.5
   # and ^11.0.1, so only the frozen lockfile was holding it back. 11.0.10 keeps
   # the dependency set and engines of 11.0.9. Scoped to 11.x.
-  minimatch@11: ^11.0.10
+  #
+  # GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8, GHSA-x3pc-7mcg-p4r2,
+  # GHSA-69rp-mmxg-f33g and GHSA-p9q2-3w37-w9wr (2026-12): two more ways to poison
+  # that cache, two ways to make it hold too much memory, and a slow compile. All
+  # are fixed in 11.0.25. It asks for @isaacs/nonrecursive-glob-match ^1.1.13
+  # itself, past the 1.1.11 that GHSA-69rp-mmxg-f33g also needs, so that package
+  # has no pin here: a lower floor would replace what minimatch asks for.
+  minimatch@11: ^11.0.25
+  # GHSA-hp5p-9wvv-f553 and GHSA-c2rc-mfgr-7g6v (2026-12): an absolute ignore
+  # pattern is dropped when the root path holds braces or a backslash, fixed on
+  # this line in 14.0.9. glob comes in only through Sentry's bundler plugins,
+  # which declare ^14.0.3, so only the frozen lockfile was holding it back.
+  # GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3 are fixed on 15.x alone. Each needs
+  # an option the plugins never pass (includeChildMatches: false, an ignore object
+  # of the caller's own), so this stays on 14 until they move. Build-time only.
+  glob@14: ^14.0.9
   socket.io-parser: ^4.2.7
   flatted: ^3.4.2
   # GHSA advisories 2026-07 and GHSA-rgw5-rvv9-x895: DoS via pathological inputs
@@ -56,9 +73,15 @@ overrides:
   # two stack-exhaustion recursions and a quadratic-time rewrite, fixed on these
   # lines in 1.1.21 and 5.0.12. Both keep the dependency set and module shape of
   # 1.1.18 and 5.0.9, so only the two pins move.
+  #
+  # The 5.x floor is what minimatch 11.0.25 asks for, no advisory: an override
+  # replaces the range a package declares, so a lower one would hold it back.
   brace-expansion@1: ^1.1.21
-  brace-expansion@5: ^5.0.12
-  js-yaml: ^4.3.2
+  brace-expansion@5: ^5.1.6
+  # GHSA-2xrw-5p2q-h55j (2026-12): aliases inside a complex key make the parser run
+  # out of memory, fixed in 4.3.3. js-yaml is here only under @eslint/eslintrc,
+  # which reads YAML config files, and this project has none. Dev tooling.
+  js-yaml: ^4.3.3
   # GHSA-58mr-gqgx-xq4g (CVE-2026-84394) and GHSA-qw65-cvwx-89v3: host confusion
   # and authority injection in fast-uri 3.1.6, reached only through ajv 8 in
   # webpack's schema-utils (Sentry's build plugin). ajv declares ^3.0.1, but a

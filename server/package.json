@@ -20,7 +20,7 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.15"
   },
   "overrides": {
     "ws": "$ws"
