@@ -39,7 +39,7 @@ export default function Home() {
                     </h1>
                     <p className="mt-4 text-lg leading-8 text-zinc-300 max-w-lg mx-auto">
                         Secure, encrypted P2P file transfer.
-                        <span className="block text-zinc-500">
+                        <span className="block text-zinc-400">
                             No accounts, no file storage, and no registration required.
                         </span>
                     </p>

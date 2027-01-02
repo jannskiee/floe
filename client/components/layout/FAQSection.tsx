@@ -84,7 +84,7 @@ export const FAQSection = () => {
                                 </ol>
                             </div>
 
-                            <p className="text-zinc-500 italic">That&apos;s it! No accounts needed, no waiting for uploads.</p>
+                            <p className="text-zinc-400 italic">That&apos;s it! No accounts needed, no waiting for uploads.</p>
                         </div>
                     }
                 />

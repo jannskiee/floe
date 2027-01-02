@@ -51,7 +51,7 @@ export function GlobalStats() {
                 unit={unit}
                 className="font-mono font-medium text-zinc-300 tabular-nums"
             />
-            <span className="text-zinc-600">transferred globally</span>
+            <span className="text-zinc-400">transferred globally</span>
         </div>
     );
 }

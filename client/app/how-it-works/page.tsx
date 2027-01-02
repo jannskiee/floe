@@ -52,7 +52,7 @@ const DOCS_PAGES: { label: string; href: string }[] = [
     { label: 'Known limitations', href: 'https://www.floe.one/docs/how-it-works/known-limitations' },
 ];
 
-// zinc-400, not the zinc-500 the landing ledgers use for their labels: at 11px
+// zinc-400, as the landing ledgers use for their labels: at 11px
 // zinc-500 measures 4.12:1 on zinc-950, under the 4.5:1 AA minimum, and these
 // four labels are informative copy. The legal pages made the same lift.
 const LABEL = 'font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400';

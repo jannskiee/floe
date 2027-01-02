@@ -137,7 +137,7 @@ export function AppWindow({
         <div ref={containerRef} className="w-full">
             <div className={`overflow-hidden rounded-xl border border-white/10 bg-black/60 ${className}`}>
                 <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-600">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
                         floe desktop · {DESKTOP_VERSION}
                     </span>
                     <button
